@@ -147,7 +147,7 @@ first. Nothing here needs hand-placed sibling clones — every dependency is
 either fetched by a rake task or pulled from GitHub at build time.
 
 ```bash
-git clone https://github.com/bash0C7/stackchan-picoruby.git
+git clone https://github.com/minishibakobo/stackchan-picoruby.git
 cd stackchan-picoruby
 bundle install
 bundle exec rake vendor:setup          # clone both build trees and the picoruby
