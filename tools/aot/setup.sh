@@ -26,4 +26,9 @@ if [ "$(git -C "$DEST/spinel" rev-parse HEAD 2>/dev/null || true)" != "$SPINEL_P
 fi
 MULTICORE_PIN=$(tr -d '[:space:]' < "$ROOT/aot/multicore.pin")
 fetch_at "$MULTICORE_REPO" "$MULTICORE_PIN" "$DEST/picoruby-multicore"
+MULTICORE_SPINEL_MRBGEM=$(sed -n "s/^ *COMMIT = '\([0-9a-f]*\)'.*/\1/p" "$DEST/picoruby-multicore/spinel/kernel.rb")
+if [ "$MULTICORE_SPINEL_MRBGEM" != "$SPINEL_MRBGEM_PIN" ]; then
+  echo "aot/spinel-mrbgem.pin is $SPINEL_MRBGEM_PIN, but picoruby-multicore $MULTICORE_PIN builds with spinel-mrbgem $MULTICORE_SPINEL_MRBGEM" >&2
+  exit 3
+fi
 echo "spinel-mrbgem $SPINEL_MRBGEM_PIN, spinel $SPINEL_PIN, picoruby-multicore $MULTICORE_PIN"
