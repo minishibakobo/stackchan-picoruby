@@ -12,7 +12,7 @@ Verify that `apps/<platform>` (`ios` or `watchos`, from `$ARGUMENTS`) builds and
 ## Prerequisites
 
 - Xcode running with `.mcp.json`'s `xcode` server approved for this project (`mcp__xcode__*` tools appear only in a session started after approval).
-- Ensure Xcode's `/usr/bin/swift` precedes `~/.swiftly/bin` in `PATH` (Swiftly's `swift` fails with `unknown argument: '-target-arch-variant'`).
+- `which -a swift` lists Xcode's `/usr/bin/swift` first (Swiftly's `swift` fails with `unknown argument: '-target-arch-variant'`). If `~/.swiftly/bin` comes first, drop it from `PATH` for the build; putting `/usr/bin` at the front instead makes `bundle` resolve to the system Ruby 2.6, which cannot load this Gemfile.lock.
 
 ## Procedure
 
@@ -20,7 +20,7 @@ Verify that `apps/<platform>` (`ios` or `watchos`, from `$ARGUMENTS`) builds and
    ```sh
    mkdir -p /tmp/stackchan-picoruby-debug
    set -o pipefail
-   PATH="/usr/bin:$PATH" bundle exec rake <platform>:lib <platform>:gen 2>&1 | tee /tmp/stackchan-picoruby-debug/<platform>-sim-gen.log
+   bundle exec rake <platform>:lib <platform>:gen 2>&1 | tee /tmp/stackchan-picoruby-debug/<platform>-sim-gen.log
    ```
    - Produces Simulator `libmruby.a` under `apps/<platform>/Vendor` and `apps/ios/Stackchan.xcodeproj` or `apps/watchos/WatchStackchan.xcodeproj`.
    - Failure here is a VM/gem/`build_config`/`vendor/R2P2-darwin` failure, not an Xcode failure.
