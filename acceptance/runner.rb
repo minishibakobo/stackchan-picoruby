@@ -341,7 +341,7 @@ module Acceptance
         @ops.git(dir, "branch", "keep-#{have}", "HEAD") if have
       else
         git!(@root, "init", "--quiet", dir)
-        git!(dir, "remote", "add", "origin", "https://github.com/bash0C7/#{name}.git")
+        git!(dir, "remote", "add", "origin", "https://github.com/minishibakobo/#{name}.git")
       end
       git!(dir, "fetch", "--quiet", "--depth", "1", "origin", want)
       git!(dir, "checkout", "--quiet", "--detach", want)

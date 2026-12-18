@@ -16,15 +16,15 @@ R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/bash0C7/R2P2-ESP
 R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/latest-deps"
 R2P2_ROOT       = File.expand_path("vendor/R2P2-ESP32", __dir__)
 
-R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/bash0C7/R2P2-darwin.git"
+R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/minishibakobo/R2P2-darwin.git"
 R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/latest-deps"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
 
-FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/bash0C7/picoruby-foundation-model.git"
+FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/minishibakobo/picoruby-foundation-model.git"
 FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
 FOUNDATION_MODEL_GEMDIR = ENV["PICORUBY_FOUNDATION_MODEL_GEMDIR"] || File.expand_path("vendor/picoruby-foundation-model", __dir__)
 
-VISION_REPO   = ENV["PICORUBY_VISION_REPO"]   || "https://github.com/bash0C7/picoruby-vision.git"
+VISION_REPO   = ENV["PICORUBY_VISION_REPO"]   || "https://github.com/minishibakobo/picoruby-vision.git"
 VISION_REF    = ENV["PICORUBY_VISION_REF"]    || "main"
 VISION_GEMDIR = ENV["PICORUBY_VISION_GEMDIR"] || File.expand_path("vendor/picoruby-vision", __dir__)
 
