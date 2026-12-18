@@ -8,8 +8,8 @@
 # after the build; a mismatch stops the run. Change a line here to try
 # something else.
 firmware:
-  R2P2-ESP32: f13cedf0362e22d8828b9dcda4efa579cfe442ed           # claude/stackchan-0.5.0
-  picoruby: 3864cb31a251278ac6c278a8bac3b9b7d05e8a33             # claude/stackchan-upstream
+  R2P2-ESP32: 908497286d3cc947ea4defe19cc1bf24005cf5f2           # claude/stackchan-0.5.0
+  picoruby: 658774d50517717f4e643ce9da4fb9bcdd1fec3a             # claude/stackchan-upstream
   repos:                                                         # build/repos/esp32-picoruby/<name>
     picoruby-ili9342: 24931a4a2a78c4745f288e3991148bf4c0b9c3d7    # claude/latest-deps
     picoruby-py32-io-expander: 8f8b3d3d9aab03ca4dac2b78004b36a0459366c9   # main
@@ -32,6 +32,6 @@ firmware:
 # verdict does not need it.
 darwin:
   R2P2-darwin: 18918154215c63d3dd34a003336efd91557cf544             # claude/stackchan-upstream
-  picoruby: 3864cb31a251278ac6c278a8bac3b9b7d05e8a33                # claude/stackchan-upstream, vendor/R2P2-darwin/vendor/picoruby
+  picoruby: 658774d50517717f4e643ce9da4fb9bcdd1fec3a                # claude/stackchan-upstream, vendor/R2P2-darwin/vendor/picoruby
   repos:                                                            # vendor/R2P2-darwin/build/repos/host/<name>
     picoruby-foundation-model: f16d426a9f331c051ce369766893f8383d6fca64   # main
