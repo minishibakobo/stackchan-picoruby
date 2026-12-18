@@ -84,6 +84,12 @@ class DeviceGuardTest < Test::Unit::TestCase
     end
   end
 
+  def test_reads_the_command_whatever_field_follows_it
+    payload = { tool_name: "Bash", tool_input: { command: "bundle exec rake r2p2:boards", timeout: 60000, description: "d" } }
+    _, err, status = Open3.capture3(HOOK, stdin_data: JSON.generate(payload))
+    assert_equal 0, status.exitstatus, err
+  end
+
   def test_blocks_acceptance_deploy_and_app_from_main_context
     %w[acceptance:deploy acceptance:app].each do |task|
       res = run_guard("bundle exec rake #{task}")
