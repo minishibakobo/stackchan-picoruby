@@ -14,10 +14,11 @@ firmware:
     picoruby-ili9342: 24931a4a2a78c4745f288e3991148bf4c0b9c3d7    # claude/latest-deps
     picoruby-py32-io-expander: 8f8b3d3d9aab03ca4dac2b78004b36a0459366c9   # main
     picoruby-scservo: 36281109f3051b510634c6ae3f3d521d197e9064   # main
+    picoruby-msgpack: a2d3845b2a09a3994d43d1bbd03668490a797745   # main
   aot:                                                           # build/aot/<name>
-    suppify: 1959066a57f3cf0a166dc0cce73a90b848d9fb8d            # main (minishibakobo/spinel-mrbgem)
-    spinel: c2912336766054cf638863a630abf1004cc88b2c                 # pin/stackchan-firmware (bash0C7/spinel)
-    picoruby-multicore: 8b25e91b8a837cb7e6829da0838d6e169c621682     # claude/latest-deps
+    spinel-mrbgem: eaa6e8792edc679910374e70c2ecac911bd4e81b      # spinel-mrbgem (the commit picoruby-multicore pins)
+    spinel: 01cfd41deddad46d9d6818e5261cc63fd8dd9bba             # master (matz/spinel, spinel-mrbgem's spinel.pin)
+    picoruby-multicore: fed82bdd1e05fad0276541633952ed62bc5c1fe4 # claude/stackchan-upstream
   app: apps/robot/app.rb
   boot_markers:
     - "[application] boot"

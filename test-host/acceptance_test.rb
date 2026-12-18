@@ -15,7 +15,7 @@ class AcceptanceTest < Test::Unit::TestCase
         picoruby-py32-io-expander: 8f8b3d3d9aab03ca4dac2b78004b36a0459366c9
         picoruby-scservo: 36281109f3051b510634c6ae3f3d521d197e9064
       aot:
-        suppify: a5449a394c6d6ef31afebdbabd56be563208a83e
+        spinel-mrbgem: a5449a394c6d6ef31afebdbabd56be563208a83e
         spinel: 4a28d45f01fef4605eedca6d7008771d51306e07
         picoruby-multicore: 83bd0d6203ebd707e46e0b7779f1c844ecca0187
       app: apps/robot/app.rb
@@ -471,7 +471,7 @@ class AcceptanceTest < Test::Unit::TestCase
   end
 
   def test_firmware_inputs_covers_exactly_what_the_aot_build_reads
-    assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/suppify.pin
+    assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin
                    tools/aot mrbgems/picoruby-stackchan-protocol], Acceptance::Runner::FIRMWARE_INPUTS
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot"
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/README.md"

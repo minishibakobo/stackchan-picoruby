@@ -59,8 +59,10 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.gem github: 'bash0C7/picoruby-ili9342',            branch: 'claude/latest-deps'
   conf.gem github: 'bash0C7/picoruby-py32-io-expander',   branch: 'main'
   conf.gem github: 'bash0C7/picoruby-scservo',            branch: 'main'
-  conf.gem gemdir: File.expand_path('../build/aot/picoruby-multicore', __dir__)
-  conf.gem gemdir: File.expand_path('../build/aot/esp32/gems/picoruby-stackchan_aot', __dir__)
+  conf.gem gemdir: File.expand_path('../build/aot/picoruby-multicore', __dir__) do |spec|
+    spec.kernel File.expand_path('../build/aot/stackchan_aot.rb', __dir__), %w[StackchanAot.ulaw_decode StackchanAot.glyph16]
+  end
+  conf.gem gemdir: File.expand_path('../build/aot/gems/picoruby-stackchan_aot', __dir__)
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-protocol', __dir__)
   conf.gem core: 'picoruby-i2s'
   conf.gem core: 'picoruby-mbedtls'
