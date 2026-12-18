@@ -97,7 +97,7 @@ apps/mac/app.rb      The Mac's behaviour: one `StackChan.controller do |c|
 apps/ios/            The iPhone app: app.rb (one `StackChan.controller`) plus
                      the Swift shell and XcodeGen project.yml.
 apps/watchos/        The Apple Watch app, laid out the same way.
-aot/kernels/         Ruby compiled ahead of time (spinel -> suppify) into the
+aot/kernels/         Ruby compiled ahead of time (spinel, spinel-mrbgem) into the
                      firmware: mu-law decode on core 1, glyph expansion on
                      core 0. See aot/README.md.
 build_config/        picoruby build configs: the firmware
@@ -537,17 +537,18 @@ and build_configs each time.
 | Repo | Role | Ref and sha live in |
 |---|---|---|
 | [bash0C7/R2P2-ESP32](https://github.com/bash0C7/R2P2-ESP32) | ESP32 device firmware build tree | `Rakefile` (`R2P2_ESP32_REPO`/`R2P2_ESP32_REF`), sha in `acceptance/lock.yml` |
-| [minishibakobo/R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin) | Apple platform: Mac PicoRuby VM, iOS / watchOS app builds | `Rakefile` (`R2P2_DARWIN_REPO`/`R2P2_DARWIN_REF`), sha in `acceptance/lock.yml` |
+| [minishibakobo/R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin) | Apple platform: Mac PicoRuby VM, iOS / watchOS app builds, and the darwin ports as `hal-*-darwin` gems (CoreBluetooth BLE, sockets, the Mac's task tick) | `Rakefile` (`R2P2_DARWIN_REPO`/`R2P2_DARWIN_REF`), sha in `acceptance/lock.yml` |
 | [bash0C7/picoruby](https://github.com/bash0C7/picoruby) | PicoRuby itself, device side | R2P2-ESP32's `components/picoruby-esp32/picoruby` submodule pin |
-| [bash0C7/picoruby](https://github.com/bash0C7/picoruby) | PicoRuby itself, Apple side (BLE + mbedtls + io-console + machine darwin ports) | R2P2-darwin's own `rake setup`, sha in `acceptance/lock.yml` |
+| [bash0C7/picoruby](https://github.com/bash0C7/picoruby) | PicoRuby itself, Apple side | `Rakefile` (`DARWIN_PICORUBY_REPO`/`DARWIN_PICORUBY_REF`, handed to R2P2-darwin's `rake setup`), sha in `acceptance/lock.yml` |
 | [minishibakobo/picoruby-ili9342](https://github.com/minishibakobo/picoruby-ili9342) | LCD driver, drawing primitives in C | `build_config/esp32-stackchan.rb` |
 | [minishibakobo/picoruby-py32-io-expander](https://github.com/minishibakobo/picoruby-py32-io-expander) | PY32 I/O expander driver | same build_config |
 | [minishibakobo/picoruby-scservo](https://github.com/minishibakobo/picoruby-scservo) | Servo driver | same build_config |
 | [minishibakobo/picoruby-foundation-model](https://github.com/minishibakobo/picoruby-foundation-model) | Apple Foundation Models for the sidecar's and the iPhone app's chat replies | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `rake vendor:foundation_model:setup` for iOS |
 | [minishibakobo/picoruby-vision](https://github.com/minishibakobo/picoruby-vision) | Apple Vision faces and text from the iPhone's front camera | `rake vendor:vision:setup` (`PICORUBY_VISION_REPO`/`REF`/`GEMDIR`) |
-| [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Turns the AOT kernels into one mrbgem; the pinned commit names the tool `suppify` | `aot/suppify.pin` (`rake aot:setup`) |
-| [bash0C7/spinel](https://github.com/bash0C7/spinel) | Ruby-to-C compiler behind the AOT kernels | suppify's `spinel.pin` |
+| [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Writes the AOT kernels' VM gem, and compiles picoruby-multicore's kernel table | `aot/spinel-mrbgem.pin`, the commit picoruby-multicore pins (`rake aot:setup`) |
+| [matz/spinel](https://github.com/matz/spinel) | Ruby-to-C compiler behind the AOT kernels | spinel-mrbgem's `spinel.pin` |
 | [minishibakobo/picoruby-multicore](https://github.com/minishibakobo/picoruby-multicore) | Runs a kernel on core 1 | `aot/multicore.pin` |
+| [minishibakobo/picoruby-msgpack](https://github.com/minishibakobo/picoruby-msgpack) | MessagePack between the VM and picoruby-multicore's worker | picoruby-multicore's `mrbgem.rake`, sha in `acceptance/lock.yml` |
 
 The WS2812, Si12T, AW88298 and dRuby-over-BLE gems are mrbgems in this
 repo's `mrbgems/` bundled into `app.mrb` at compile time. The BLE frame
@@ -607,37 +608,41 @@ those ways and asserts the guard says so.
 
 ### [R2P2-ESP32 fork](https://github.com/bash0C7/R2P2-ESP32)
 
-Adds on top of upstream:
+Adds on top of the upstream 0.5.0 release:
 
 - `sdkconfigs/cores3`: CoreS3 SoC overlay (Quad PSRAM 8MB, 16MB Flash,
   USB-Serial-JTAG console).
-- `sdkconfigs/bt_nimble`: BLE enablement with the ROM coex hook disabled, which
-  avoids a `LoadProhibited` panic in `coex_schm_lock` on BLE-only builds with
-  IDF v5.4 and ESP32-S3.
+- `sdkconfigs/bt_nimble`: a NimBLE host task stack of 8 KB, and SW coex
+  disabled, which avoids a `LoadProhibited` panic in `coex_schm_lock` on
+  BLE-only builds on ESP32-S3.
 - `R2P2_BUILD_CONFIG` names an external picoruby build config in place of
-  `build_config/xtensa-esp-picoruby.rb`. The component links `bt` and
-  `esp_driver_i2s` for the ESP32 ports of `picoruby-ble` and `picoruby-i2s`.
+  `build_config/xtensa-esp-picoruby.rb`. The component links `esp_driver_i2s`
+  for the ESP32 port of `picoruby-i2s`.
+- `Machine.stack_high_water_mark` reports the picoruby task's lowest free stack.
 - A 16 MB flash with a 4 MB factory partition (storage at `0x410000`);
   `rake flash_storage` writes `storage.bin` where the partition table puts it.
 - Points its `components/picoruby-esp32/picoruby` submodule at the picoruby
-  fork's firmware line below.
+  fork's line below.
 
 ### [picoruby fork](https://github.com/bash0C7/picoruby)
 
-BLE support (`mrbgems/picoruby-ble/`), on two lines:
+One line for the firmware and the Apple builds: upstream master with a BLE
+peripheral that can drop its central, optional gems loaded through
+`extern(name, true)` so that `mrb_open` raises nothing on ESP32,
+`picoruby-i2s`, a DRb TCP server that keeps accepting after a client hangs
+up, and `blink_led` guarded for builds without `picoruby-shell`.
 
-- The firmware line (the R2P2-ESP32 submodule pin) — upstream master with the ESP32
-  (NimBLE) port of upstream PR [#427](https://github.com/picoruby/picoruby/pull/427)
-  merged, a peripheral that can drop its central, optional gems loaded through
-  `Kernel#extern`, and `picoruby-i2s`.
-- The Apple line (what R2P2-darwin fetches) — the macOS (CoreBluetooth) central/peripheral port used by
-  `pc/stackchan-pico`'s BLE central and `vendor/R2P2-darwin`. The central
-  role can receive a GAP disconnect but has no call to initiate one. The port itself gives back a connection the decoder
-  abandoned: a
-  connect still pending when a scan ends, and whatever is still held when
-  the next scan starts. An ACK timeout on a live link does not drop the
-  link; the robot frees it `release_after` (15 s in `apps/robot/app.rb`)
-  after the central arrived or last spoke.
+### [R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin)
+
+`mrbgems/hal-ble-darwin` is the macOS and iOS (CoreBluetooth) central and
+peripheral port used by `pc/stackchan-pico`'s BLE central and the Apple apps.
+The central role can receive a GAP disconnect but has no call to initiate one.
+The port gives back a connection the decoder abandoned: a connect still pending
+when a scan ends, and whatever is still held when the next scan starts. An ACK
+timeout on a live link does not drop the link; the robot frees it
+`release_after` (15 s in `apps/robot/app.rb`) after the central arrived or
+last spoke. `mrbgems/hal-task-darwin` delivers the Mac VM's scheduler tick to
+the VM thread only.
 
 ### [rb-corebluetooth-mac](https://github.com/minishibakobo/rb-corebluetooth-mac)
 

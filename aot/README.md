@@ -1,11 +1,13 @@
-# AOT kernels (spinel → suppify)
+# AOT kernels (spinel → spinel-mrbgem)
 
 `kernels/*.rb` is plain Ruby, tested as such by `aot/test` on the host VM (the
 device and aw88298 suites also run it in place of the compiled kernels). A build
-compiles it ahead of time with [spinel](https://github.com/bash0C7/spinel) and wraps it into
-one PicoRuby mrbgem with [suppify](https://github.com/minishibakobo/spinel-mrbgem). The kernels are
+compiles it ahead of time with [spinel](https://github.com/matz/spinel) through
+[spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem). The kernels are
 `def self.` methods of `module StackchanAot`, typed with inline RBS (`#:`). The entries are
-listed in `lib/aot_kernels.rb` (`ENTRIES`); other methods stay inside the kernel.
+listed in `lib/aot_kernels.rb` (`ENTRIES`) and in the `spec.kernel` lines of
+`build_config/esp32-stackchan.rb` and `build_config/picoruby-aot-host.rb`; other
+methods stay inside the kernel.
 
 | Kernel | Called as | Used by |
 |---|---|---|
@@ -13,34 +15,33 @@ listed in `lib/aot_kernels.rb` (`ENTRIES`); other methods stay inside the kernel
 | `StackchanAot.glyph16(w, fg, bg, r0..r15) -> String` | `Kernel#glyph16` (robot gem), core 0 | `ILI9342#blit_glyph` (16-row glyphs) |
 
 `ulaw_decode` runs on core 1 so the decode of one chunk overlaps the blocking
-I2S write of the previous one. A kernel reply must fit picoruby-multicore's
-4096-byte buffer, so `play_ulaw` sends 2046 mu-law bytes per call. Strings cross
-the C contract with their length, so 0x00 bytes survive.
+I2S write of the previous one. Arguments and results cross to the worker as
+MessagePack, and a reply must fit picoruby-multicore's 4096-byte output
+buffer; `play_ulaw` sends 40 ms of mu-law (320 bytes at 8 kHz) per call.
 
-**One instance per caller.** suppify generates the gem with `--table multicore_kernels`:
-the VM calls its own instance (`StackchanAot.*`), and picoruby-multicore's worker on
-core 1 looks kernels up in worker 1's table, which is a second copy of the kernels
-and the spinel runtime. The two run at the same time. Each instance takes one call at a
-time, and the two share only libc: stdout among it, which the runtime writes without a lock
-on this board, so a kernel does not print.
+**One instance per caller.** The VM calls its own instance (`StackchanAot.*`), a
+gem `lib/aot_kernels.rb` writes with spinel-mrbgem into `build/aot/gems`.
+picoruby-multicore compiles a second copy of the kernels and the spinel runtime
+for its worker on core 1 from the same kernel file (`spec.kernel`) and keeps only
+its `multicore_kernels` table global. The two run at the same time. Each instance
+takes one call at a time, and the two share only libc: stdout among it, which the
+runtime writes without a lock on this board, so a kernel does not print.
 
 ## Build
 
 ```
-bundle exec rake aot:setup            # suppify @ suppify.pin, spinel @ suppify's spinel.pin (bash0C7/spinel), picoruby-multicore @ multicore.pin
-bundle exec rake aot:esp32            # build/aot/esp32/gems/picoruby-stackchan_aot (--cc xtensa-esp32s3-elf-gcc)
-bundle exec rake aot:syntax_check     # after aot:esp32; GEM= another gem dir, XTENSA_GCC= to pick the compiler
-bundle exec rake aot:host             # host VM with the kernels + multicore's pthread port -> build/host-aot
+bundle exec rake aot:setup   # spinel-mrbgem @ spinel-mrbgem.pin, spinel (matz/spinel) @ spinel-mrbgem's spinel.pin, picoruby-multicore @ multicore.pin
+bundle exec rake aot:esp32   # build/aot/stackchan_aot.rb and build/aot/gems/picoruby-stackchan_aot
+bundle exec rake aot:host    # host VM with the kernels + multicore's pthread port -> build/host-aot
 ```
 
+spinel-mrbgem stays at the commit picoruby-multicore's `spinel/kernel.rb` pins:
+multicore refuses a build whose loaded spinel-mrbgem differs from it.
 `aot:esp32` and `aot:host` run `aot:setup` themselves, and the firmware tasks
-(`r2p2:setup`, `r2p2:build`, `r2p2:qemu_check`) run `aot:esp32`. `aot:esp32` passes `--cc` with the ESP32-S3 compiler (`XTENSA_GCC=`, else the
-newest `xtensa-esp32s3-elf-gcc` under `IDF_TOOLS_PATH` or `~/.espressif`). spinel takes the
-Integer width from it and reports the board's build (`--print-build`), which suppify puts in the
-gem: the defines (`SP_NO_SIGNALS`, `SP_NO_TERMIOS`, …), spinel's `lib/newlib` headers as
-`src/newlib` first on the include path, and `-include sp_newlib_config.h`, which sizes the
-runtime's tables and first GC triggers for a small heap (spinel's `docs/newlib.md`). The firmware
-build compiles `ports/esp32/multicore.c` from the gem list.
+(`r2p2:setup`, `r2p2:build`, `r2p2:qemu_check`) run `aot:esp32`. The firmware and
+host builds get `SPINEL` and `SPINEL_MRBGEM_DIR`, and both instances are compiled
+during the mruby build with that build's own compiler, so spinel takes the
+ESP32-S3's Integer width and newlib build from `xtensa-esp32s3-elf-gcc`.
 
 ## Benchmarks (host)
 
@@ -50,4 +51,5 @@ build/host-aot/bin/picoruby build/aot_ab.rb
 ```
 
 Each pair is checked for equal bytes before it is timed. Host wall-clock only;
-device timings come from `/stackchan-device-acceptance`.
+`play_ulaw` waits for the clip's own playing time, and device timings come from
+`/stackchan-device-acceptance`.
