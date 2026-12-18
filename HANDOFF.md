@@ -32,7 +32,7 @@ work stays on their own branches, not yet merged into those repositories'
 | picoruby-foundation-model | minishibakobo/picoruby-foundation-model | `main` (the Mac VM and the iOS VM) |
 | picoruby-vision | minishibakobo/picoruby-vision | `main` (the iOS VM only) |
 | suppify | minishibakobo/spinel-mrbgem | `main` (the pin is an ancestor of it) |
-| spinel | bash0C7/spinel | the commit suppify's `spinel.pin` names; `newlib-runtime-pr` has since been rebuilt on a newer matz/spinel master, so that commit is no longer on the branch |
+| spinel | bash0C7/spinel | `pin/stackchan-firmware`, the commit suppify's `spinel.pin` names |
 
 The robot carries the firmware pinned in `acceptance/lock.yml`, flashed once by
 `acceptance:deploy`; the latest report in `acceptance/results/` is
