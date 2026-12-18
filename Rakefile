@@ -13,12 +13,14 @@ require_relative "lib/device_lock"
 # Build trees fetched by `rake vendor:setup` (gitignored). ENV-overridable so a
 # fork or branch swap needs no edit here.
 R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/bash0C7/R2P2-ESP32.git"
-R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/latest-deps"
+R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/stackchan-0.5.0"
 R2P2_ROOT       = File.expand_path("vendor/R2P2-ESP32", __dir__)
 
 R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/minishibakobo/R2P2-darwin.git"
-R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/latest-deps"
+R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/stackchan-upstream"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
+DARWIN_PICORUBY_REPO = ENV["PICORUBY_REPO"] || "https://github.com/bash0C7/picoruby.git"
+DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "claude/stackchan-upstream"
 
 FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/minishibakobo/picoruby-foundation-model.git"
 FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
@@ -60,7 +62,8 @@ namespace :vendor do
       # R2P2-darwin keeps picoruby as a plain clone under its own vendor/, not as a
       # submodule, so cloning R2P2-darwin alone leaves pc:vm_build with nothing to
       # build. Its `rake setup` is what fetches it, and it is idempotent.
-      sh "rake", "-C", R2P2_DARWIN_ROOT, "setup"
+      sh({ "PICORUBY_REPO" => DARWIN_PICORUBY_REPO, "PICORUBY_REF" => DARWIN_PICORUBY_REF },
+         "rake", "-C", R2P2_DARWIN_ROOT, "setup")
     end
   end
 end

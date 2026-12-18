@@ -1,3 +1,5 @@
+HAL_DARWIN = File.expand_path("../vendor/R2P2-darwin/mrbgems", __dir__)
+
 MRuby::Build.new do |conf|
   conf.toolchain :gcc
 
@@ -22,10 +24,13 @@ MRuby::Build.new do |conf|
   conf.gembox "stdlib"
   conf.gembox "shell"
   conf.gembox "networking"
+  conf.gem gemdir: "#{HAL_DARWIN}/hal-socket-darwin"
   conf.gem core: "picoruby-bin-picoruby"
   conf.gem core: "picoruby-bin-r2p2"
   conf.gem core: "picoruby-ble"
+  conf.gem gemdir: "#{HAL_DARWIN}/hal-ble-darwin"
+  conf.gem gemdir: "#{HAL_DARWIN}/hal-cyw43-darwin"
   conf.gem core: "picoruby-picotest"
-  conf.gem core: "hal-task-darwin"
+  conf.gem gemdir: "#{HAL_DARWIN}/hal-task-darwin"
   conf.gem github: "minishibakobo/picoruby-foundation-model", branch: "main"
 end

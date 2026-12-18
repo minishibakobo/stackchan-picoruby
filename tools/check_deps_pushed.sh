@@ -286,19 +286,16 @@ while read -r line; do
   resolves "$slug" "${ref:-HEAD}" "Mac VM $slug ${ref:-default branch}"
 done < "$WORK/macgemlines"
 
-# The Mac-side VM's picoruby is a plain clone, not a submodule, so no sha is
-# recorded anywhere and only the ref it is cloned from can be checked. Read the
-# ref out of R2P2-darwin's own Rakefile rather than repeating it here.
-if [ -f "$DARWIN/Rakefile" ]; then
-  d_repo=$(sed -n 's/^PICORUBY_REPO *= *ENV\[[^]]*\] *|| *"\([^"]*\)".*/\1/p' "$DARWIN/Rakefile")
-  d_ref=$(sed -n 's/^PICORUBY_REF *= *ENV\[[^]]*\] *|| *"\([^"]*\)".*/\1/p' "$DARWIN/Rakefile")
+if [ -f "$ROOT/Rakefile" ]; then
+  d_repo=$(sed -n 's/^DARWIN_PICORUBY_REPO *= *ENV\[[^]]*\] *|| *"\([^"]*\)".*/\1/p' "$ROOT/Rakefile")
+  d_ref=$(sed -n 's/^DARWIN_PICORUBY_REF *= *ENV\[[^]]*\] *|| *"\([^"]*\)".*/\1/p' "$ROOT/Rakefile")
   if [ -n "$d_repo" ] && [ -n "$d_ref" ]; then
     resolves "$d_repo" "$d_ref" "R2P2-darwin's picoruby $d_ref"
   else
-    bad "could not read PICORUBY_REPO/PICORUBY_REF out of $DARWIN/Rakefile"
+    bad "could not read DARWIN_PICORUBY_REPO/DARWIN_PICORUBY_REF out of $ROOT/Rakefile"
   fi
 else
-  note "vendor/R2P2-darwin is not on this disk, so its picoruby ref was not read"
+  note "no Rakefile here, so the Mac-side picoruby ref was not read"
 fi
 
 echo "== every local commit is on GitHub =="

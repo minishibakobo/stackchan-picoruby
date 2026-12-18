@@ -3,13 +3,7 @@ clang    = `xcrun --sdk iphoneos --find clang`.strip
 ar       = `xcrun --sdk iphoneos --find ar`.strip
 os_min   = ENV["IOS_MIN"] || "17.0"
 
-module MRuby
-  class Build
-    def darwin?
-      false
-    end unless method_defined?(:darwin?)
-  end
-end
+hal_darwin = File.expand_path("../vendor/R2P2-darwin/mrbgems", __dir__)
 
 MRuby::CrossBuild.new("ios-stackchan-device") do |conf|
   conf.toolchain :clang
@@ -56,10 +50,13 @@ MRuby::CrossBuild.new("ios-stackchan-device") do |conf|
 
   conf.ports :darwin, :posix
   conf.gem core: "picoruby-machine"
+  conf.gem gemdir: "#{hal_darwin}/hal-machine-darwin"
+  conf.gem gemdir: "#{hal_darwin}/hal-console-darwin"
 
-  ble_gemdir = ENV["PICORUBY_BLE_GEMDIR"] || "#{MRUBY_ROOT}/mrbgems/picoruby-ble"
-  conf.cc.include_paths << "#{ble_gemdir}/ports/darwin/ext"
-  conf.gem ble_gemdir
+  conf.gem core: "picoruby-ble"
+  conf.gem gemdir: "#{hal_darwin}/hal-ble-darwin"
+  conf.gem gemdir: "#{hal_darwin}/hal-cyw43-darwin"
+  conf.gem gemdir: "#{hal_darwin}/hal-socket-darwin"
 
   conf.gem core: "picoruby-drb"
   conf.gem gemdir: File.expand_path("../mrbgems/picoruby-drb-ble", __dir__)
