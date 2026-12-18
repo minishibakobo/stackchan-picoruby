@@ -26,5 +26,4 @@ if [ "$(git -C "$DEST/spinel" rev-parse HEAD 2>/dev/null || true)" != "$SPINEL_P
 fi
 MULTICORE_PIN=$(tr -d '[:space:]' < "$ROOT/aot/multicore.pin")
 fetch_at "$MULTICORE_REPO" "$MULTICORE_PIN" "$DEST/picoruby-multicore"
-rm -rf "$DEST/suppify" "$DEST/picoruby-multicore-host"
 echo "spinel-mrbgem $SPINEL_MRBGEM_PIN, spinel $SPINEL_PIN, picoruby-multicore $MULTICORE_PIN"
