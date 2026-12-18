@@ -52,7 +52,7 @@ jobs:
           ref=$(sed -n 's/^R2P2_DARWIN_REF *= *ENV\[[^]]*\] *|| *"\([^"]*\)".*/\1/p' Rakefile)
           test -n "$ref" || { echo "could not read R2P2_DARWIN_REF from Rakefile"; exit 1; }
           git clone --depth 1 --branch "$ref" \
-            https://github.com/bash0C7/R2P2-darwin.git vendor/R2P2-darwin
+            https://github.com/minishibakobo/R2P2-darwin.git vendor/R2P2-darwin
           echo "  ok   R2P2-darwin $ref"
 
       - name: Check every reference against GitHub

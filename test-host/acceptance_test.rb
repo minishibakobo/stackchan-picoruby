@@ -553,6 +553,13 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal FW["repos"]["picoruby-ili9342"], @ops.heads[cache("picoruby-ili9342")]
   end
 
+  def test_a_missing_cache_is_fetched_from_the_minishibakobo_org
+    @ops.heads.delete(cache("picoruby-ili9342"))
+    deployed
+    assert_include @ops.calls, [:git, cache("picoruby-ili9342"), "remote", "add", "origin",
+                                "https://github.com/minishibakobo/picoruby-ili9342.git"]
+  end
+
   def test_a_pin_that_moves_during_the_build_stops_the_deploy
     @ops.on_rake["r2p2:build_flash"] = ->(_d, _e) { @ops.heads[cache("picoruby-ili9342")] = "e" * 40 }
     t = deployed

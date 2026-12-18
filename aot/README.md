@@ -3,7 +3,7 @@
 `kernels/*.rb` is plain Ruby, tested as such by `aot/test` on the host VM (the
 device and aw88298 suites also run it in place of the compiled kernels). A build
 compiles it ahead of time with [spinel](https://github.com/bash0C7/spinel) and wraps it into
-one PicoRuby mrbgem with [suppify](https://github.com/bash0C7/suppify). The kernels are
+one PicoRuby mrbgem with [suppify](https://github.com/minishibakobo/spinel-mrbgem). The kernels are
 `def self.` methods of `module StackchanAot`, typed with inline RBS (`#:`). The entries are
 listed in `lib/aot_kernels.rb` (`ENTRIES`); other methods stay inside the kernel.
 

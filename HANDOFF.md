@@ -24,14 +24,14 @@ work stays on their own branches, not yet merged into those repositories'
 |---|---|---|
 | R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/latest-deps` (picoruby/R2P2-ESP32 master + the external build config, BLE / I2S links, CoreS3 board) |
 | picoruby | bash0C7/picoruby | `claude/port-darwin-linear`, for the firmware and the Apple builds alike: picoruby/picoruby master, then picoruby/picoruby#427, port-darwin's darwin commits, and the firmware commits (disconnect, `Kernel#extern`, picoruby-i2s, boxing-safe helpers, one BLE pump per VM) in a straight line. `port-darwin` has it merged and holds the same tree |
-| R2P2-darwin | bash0C7/R2P2-darwin | `claude/latest-deps` (`PICORUBY_REF` is the picoruby branch above) |
-| picoruby-ili9342 | bash0C7/picoruby-ili9342 | `claude/latest-deps` |
-| picoruby-py32-io-expander | bash0C7/picoruby-py32-io-expander | `main` (unchanged) |
-| picoruby-scservo | bash0C7/picoruby-scservo | `main` (unchanged) |
-| picoruby-multicore | bash0C7/picoruby-multicore | `claude/latest-deps` |
-| picoruby-foundation-model | bash0C7/picoruby-foundation-model | `main` (the Mac VM and the iOS VM) |
-| picoruby-vision | bash0C7/picoruby-vision | `main` (the iOS VM only) |
-| suppify | bash0C7/suppify | `newlib-runtime-pr-pin` |
+| R2P2-darwin | minishibakobo/R2P2-darwin | `claude/latest-deps` (`PICORUBY_REF` is the picoruby branch above) |
+| picoruby-ili9342 | minishibakobo/picoruby-ili9342 | `claude/latest-deps` |
+| picoruby-py32-io-expander | minishibakobo/picoruby-py32-io-expander | `main` (unchanged) |
+| picoruby-scservo | minishibakobo/picoruby-scservo | `main` (unchanged) |
+| picoruby-multicore | minishibakobo/picoruby-multicore | `claude/latest-deps` |
+| picoruby-foundation-model | minishibakobo/picoruby-foundation-model | `main` (the Mac VM and the iOS VM) |
+| picoruby-vision | minishibakobo/picoruby-vision | `main` (the iOS VM only) |
+| suppify | minishibakobo/spinel-mrbgem | `main` (the pin is an ancestor of it) |
 | spinel | bash0C7/spinel | the commit suppify's `spinel.pin` names; `newlib-runtime-pr` has since been rebuilt on a newer matz/spinel master, so that commit is no longer on the branch |
 
 The robot carries the firmware pinned in `acceptance/lock.yml`, flashed once by
@@ -42,9 +42,9 @@ on the Mac port it used before, it left USB or stopped answering USB several
 times in one evening, and on this port it has not.
 
 The iOS app is built with
-`PICORUBY_VISION_GEMDIR=~/dev/src/github.com/bash0C7/picoruby-vision
-PICORUBY_FOUNDATION_MODEL_GEMDIR=~/dev/src/github.com/bash0C7/picoruby-foundation-model
-bundle exec rake ios:device:lib ios:gen ios:device:build`, then
+`bundle exec rake ios:device:lib ios:gen ios:device:build` against
+`vendor/picoruby-vision` and `vendor/picoruby-foundation-model` at their
+`main`, then
 `xcrun devicectl device install app`. `-StackchanPress` (README) runs a button
 sequence on the iPhone and logs it to `Documents/press.log`; `devicectl`
 launches it only while the iPhone is unlocked.
