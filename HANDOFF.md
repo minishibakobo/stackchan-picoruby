@@ -16,16 +16,15 @@ the build follows.
 
 ## Now
 
-This branch builds every dependency from its newest upstream. The
-dependencies' work stays on their own branches, not yet merged into those
-repositories' `main`, and those branches are on this Mac only until they are
-pushed:
+This branch (PR #49) builds every dependency from its newest upstream. The
+dependencies' work stays on their own branches, pushed and not yet merged
+into those repositories' `main`:
 
 | Tree | Repository | Branch the build takes |
 |---|---|---|
 | R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/stackchan-0.5.0` (the 0.5.0 release + the external build config, the stack high-water mark, the I2S link, the CoreS3 board files, the storage offset) |
 | picoruby | bash0C7/picoruby | `claude/stackchan-upstream`, for the firmware and the Apple builds alike: picoruby/picoruby master + a BLE peripheral that drops its link by the CONNECT handle and reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, picoruby-i2s, the DRb accept-loop fix, the `blink_led` guard |
-| R2P2-darwin | minishibakobo/R2P2-darwin | `claude/stackchan-upstream` (main + `BLE_peripheral_disconnect` in hal-ble-darwin + hal-task-darwin); `vendor:r2p2_darwin:setup` hands it the picoruby branch above |
+| R2P2-darwin | minishibakobo/R2P2-darwin | `claude/stackchan-upstream` (main + `BLE_peripheral_disconnect` in hal-ble-darwin + hal-task-darwin + an arm64_32 recompile that leaves hal-ble-darwin's Swift build alone + only the `mruby-compiler/vendor/prism` include path); `vendor:r2p2_darwin:setup` hands it the picoruby branch above |
 | picoruby-ili9342 | minishibakobo/picoruby-ili9342 | `claude/latest-deps` |
 | picoruby-py32-io-expander | minishibakobo/picoruby-py32-io-expander | `main` |
 | picoruby-scservo | minishibakobo/picoruby-scservo | `main` |
@@ -38,11 +37,13 @@ pushed:
 
 On this Mac the trees are at those shas: the host picotest VM, the firmware
 under QEMU (`r2p2:qemu_check` PASS), the host AOT VM (`bench/aot_ab.rb` equal
-bytes), the Mac VM with `BLE_FAKE=1` and the iOS and watchOS Simulator batches
-all pass. Nothing of this branch has been on the robot: the robot carries the
+bytes), the Mac VM with `BLE_FAKE=1`, the iOS and watchOS Simulator batches
+and the iOS and watchOS device link checks (`ios:device:check`,
+`watchos:device:check`) all pass. Nothing of this branch has been on the robot: the robot carries the
 firmware `main`'s `acceptance/lock.yml` pins, and its latest report in
 `acceptance/results/` is `verdict: pass`. `~/Applications/StackchanPico.app`
-is still `main`'s Mac VM. The CoreS3 is on `/dev/cu.usbmodem1101`; on the Mac
+holds this branch's Mac VM (`pc:vm_build`, `pc:app_bundle`); acceptance runs
+`pc:up` on the installed app and builds no VM. The CoreS3 is on `/dev/cu.usbmodem1101`; on the Mac
 port it used before, it left USB or stopped answering USB several times in one
 evening, and on this port it has not.
 
@@ -56,11 +57,9 @@ launches it only while the iPhone is unlocked.
 
 ## Next
 
-Push the dependency branches in the table, then run `/stackchan-device-acceptance`
-on this branch: one deploy flashes the new firmware, and the check covers the
-BLE link and the physical output (CLAUDE.md, verification layers).
-`tools/aot/setup.sh` fetches picoruby-multicore by the sha in
-`aot/multicore.pin`, which GitHub has only after that push.
+Run `/stackchan-device-acceptance` on this branch: one deploy flashes the new
+firmware, and the check covers the BLE link and the physical output
+(CLAUDE.md, verification layers).
 
 The robot reboots now and then (#31) with `A stack overflow in task
 picoruby_task`, and the backtrace ends in the FreeRTOS overflow hook. Two
@@ -89,8 +88,8 @@ power-cycle with the robot's power button brings it back.
    (picoruby has `-firmware` and `-darwin`).
 2. On the Mac, `rake acceptance:deploy`: it checks every tree out at the
    `acceptance/lock.yml` shas and flashes that firmware.
-3. Apple side: `rake pc:vm_build` and `rake acceptance:darwin` with the same
-   `lock.yml`'s `darwin` values.
+3. Apple side: `rake pc:vm_build pc:app_bundle` and `rake acceptance:darwin`
+   with the same `lock.yml`'s `darwin` values.
 
 ## Other work
 
