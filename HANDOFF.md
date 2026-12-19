@@ -39,11 +39,11 @@ On this Mac the trees are at those shas: the host picotest VM, the firmware
 under QEMU (`r2p2:qemu_check` PASS), the host AOT VM (`bench/aot_ab.rb` equal
 bytes), the Mac VM with `BLE_FAKE=1`, the iOS and watchOS Simulator batches
 and the iOS and watchOS device link checks (`ios:device:check`,
-`watchos:device:check`) all pass. Nothing of this branch has been on the robot: the robot carries the
-firmware `main`'s `acceptance/lock.yml` pins, and its latest report in
-`acceptance/results/` is `verdict: pass`. `~/Applications/StackchanPico.app`
-holds this branch's Mac VM (`pc:vm_build`, `pc:app_bundle`); acceptance runs
-`pc:up` on the installed app and builds no VM. The CoreS3 is on `/dev/cu.usbmodem1101`; on the Mac
+`watchos:device:check`) all pass. The robot carries this branch's firmware,
+and its report `acceptance/results/20261219-122601.md` is `verdict: pass`.
+`~/Applications/StackchanPico.app` holds this branch's Mac VM
+(`pc:vm_build`, `pc:app_bundle`); acceptance runs `pc:up` on the installed
+app and builds no VM. The CoreS3 is on `/dev/cu.usbmodem1101`; on the Mac
 port it used before, it left USB or stopped answering USB several times in one
 evening, and on this port it has not.
 
@@ -56,10 +56,6 @@ sequence on the iPhone and logs it to `Documents/press.log`; `devicectl`
 launches it only while the iPhone is unlocked.
 
 ## Next
-
-Run `/stackchan-device-acceptance` on this branch: one deploy flashes the new
-firmware, and the check covers the BLE link and the physical output
-(CLAUDE.md, verification layers).
 
 The robot reboots now and then (#31) with `A stack overflow in task
 picoruby_task`, and the backtrace ends in the FreeRTOS overflow hook. Two
@@ -82,8 +78,8 @@ power-cycle with the robot's power button brings it back.
 
 ## Going back
 
-1. Check out `main`, whose `acceptance/lock.yml` pins the firmware the robot
-   carries, or the branch `baseline/stackchan-20261107`. Every dependency also
+1. Check out `main`, whose `acceptance/lock.yml` pins the firmware before
+   this branch, or the branch `baseline/stackchan-20261107`. Every dependency also
    has a `baseline/stackchan-20261107` branch at the commit that baseline pins
    (picoruby has `-firmware` and `-darwin`).
 2. On the Mac, `rake acceptance:deploy`: it checks every tree out at the
