@@ -1,7 +1,3 @@
-# Host VM for bench/aot_ab.rb: the picotest defines
-# without PICORB_DEBUG, picoruby-multicore's pthread port, and the gems
-# lib/aot_kernels.rb generated for the host (the AOT kernels, with the
-# multicore_kernels table). Built by `rake aot:host`.
 AOT_BUILD = File.expand_path('../build/aot', __dir__)
 
 MRuby::Build.new("host-aot") do |conf|
@@ -25,6 +21,8 @@ MRuby::Build.new("host-aot") do |conf|
   conf.gembox "stdlib"
   conf.gem core: 'picoruby-bin-picoruby'
 
-  conf.gem gemdir: "#{AOT_BUILD}/picoruby-multicore-host"
-  conf.gem gemdir: "#{AOT_BUILD}/host/gems/picoruby-stackchan_aot"
+  conf.gem gemdir: "#{AOT_BUILD}/picoruby-multicore" do |spec|
+    spec.kernel "#{AOT_BUILD}/stackchan_aot.rb", %w[StackchanAot.ulaw_decode StackchanAot.glyph16]
+  end
+  conf.gem gemdir: "#{AOT_BUILD}/gems/picoruby-stackchan_aot"
 end

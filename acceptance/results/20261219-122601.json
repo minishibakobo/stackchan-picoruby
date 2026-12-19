@@ -1,0 +1,254 @@
+{
+  "stamp": "20261219-122601",
+  "lock": {
+    "firmware": {
+      "R2P2-ESP32": "908497286d3cc947ea4defe19cc1bf24005cf5f2",
+      "picoruby": "658774d50517717f4e643ce9da4fb9bcdd1fec3a",
+      "repos": {
+        "picoruby-ili9342": "24931a4a2a78c4745f288e3991148bf4c0b9c3d7",
+        "picoruby-py32-io-expander": "8f8b3d3d9aab03ca4dac2b78004b36a0459366c9",
+        "picoruby-scservo": "36281109f3051b510634c6ae3f3d521d197e9064",
+        "picoruby-msgpack": "a2d3845b2a09a3994d43d1bbd03668490a797745"
+      },
+      "aot": {
+        "spinel-mrbgem": "eaa6e8792edc679910374e70c2ecac911bd4e81b",
+        "spinel": "01cfd41deddad46d9d6818e5261cc63fd8dd9bba",
+        "picoruby-multicore": "fed82bdd1e05fad0276541633952ed62bc5c1fe4"
+      },
+      "app": "apps/robot/app.rb",
+      "boot_markers": [
+        "[application] boot",
+        "[boot] step:led-init-ok",
+        "[application] BLE peripheral starting"
+      ]
+    },
+    "darwin": {
+      "R2P2-darwin": "6e4d6339643d82ec76a2601cd2f0a02eaedfd021",
+      "picoruby": "658774d50517717f4e643ce9da4fb9bcdd1fec3a",
+      "repos": {
+        "picoruby-foundation-model": "f16d426a9f331c051ce369766893f8383d6fca64"
+      }
+    }
+  },
+  "root": "23f84e6a94ed0e2cee40030126eedf6f8aafd78e",
+  "deploy": {
+    "lock_digest": "005624f39ebbec3b8621a0179f69fb7e3a4b421b01d17e5f3bb631a1de6c1320",
+    "steps": [
+      {
+        "name": "pin trees",
+        "ok": true,
+        "detail": "stackchan-picoruby 23f84e6, R2P2-ESP32 9084972, 4 cached gems, R2P2-darwin 6e4d633, picoruby 658774d"
+      },
+      {
+        "name": "pins hold before setup",
+        "ok": true,
+        "detail": "all pins hold"
+      },
+      {
+        "name": "r2p2:setup",
+        "ok": true,
+        "detail": "ok"
+      },
+      {
+        "name": "pins hold after setup",
+        "ok": true,
+        "detail": "all pins hold"
+      },
+      {
+        "name": "r2p2:build_flash",
+        "ok": true,
+        "detail": "ok"
+      },
+      {
+        "name": "pins hold after build",
+        "ok": true,
+        "detail": "all pins hold"
+      },
+      {
+        "name": "app upload",
+        "ok": true,
+        "detail": "ok"
+      },
+      {
+        "name": "flash identity",
+        "ok": true,
+        "detail": "App version 0.5.0-6-g9084972, storage 0x410000"
+      },
+      {
+        "name": "boot",
+        "ok": true,
+        "detail": "3 markers, no fault"
+      }
+    ],
+    "app_root": "23f84e6a94ed0e2cee40030126eedf6f8aafd78e"
+  },
+  "check": {
+    "root": "23f84e6a94ed0e2cee40030126eedf6f8aafd78e",
+    "steps": [
+      {
+        "name": "flash identity",
+        "ok": true,
+        "detail": "App version 0.5.0-6-g9084972, storage 0x410000"
+      },
+      {
+        "name": "boot",
+        "ok": true,
+        "detail": "3 markers, no fault"
+      },
+      {
+        "name": "pc:up",
+        "ok": true,
+        "detail": "up after 2 tries, 28.2 s"
+      },
+      {
+        "name": "torque on",
+        "ok": true,
+        "detail": "OK torque=on\n"
+      },
+      {
+        "name": "face neutral",
+        "ok": true,
+        "detail": "OK face=neutral\n"
+      },
+      {
+        "name": "led",
+        "ok": true,
+        "detail": "OK led=both/green/solid\n"
+      },
+      {
+        "name": "servo detail",
+        "ok": true,
+        "detail": "<YL_actual:4,PU_actual:0>"
+      },
+      {
+        "name": "servo health",
+        "ok": true,
+        "detail": "<yaw_err:none,yaw_status:0,pitch_err:none,pitch_status:0>"
+      },
+      {
+        "name": "say",
+        "ok": true,
+        "detail": "7872 bytes"
+      },
+      {
+        "name": "timings",
+        "ok": true,
+        "detail": "5 series"
+      },
+      {
+        "name": "quiet wait",
+        "ok": true,
+        "detail": "30 s"
+      },
+      {
+        "name": "selftest detail",
+        "ok": true,
+        "detail": "<YL_actual:3,PU_actual:9>"
+      },
+      {
+        "name": "touch listen",
+        "ok": null,
+        "detail": "incomplete: not touched within 30 s"
+      },
+      {
+        "name": "calibrate",
+        "ok": true,
+        "detail": "yaw_zero 481, pitch_zero 662, verify delta 0/0"
+      },
+      {
+        "name": "release and reconnect",
+        "ok": true,
+        "detail": "release seen: yes, reconnect + face 3.87 s"
+      },
+      {
+        "name": "stack high-water",
+        "ok": true,
+        "detail": "3752 B free"
+      },
+      {
+        "name": "questions",
+        "ok": true,
+        "detail": "4 questions"
+      },
+      {
+        "name": "torque off",
+        "ok": true,
+        "detail": "OK torque=off\n"
+      },
+      {
+        "name": "chat",
+        "ok": true,
+        "detail": "reply=こんにちは、頭を撫でられましたね。嬉しいです。"
+      }
+    ],
+    "timings": {
+      "connect ms": [
+        6344
+      ],
+      "servo": [
+        0.1652849999954924,
+        0.14059899997664616,
+        0.1483489999664016,
+        0.15218600002117455,
+        0.18774299998767674,
+        0.13908100000116974,
+        0.11706499999854714,
+        0.15712300001177937
+      ],
+      "face": [
+        0.15426700003445148,
+        0.13882399996509776,
+        0.16142399999080226,
+        0.1396999999997206,
+        0.1610099999816157,
+        0.1798380000400357,
+        0.14270999998552725,
+        0.16065899998648092
+      ],
+      "led": [
+        0.14411500003188848,
+        0.1399070000043139,
+        0.11982899997383356,
+        0.12409800000023097,
+        0.15951899997889996,
+        0.12006500002462417,
+        0.14587399997981265,
+        0.14763500000117347
+      ],
+      "text": [
+        0.2310179999913089,
+        0.21820800000568852,
+        0.1768259999807924,
+        0.20405600004596636,
+        0.1587609999696724,
+        0.20474200003081933,
+        0.1892189999925904,
+        0.21446100005414337
+      ],
+      "release and reconnect": [
+        3.8679270000429824
+      ]
+    },
+    "human": {
+      "servo": {
+        "question": "サーボが指示どおりに動いた",
+        "answer": "y"
+      },
+      "subtitle": {
+        "question": "字幕が欠けずに描画された",
+        "answer": "y"
+      },
+      "audio": {
+        "question": "say の音声が最後まで途切れずに鳴った",
+        "answer": "y"
+      },
+      "distortion": {
+        "question": "say の音声が割れずに鳴った",
+        "answer": "y"
+      }
+    }
+  },
+  "darwin": null,
+  "resets": 7,
+  "verdict": "pass"
+}

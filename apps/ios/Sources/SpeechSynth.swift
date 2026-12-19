@@ -10,41 +10,39 @@ final class SpeechSynth: NSObject {
 
     private let synthesizer = AVSpeechSynthesizer()
 
-    func synthesize(text: String, completion: @escaping (String?) -> Void) {
-        let utterance = AVSpeechUtterance(string: text)
-        utterance.voice = AVSpeechSynthesisVoice(language: "ja-JP")
-        utterance.pitchMultiplier = 1.5
-
-        guard let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32,
-                                            sampleRate: targetRate,
-                                            channels: 1,
-                                            interleaved: false) else {
-            DispatchQueue.main.async { completion(nil) }
-            return
-        }
-
-        let gain = Float(UserDefaults.standard.object(forKey: Self.gainKey) as? Double ?? Self.defaultGain)
+    private final class Collector {
+        let outFormat: AVAudioFormat
+        let gain: Float
+        let completion: (String?) -> Void
         var converter: AVAudioConverter?
         var samples: [Float] = []
         var failed = false
         var finished = false
 
-        synthesizer.write(utterance) { buffer in
+        init(outFormat: AVAudioFormat, gain: Float, completion: @escaping (String?) -> Void) {
+            self.outFormat = outFormat
+            self.gain = gain
+            self.completion = completion
+        }
+
+        deinit { finish() }
+
+        func finish() {
             if finished { return }
-            guard let pcm = buffer as? AVAudioPCMBuffer else { return }
-            if pcm.frameLength == 0 {
-                finished = true
-                let hex = failed ? nil : Self.encodeMuLawHex(samples, gain: gain)
-                DispatchQueue.main.async { completion(hex) }
-                return
-            }
+            finished = true
+            let hex = failed ? nil : SpeechSynth.encodeMuLawHex(samples, gain: gain)
+            let completion = self.completion
+            DispatchQueue.main.async { completion(hex) }
+        }
+
+        func append(_ pcm: AVAudioPCMBuffer) {
             if converter == nil {
                 converter = AVAudioConverter(from: pcm.format, to: outFormat)
             }
             guard let conv = converter else { failed = true; return }
 
             let capacity = AVAudioFrameCount(
-                Double(pcm.frameLength) * self.targetRate / pcm.format.sampleRate) + 1024
+                Double(pcm.frameLength) * outFormat.sampleRate / pcm.format.sampleRate) + 1024
             guard let out = AVAudioPCMBuffer(pcmFormat: outFormat,
                                              frameCapacity: capacity) else {
                 failed = true; return
@@ -68,7 +66,34 @@ final class SpeechSynth: NSObject {
         }
     }
 
-    private static func encodeMuLawHex(_ samples: [Float], gain: Float) -> String? {
+    func synthesize(text: String, completion: @escaping (String?) -> Void) {
+        let utterance = AVSpeechUtterance(string: text)
+        utterance.voice = AVSpeechSynthesisVoice(language: "ja-JP")
+        utterance.pitchMultiplier = 1.5
+
+        guard let outFormat = AVAudioFormat(commonFormat: .pcmFormatFloat32,
+                                            sampleRate: targetRate,
+                                            channels: 1,
+                                            interleaved: false) else {
+            DispatchQueue.main.async { completion(nil) }
+            return
+        }
+
+        let gain = Float(UserDefaults.standard.object(forKey: Self.gainKey) as? Double ?? Self.defaultGain)
+        let collector = Collector(outFormat: outFormat, gain: gain, completion: completion)
+
+        synthesizer.write(utterance) { buffer in
+            if collector.finished { return }
+            guard let pcm = buffer as? AVAudioPCMBuffer else { return }
+            if pcm.frameLength == 0 {
+                collector.finish()
+                return
+            }
+            collector.append(pcm)
+        }
+    }
+
+    fileprivate static func encodeMuLawHex(_ samples: [Float], gain: Float) -> String? {
         guard !samples.isEmpty else { return nil }
         var hex = ""
         hex.reserveCapacity(samples.count * 2)

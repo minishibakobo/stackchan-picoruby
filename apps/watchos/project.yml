@@ -5,7 +5,7 @@ options:
     watchOS: "26.0"
 packages:
   PicoBLEDarwin:
-    path: ${R2P2_DARWIN}/vendor/picoruby/mrbgems/picoruby-ble/ports/darwin/ext
+    path: ${R2P2_DARWIN}/mrbgems/hal-ble-darwin/ext
 targets:
   WatchStackchan:
     type: application
@@ -48,7 +48,8 @@ targets:
         HEADER_SEARCH_PATHS:
           - "${R2P2_DARWIN}/vendor/picoruby/include"
           - "${R2P2_DARWIN}/vendor/picoruby/mrbgems/mruby-compiler/include"
-          - "${R2P2_DARWIN}/vendor/picoruby/mrbgems/mruby-compiler/lib/prism/include"
+          - "${R2P2_DARWIN}/vendor/picoruby/mrbgems/mruby-compiler/vendor/prism/include"
+          - "${R2P2_DARWIN}/build/prism/include"
           - "${R2P2_DARWIN}/vendor/picoruby/mrbgems/picoruby-mruby/lib/mruby/include"
           - "${R2P2_DARWIN}/vendor/picoruby/mrbgems/picoruby-mruby/include"
           - "${R2P2_DARWIN}/build/watchos-stackchan-sim/include"

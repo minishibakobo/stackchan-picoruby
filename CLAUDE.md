@@ -4,9 +4,9 @@ M5Stack CoreS3のStackChan AIデスクトップロボットをPicoRuby/R2P2-ESP3
 
 ## アーキテクチャ境界
 
-- **StackChan固有の隔離**: StackChanを知るのはこのrepoだけ（`build_config/`・`mrbgems/`・`apps/`）。`picoruby`・`R2P2-ESP32`・`R2P2-darwin`・driver gem・`suppify`は横断層であり、platform契約（build_config受け口、`APP_DIR`等のenv、HAL/portのheader）にconformする形でだけ関わる。横断層の修正はStackChan非依存の一般修正として対象repoに出す。
+- **StackChan固有の隔離**: StackChanを知るのはこのrepoだけ（`build_config/`・`mrbgems/`・`apps/`）。`picoruby`・`R2P2-ESP32`・`R2P2-darwin`・driver gem・`spinel-mrbgem`は横断層であり、platform契約（build_config受け口、`APP_DIR`等のenv、HAL/portのheader）にconformする形でだけ関わる。横断層の修正はStackChan非依存の一般修正として対象repoに出す。
 - **核心**: BLE経由でサーボに絶対位置（normalized 0..100+方向key）を指定して期待通り動かすこと。Face/LED/blinkは装飾。
-- **ランタイム境界**: CRubyで動くのは`Rakefile`・`lib/`・`acceptance/`・`test/picotest/harness.rb`・`suppify`・`test-host/`のみ。Mac常駐はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
+- **ランタイム境界**: CRubyで動くのは`Rakefile`・`lib/`・`acceptance/`・`test/picotest/harness.rb`・`spinel-mrbgem`・`test-host/`のみ。Mac常駐はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
 - **ホスト検証の原則**: BLE等のハードウェア実体は薄いadapterに隔離し、ロジックは素のclassに出してhostで回帰検出する。無いharnessやfakeは新設し、実機のみで確認する範囲をadapter数行に限定する。
 
 ## 主要コマンド
@@ -35,6 +35,16 @@ bundle exec rake r2p2:qemu_check             # 実機に触れずQEMUでboot・g
 | merge前の実機acceptance一式（deploy / app / check / darwin） | `/stackchan-device-acceptance` | 手動のみ |
 | `picoruby-ble` lineage切替・firmware `picoruby`のupstream rebase | `/stackchan-picoruby-ble-upgrade` | 手動のみ |
 
+## 検証の層
+
+変更が届いた層まで、表の上から順に検査を流す。重い実機検査は、その層に届く変更のときだけ流すため。
+
+| 層 | 確かめること | 流す変更 | 検査と合否 |
+|---|---|---|---|
+| ロジック | 素のclass・DSL・VM上の実行 | すべて | `bundle exec rake test`と`rake test:host`が全件pass。Apple appは`stackchan-apple-simulator`の合格基準 |
+| Mac・iPhoneとロボットの通信 | Mac常駐とiPhone appが本物のBLEでロボットに命令を届け、応答を受け取る | `pc/`・`apps/mac`・`apps/ios`・controller gem・`build_config/darwin-*`・`vendor/R2P2-darwin`・repoの配置 | Macは`pc:vm_build`→`pc:app_bundle`→`pc:up`の後、`pc/stackchan-pico/bin/stackchan`の`status`が`ble_connected=true`、`face`が`OK face=`、`selftest`と`remote stack_free`がacceptanceと同じ基準（`acceptance/runner.rb`の`DETAIL`と`STACK_FLOOR`）を満たす。iPhoneは`rake acceptance:darwin`（ロック解除したiPhoneと有効な署名証明書が要る） |
+| 物理出力 | 液晶・スピーカー・サーボが実際に出す | firmware・robot側のgemとapp・BLE link・ハードウェア | `r2p2:qemu_check`の後に`/stackchan-device-acceptance`。最後の4つの質問には人が答える |
+
 ## ドキュメント・知識の配置
 
 - **この`CLAUDE.md`**: 全セッション共通かつコードから読めない規約・境界のみ。
@@ -46,4 +56,4 @@ bundle exec rake r2p2:qemu_check             # 実機に触れずQEMUでboot・g
 
 ## repo固有のコード規約例外
 
-- コメント禁止規律の例外はtoolchain指示（magic comment、suppifyの`#:`型注釈、rigor/steep指示）と`mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/boot.rb`の`# REQUIRED FOR PY32 COLD-BOOT`マーカーのみ。
+- コメント禁止規律の例外はtoolchain指示（magic comment、spinelの`#:`型注釈、rigor/steep指示）と`mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/boot.rb`の`# REQUIRED FOR PY32 COLD-BOOT`マーカーのみ。

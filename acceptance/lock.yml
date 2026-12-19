@@ -8,16 +8,17 @@
 # after the build; a mismatch stops the run. Change a line here to try
 # something else.
 firmware:
-  R2P2-ESP32: 1ff6f933da6e4b6fc12f0c522cce02255358b6f2           # claude/latest-deps
-  picoruby: 6a12ed5a5cf3a21cdc1307d327ad3f9caaa8dabb             # claude/port-darwin-linear
+  R2P2-ESP32: 908497286d3cc947ea4defe19cc1bf24005cf5f2           # claude/stackchan-0.5.0
+  picoruby: 658774d50517717f4e643ce9da4fb9bcdd1fec3a             # claude/stackchan-upstream
   repos:                                                         # build/repos/esp32-picoruby/<name>
     picoruby-ili9342: 24931a4a2a78c4745f288e3991148bf4c0b9c3d7    # claude/latest-deps
     picoruby-py32-io-expander: 8f8b3d3d9aab03ca4dac2b78004b36a0459366c9   # main
     picoruby-scservo: 36281109f3051b510634c6ae3f3d521d197e9064   # main
+    picoruby-msgpack: a2d3845b2a09a3994d43d1bbd03668490a797745   # main
   aot:                                                           # build/aot/<name>
-    suppify: 1959066a57f3cf0a166dc0cce73a90b848d9fb8d            # main (minishibakobo/spinel-mrbgem)
-    spinel: c2912336766054cf638863a630abf1004cc88b2c                 # pin/stackchan-firmware (bash0C7/spinel)
-    picoruby-multicore: 8b25e91b8a837cb7e6829da0838d6e169c621682     # claude/latest-deps
+    spinel-mrbgem: eaa6e8792edc679910374e70c2ecac911bd4e81b      # spinel-mrbgem (the commit picoruby-multicore pins)
+    spinel: 01cfd41deddad46d9d6818e5261cc63fd8dd9bba             # master (matz/spinel, spinel-mrbgem's spinel.pin)
+    picoruby-multicore: fed82bdd1e05fad0276541633952ed62bc5c1fe4 # claude/stackchan-upstream
   app: apps/robot/app.rb
   boot_markers:
     - "[application] boot"
@@ -30,7 +31,7 @@ firmware:
 # firmware, and hands the robot Mac → iPhone → Mac. That run is optional; the
 # verdict does not need it.
 darwin:
-  R2P2-darwin: a19c31209f9eba62b4299c651908ff7df7672fad             # claude/latest-deps
-  picoruby: 8e280e5e8a3352e6476402987867c3848020fb7b                # claude/port-darwin-linear, vendor/R2P2-darwin/vendor/picoruby
+  R2P2-darwin: 6e4d6339643d82ec76a2601cd2f0a02eaedfd021             # claude/stackchan-upstream
+  picoruby: 658774d50517717f4e643ce9da4fb9bcdd1fec3a                # claude/stackchan-upstream, vendor/R2P2-darwin/vendor/picoruby
   repos:                                                            # vendor/R2P2-darwin/build/repos/host/<name>
     picoruby-foundation-model: f16d426a9f331c051ce369766893f8383d6fca64   # main

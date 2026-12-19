@@ -6,9 +6,7 @@ case "$payload" in
   *) exit 0 ;;
 esac
 
-rest=${payload#*'"command":"'}
-cmd=${rest%%'","description":"'*}
-cmd=${cmd%%'"}'*}
+cmd=$(printf '%s' "$payload" | /usr/bin/plutil -extract tool_input.command raw -o - - 2>/dev/null) || cmd=$payload
 
 case "$cmd" in
   *STACKCHAN_DEVICE_GUARD=off*) exit 0 ;;

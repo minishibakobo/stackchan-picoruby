@@ -13,12 +13,14 @@ require_relative "lib/device_lock"
 # Build trees fetched by `rake vendor:setup` (gitignored). ENV-overridable so a
 # fork or branch swap needs no edit here.
 R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/bash0C7/R2P2-ESP32.git"
-R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/latest-deps"
+R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/stackchan-0.5.0"
 R2P2_ROOT       = File.expand_path("vendor/R2P2-ESP32", __dir__)
 
 R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/minishibakobo/R2P2-darwin.git"
-R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/latest-deps"
+R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/stackchan-upstream"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
+DARWIN_PICORUBY_REPO = ENV["PICORUBY_REPO"] || "https://github.com/bash0C7/picoruby.git"
+DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "claude/stackchan-upstream"
 
 FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/minishibakobo/picoruby-foundation-model.git"
 FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
@@ -60,7 +62,8 @@ namespace :vendor do
       # R2P2-darwin keeps picoruby as a plain clone under its own vendor/, not as a
       # submodule, so cloning R2P2-darwin alone leaves pc:vm_build with nothing to
       # build. Its `rake setup` is what fetches it, and it is idempotent.
-      sh "rake", "-C", R2P2_DARWIN_ROOT, "setup"
+      sh({ "PICORUBY_REPO" => DARWIN_PICORUBY_REPO, "PICORUBY_REF" => DARWIN_PICORUBY_REF },
+         "rake", "-C", R2P2_DARWIN_ROOT, "setup")
     end
   end
 end
@@ -362,39 +365,34 @@ end
 ESP32_BUILD_CONFIG = File.expand_path("build_config/esp32-stackchan.rb", __dir__)
 
 def r2p2_build_env
-  %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" PICORB_VM="#{PICORB_VM}"}
+  require_relative "lib/aot_kernels"
+  aot = AotKernels.env(__dir__).map { |k, v| %Q{#{k}="#{v}"} }.join(" ")
+  %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" PICORB_VM="#{PICORB_VM}" #{aot}}
 end
 
 namespace :aot do
-  desc "Fetch suppify / spinel / picoruby-multicore at their pins and build spinel (tools/aot/setup.sh)"
+  desc "Fetch spinel-mrbgem / spinel / picoruby-multicore at their pins and build spinel (tools/aot/setup.sh)"
   task :setup do
     sh File.expand_path("tools/aot/setup.sh", __dir__)
   end
 
-  desc "Generate the AOT kernel gem (VM instance + the multicore_kernels worker) for the firmware (build/aot/esp32)"
+  desc "Write the AOT kernel file and its VM gem (build/aot); the firmware build compiles both for its own compiler"
   task :esp32 do
     Rake::Task["aot:setup"].invoke
     require_relative "lib/aot_kernels"
-    puts "[aot:esp32] #{AotKernels.build(__dir__, 'esp32')}"
+    puts "[aot:esp32] #{AotKernels.build(__dir__)}"
   end
 
   desc "Build a host picoruby VM with the AOT kernels and picoruby-multicore's pthread port (build/host-aot), for bench/"
   task :host do
     Rake::Task["aot:setup"].invoke
     require_relative "lib/aot_kernels"
-    puts "[aot:host] #{AotKernels.build(__dir__, 'host')}"
+    puts "[aot:host] #{AotKernels.build(__dir__)}"
     rm_rf File.expand_path("build/host-aot", __dir__)
-    sh({ "MRUBY_CONFIG"    => File.expand_path("build_config/picoruby-aot-host.rb", __dir__),
-         "MRUBY_BUILD_DIR" => File.expand_path("build", __dir__) },
+    sh(AotKernels.env(__dir__).merge(
+         "MRUBY_CONFIG"    => File.expand_path("build_config/picoruby-aot-host.rb", __dir__),
+         "MRUBY_BUILD_DIR" => File.expand_path("build", __dir__)),
        "rake", "-C", PICORUBY_ROOT, "-j8")
-  end
-
-  desc "Compile the esp32 AOT gem's C with -fsyntax-only for the ESP32-S3 (GEM= another gem dir, XTENSA_GCC= the compiler)"
-  task :syntax_check do
-    require_relative "lib/aot_kernels"
-    gem = ENV["GEM"] || File.expand_path("build/aot/esp32/gems/picoruby-#{AotKernels::LIB}", __dir__)
-    abort "[aot:syntax_check] errors in #{gem}" unless AotKernels.syntax_check(gem)
-    puts "[aot:syntax_check] #{gem} ok"
   end
 end
 
