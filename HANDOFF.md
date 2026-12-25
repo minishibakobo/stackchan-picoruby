@@ -26,7 +26,7 @@ repositories' `main`; `main` of this repository still builds from
 |---|---|---|
 | R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/stackchan-4.1.0` (the 0.5.0 release, picoruby at the branch below + the external build config, the stack high-water mark, the I2S link, the CoreS3 board files, the storage offset) |
 | picoruby | bash0C7/picoruby | `claude/stackchan-4.1.0`, for the firmware and the Apple builds alike: the picoruby 4.1.0 release + a BLE peripheral that drops its link by the CONNECT handle and reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, picoruby-i2s, the DRb accept-loop fix, the `blink_led` guard |
-| R2P2-darwin | minishibakobo/R2P2-darwin | `claude/stackchan-upstream` (main + `BLE_peripheral_disconnect` in hal-ble-darwin + hal-task-darwin + an arm64_32 recompile that leaves hal-ble-darwin's Swift build alone + only the `mruby-compiler/vendor/prism` include path); `vendor:r2p2_darwin:setup` hands it the picoruby branch above |
+| R2P2-darwin | minishibakobo/R2P2-darwin | `claude/stackchan-4.1.0` (main + `SO_NOSIGPIPE` set at listen in hal-socket-darwin + `BLE_peripheral_disconnect` in hal-ble-darwin + hal-task-darwin + an arm64_32 recompile that leaves hal-ble-darwin's Swift build alone + only the `mruby-compiler/vendor/prism` include path); `vendor:r2p2_darwin:setup` hands it the picoruby branch above |
 | picoruby-ili9342 | minishibakobo/picoruby-ili9342 | `claude/latest-deps` |
 | picoruby-py32-io-expander | minishibakobo/picoruby-py32-io-expander | `main` |
 | picoruby-scservo | minishibakobo/picoruby-scservo | `main` |

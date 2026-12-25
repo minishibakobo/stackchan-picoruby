@@ -31,7 +31,7 @@ firmware:
 # firmware, and hands the robot Mac → iPhone → Mac. That run is optional; the
 # verdict does not need it.
 darwin:
-  R2P2-darwin: 6e4d6339643d82ec76a2601cd2f0a02eaedfd021             # claude/stackchan-upstream
+  R2P2-darwin: 772f682ca724aa9111e001ad9d9bdc67a323bc69             # claude/stackchan-4.1.0
   picoruby: 46078aeedb3b053f13275dea1fbbccfa053f5fd9                # claude/stackchan-4.1.0, vendor/R2P2-darwin/vendor/picoruby
   repos:                                                            # vendor/R2P2-darwin/build/repos/host/<name>
     picoruby-foundation-model: 1835a4cfefdb14c0ddbae10f8b888a058d487318   # main

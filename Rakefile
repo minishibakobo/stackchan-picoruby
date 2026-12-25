@@ -6,7 +6,7 @@ R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/bash0C7/R2P2-ESP
 R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/stackchan-4.1.0"
 
 R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/minishibakobo/R2P2-darwin.git"
-R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/stackchan-upstream"
+R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/stackchan-4.1.0"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
 DARWIN_PICORUBY_REPO = ENV["PICORUBY_REPO"] || "https://github.com/bash0C7/picoruby.git"
 DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "claude/stackchan-4.1.0"
