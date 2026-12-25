@@ -16,30 +16,33 @@ the build follows.
 
 ## Now
 
-`main` builds every dependency from its newest upstream. The dependencies'
-work stays on their own branches, pushed and not merged into those
-repositories' `main`:
+The branch `deps/picoruby-4.1.0` moves the build to the picoruby 4.1.0 and spinel
+2026.12.22.1 releases, ESP-IDF v5.5.4, prism 2.1.0 and rigor 0.5.1. The
+dependencies' work stays on their own branches, not merged into those
+repositories' `main`; `main` of this repository still builds from
+`claude/stackchan-0.5.0` and `claude/stackchan-upstream`, so those stay as they are:
 
 | Tree | Repository | Branch the build takes |
 |---|---|---|
-| R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/stackchan-0.5.0` (the 0.5.0 release + the external build config, the stack high-water mark, the I2S link, the CoreS3 board files, the storage offset) |
-| picoruby | bash0C7/picoruby | `claude/stackchan-upstream`, for the firmware and the Apple builds alike: picoruby/picoruby master + a BLE peripheral that drops its link by the CONNECT handle and reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, picoruby-i2s, the DRb accept-loop fix, the `blink_led` guard |
+| R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/stackchan-4.1.0` (the 0.5.0 release, picoruby at the branch below + the external build config, the stack high-water mark, the I2S link, the CoreS3 board files, the storage offset) |
+| picoruby | bash0C7/picoruby | `claude/stackchan-4.1.0`, for the firmware and the Apple builds alike: the picoruby 4.1.0 release + a BLE peripheral that drops its link by the CONNECT handle and reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, picoruby-i2s, the DRb accept-loop fix, the `blink_led` guard |
 | R2P2-darwin | minishibakobo/R2P2-darwin | `claude/stackchan-upstream` (main + `BLE_peripheral_disconnect` in hal-ble-darwin + hal-task-darwin + an arm64_32 recompile that leaves hal-ble-darwin's Swift build alone + only the `mruby-compiler/vendor/prism` include path); `vendor:r2p2_darwin:setup` hands it the picoruby branch above |
 | picoruby-ili9342 | minishibakobo/picoruby-ili9342 | `claude/latest-deps` |
 | picoruby-py32-io-expander | minishibakobo/picoruby-py32-io-expander | `main` |
 | picoruby-scservo | minishibakobo/picoruby-scservo | `main` |
-| picoruby-multicore | minishibakobo/picoruby-multicore | `claude/stackchan-upstream` (main + the boxing-safe integer helpers) |
+| picoruby-multicore | minishibakobo/picoruby-multicore | `claude/spinel-2026.12.22.1` (main + the boxing-safe integer helpers + the spinel-mrbgem below) |
 | picoruby-msgpack | minishibakobo/picoruby-msgpack | `main` (picoruby-multicore's dependency) |
 | picoruby-foundation-model | minishibakobo/picoruby-foundation-model | `main` (the Mac VM and the iOS VM) |
 | picoruby-vision | minishibakobo/picoruby-vision | `main` (the iOS VM only) |
-| spinel-mrbgem | minishibakobo/spinel-mrbgem | `spinel-mrbgem` (eaa6e87, the commit picoruby-multicore pins) |
-| spinel | matz/spinel | `master` (01cfd41, spinel-mrbgem's `spinel.pin`) |
+| spinel-mrbgem | minishibakobo/spinel-mrbgem | `claude/spinel-2026.12.22.1` (fe1ac1c, the commit picoruby-multicore pins) |
+| spinel | matz/spinel | the 2026.12.22.1 release (955e161, spinel-mrbgem's `spinel.pin`) |
 
 On this Mac the trees are at those shas: the host picotest VM, the firmware
 under QEMU (`r2p2:qemu_check` PASS), the host AOT VM (`bench/aot_ab.rb` equal
 bytes), the Mac VM with `BLE_FAKE=1`, the iOS and watchOS Simulator batches
 and the iOS and watchOS device link checks (`ios:device:check`,
-`watchos:device:check`) all pass. The robot carries `main`'s firmware, and
+`watchos:device:check`) all pass. The robot does not carry
+this branch's firmware. It carries `main`'s firmware, and
 its report `acceptance/results/20261219-122601.md` is `verdict: pass`.
 `~/Applications/StackchanPico.app` holds `main`'s Mac VM (`pc:vm_build`,
 `pc:app_bundle`); acceptance runs `pc:up` on the installed app and builds no
