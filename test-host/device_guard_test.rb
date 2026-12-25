@@ -1,8 +1,11 @@
 require "test/unit"
 require "json"
 require "open3"
+require "needs_plutil"
 
 class DeviceGuardTest < Test::Unit::TestCase
+  include NeedsPlutil
+
   ROOT = File.expand_path("..", __dir__)
   HOOK = File.join(ROOT, "tools", "hooks", "device_guard.sh")
 
@@ -72,6 +75,7 @@ class DeviceGuardTest < Test::Unit::TestCase
   end
 
   def test_allows_readonly_r2p2_and_pty_capture_from_main_context
+    needs_plutil
     [
       "bundle exec rake r2p2:boards",
       "bundle exec rake r2p2:flash_identity",
@@ -85,6 +89,7 @@ class DeviceGuardTest < Test::Unit::TestCase
   end
 
   def test_reads_the_command_whatever_field_follows_it
+    needs_plutil
     payload = { tool_name: "Bash", tool_input: { command: "bundle exec rake r2p2:boards", timeout: 60000, description: "d" } }
     _, err, status = Open3.capture3(HOOK, stdin_data: JSON.generate(payload))
     assert_equal 0, status.exitstatus, err
@@ -99,6 +104,7 @@ class DeviceGuardTest < Test::Unit::TestCase
   end
 
   def test_allows_non_executing_mentions_and_other_tools
+    needs_plutil
     [
       "grep r2p2:build_flash Rakefile",
       "rg r2p2:upload_appmrb .claude/",
