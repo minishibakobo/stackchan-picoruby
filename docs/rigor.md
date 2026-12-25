@@ -5,9 +5,9 @@ It runs on the host over `acceptance/ apps/ lib/ mrbgems/ pc/ test/ test-host/`.
 
 ## Why it is not in the Gemfile
 
-`rigortype` requires `prism >= 1.0`. This repo is pinned to `prism ~> 0.30`, the version
-picoruby vendors and the test harness, `lib/qemu_gate.rb` and the `test-host/` source checks parse against. Bundler cannot resolve
-both, so rigor gets its own gemset under `vendor/rigor-tool/` (gitignored) and never enters
+This repo pins `prism` to the version picoruby vendors, which the test harness,
+`lib/qemu_gate.rb` and the `test-host/` source checks parse against. In the same Gemfile rigor
+would constrain that pin, so it gets its own gemset under `vendor/rigor-tool/` (gitignored) and never enters
 `Gemfile`. `rake rigor:setup` installs it; `RIGOR_VERSION` pins which one.
 
 Anything that shells out to rigor must drop the bundler environment first — `BUNDLE_GEMFILE`
@@ -45,11 +45,9 @@ has to be placed in one of them (or fixed) before it goes into the file.
 False positives of the pinned rigor, in these shapes:
 
 - **A method that returns only from inside its body reads as returning nil.** A `while true`
-  that leaves by `return` (`CLI#verb_touch`), or a closing `case` with no `else` over every value
-  the callee can give (`CLI#calibrate_full`).
+  that leaves by `return` (`CLI#verb_touch`).
 - **A checked value is not narrowed where it is read.** A Hash element read again after the
-  `nil?` check that raises on it (`Session#read_pos`), an element pushed under `if decoded`
-  (`FrameParser#feed`), or the first of a pair read after `return code if code` on the second
+  `nil?` check that raises on it (`Session#read_pos`), or the first of a pair read after `return code if code` on the second
   (`CLI#calibrate_full`'s `poses`).
 - **A variable captured by a Proc keeps its value at the Proc's definition** — whether the Proc
   mutates it (`calls += 1`, a fake clock built from `reads.shift`) or it is assigned after the
@@ -67,6 +65,8 @@ Not false positives:
   makes the inferred key `String?` (`CLI#parse_kw`).
 - `test/pc/send_builder_test.rb` passes `:rgb` to `SendBuilder#led` on purpose, to see it
   rejected; the RBS is right that it is outside the colour union.
+- `apps/ios/app.rb` passes a `Mind`, which has no `synthesize`, as the voice. The iPhone speaks the
+  reply itself and only calls `chat(speak: false)`, so nothing asks it to synthesize.
 - An info that the Gemfile carries gems with no RBS.
 
 ## Signatures

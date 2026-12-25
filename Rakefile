@@ -73,10 +73,10 @@ end
 PICORUBY_ROOT = ENV["PICORUBY_ROOT"] || File.join(R2P2_ROOT, "components", "picoruby-esp32", "picoruby")
 PICORUBY_VM   = File.join(PICORUBY_ROOT, "build", "host-picotest", "bin", "picoruby")
 
-# Rigor is a standalone CLI, not a bundled gem: it wants prism >= 1.0 while this
-# repo is pinned to the prism ~> 0.30 that picoruby vendors, so bundler cannot
-# resolve both. It gets its own gemset under the gitignored vendor/ tree instead.
-RIGOR_VERSION  = ENV["RIGOR_VERSION"] || "0.4.7"
+# Rigor is a standalone CLI, not a bundled gem: in the Gemfile it would constrain
+# the prism this repo pins to the version picoruby vendors. It gets its own gemset
+# under the gitignored vendor/ tree instead.
+RIGOR_VERSION  = ENV["RIGOR_VERSION"] || "0.5.1"
 RIGOR_ROOT     = File.expand_path("vendor/rigor-tool", __dir__)
 RIGOR_CMD      = [File.join(RIGOR_ROOT, "bin", "rigor"), "_#{RIGOR_VERSION}_"]
 RIGOR_ENV      = { "GEM_HOME" => RIGOR_ROOT, "GEM_PATH" => RIGOR_ROOT }
@@ -91,13 +91,9 @@ def unbundled(&blk)
 end
 
 # rigor reports source diagnostics with an absolute path while config-level
-# ones (`.rigor.yml`) stay relative, so the two directions key off whether the
-# repo-relative name is a real file.
+# ones (`.rigor.dist.yml`) stay relative, so only a Ruby file is made absolute.
 def rigor_relativize(path) = path.delete_prefix("#{__dir__}/")
-def rigor_absolutize(path)
-  absolute = File.join(__dir__, path)
-  File.file?(absolute) ? absolute : path
-end
+def rigor_absolutize(path) = path.end_with?(".rb") ? File.join(__dir__, path) : path
 
 namespace :rigor do
   desc "Install rigortype RIGOR_VERSION into vendor/rigor-tool (skip if that version is present)"
