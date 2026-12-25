@@ -24,7 +24,7 @@ paths:
 - **gem追加とshallow clone保護**: `build_config/esp32-stackchan.rb`にgemを足したら`r2p2:setup`が必要。`conf.gem`のgemは`build/repos/`に`--depth 1` cacheされ自動pullされない。ずれは`tools/check_deps_pushed.sh`が検出し戻れるcommit列（`git branch keep-<sha>`→`fetch --depth 1`→`checkout --detach`）を出す。`build/repos/`に`rm -rf`は使わない（PreToolUse hookでブロック）。
 - **sdkconfig**: fragment編集時は`ensure_sdkconfig_fresh`がrake側で処理する。CoreS3は`sdkconfigs/cores3`（Quad PSRAM）。BLE-only buildはcoexを全`n`にしないと`coex_schm_lock`でpanicする。
 - **flashとstorage**: `idf.py flash`はstorage区画も焼くため`/home/app.mrb`が消える。flash後はuploadし直す。storage eraseはpartition table依存のため手打ちせず`r2p2:wipe_storage`を通す。
-- **ESP-IDF**: `~/esp/esp-idf`を既定とする（`ESP_IDF_EXPORT`で変更）。versionはfirmware workflow image tagがpinし、python venvは名前でなくversionで探す。
+- **ESP-IDF**: `~/esp/esp-idf-v5.5.4`を既定とする（`ESP_IDF_EXPORT`で変更）。versionはfirmware workflow image tagがpinし、python venvは名前でなくversionで探す。
 
 ## USB Serial・Lock・Capture
 

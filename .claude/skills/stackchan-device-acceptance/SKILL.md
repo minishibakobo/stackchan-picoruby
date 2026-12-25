@@ -9,7 +9,7 @@ effort: medium
 # Pre-Merge Device Acceptance Gate
 
 Required before merging any branch that changes firmware, gems, app, or the BLE link.
-Prerequisites: CoreS3 connected on USB, Mac Bluetooth granted to `~/Applications/StackchanPico.app`, ESP-IDF available (`ESP_IDF_EXPORT` if not `~/esp/esp-idf/export.sh`), no serial monitor open.
+Prerequisites: CoreS3 connected on USB, Mac Bluetooth granted to `~/Applications/StackchanPico.app`, ESP-IDF available (`ESP_IDF_EXPORT` if not `~/esp/esp-idf-v5.5.4/export.sh`), no serial monitor open.
 
 ## Step-by-Step Procedure
 

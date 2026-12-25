@@ -235,9 +235,9 @@ def newest_esp_python
     .max_by { |p| File.basename(File.dirname(File.dirname(p))).scan(/\d+/).map(&:to_i) }
 end
 
-ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf/export.sh')
+ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.4/export.sh')
 ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
-             File.expand_path('~/.espressif/python_env/idf5.4_py3.14_env/bin/python')
+             File.expand_path('~/.espressif/python_env/idf5.5_py3.12_env/bin/python')
 
 SDKCONFIG_DEFAULTS_CORES3 = 'sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/cores3;sdkconfigs/bt_nimble'
 PICORUBY_BUILD_DIR = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/build/esp32-picoruby"

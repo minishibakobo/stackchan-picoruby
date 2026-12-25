@@ -520,7 +520,7 @@ and the fix is to turn the amp volume down.
 macOS only. The Rakefile assumes macOS paths and the macOS
 [`serialport`](https://github.com/larskanis/ruby-serialport) gem. It needs
 Xcode with the Swift toolchain (for the `picoruby-ble` Darwin port used by
-`pc/stackchan-pico`'s BLE central), esp-idf v5.4 at `~/esp/esp-idf`, Ruby
+`pc/stackchan-pico`'s BLE central), esp-idf v5.5.4 at `~/esp/esp-idf-v5.5.4`, Ruby
 4.0+, Bundler, and for the QEMU gate in front of every flash
 `brew install libgcrypt glib pixman sdl2 libslirp`. Building and controlling
 the device fetches its build trees on demand via `bundle exec rake
@@ -594,7 +594,7 @@ main, on every pull request, weekly and on demand, running the whole script,
 which catches a ref that rots while nobody is looking.
 
 `.github/workflows/firmware.yml` answers the larger question the dependency
-check cannot: it builds the firmware in `espressif/idf:v5.4.2` from a fresh
+check cannot: it builds the firmware in `espressif/idf:v5.5.4` from a fresh
 clone, boots it under the QEMU gate and runs both suites, so "it works on
 another machine" is measured rather than assumed. It does not flash and there
 is no CoreS3 on a runner, so the bench is still the only thing that can say
