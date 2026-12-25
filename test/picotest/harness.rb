@@ -2,10 +2,10 @@
 # R2P2-ESP32's own host picoruby VM. Each suite lists what CRuby loads to
 # enumerate test classes and what is embedded into the VM script, in order.
 
+require_relative "../../lib/build_paths"
+
 module PicotestHarness
-  REPO_ROOT     = File.expand_path("../..", __dir__) # test/picotest -> repo root
-  # The vendored R2P2-ESP32's picoruby: the same VM the device runs.
-  PICORUBY_ROOT = ENV["PICORUBY_ROOT"] || File.join(REPO_ROOT, "vendor", "R2P2-ESP32", "components", "picoruby-esp32", "picoruby")
+  REPO_ROOT     = File.expand_path("../..", __dir__)
   PICORUBY_VM   = File.join(PICORUBY_ROOT, "build", "host-picotest", "bin", "picoruby")
   # picoruby-scservo is fetched at firmware-build time; locate it.
   SCSERVO_SIBLING  = File.expand_path("../picoruby-scservo/mrblib/scservo.rb", REPO_ROOT)
@@ -33,7 +33,6 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
   PC_STUBS_RB         = File.join(REPO_ROOT, "test", "pc", "stubs.rb")
   PC_FAKE_RADIO_RB    = File.join(REPO_ROOT, "test", "pc", "fake_radio.rb")
   PC_PASSING_RADIO_RB = File.join(REPO_ROOT, "test", "pc", "passing_radio.rb")
-  PC_DRB_PATCH_RB     = File.join(REPO_ROOT, "pc", "stackchan-pico", "app", "drb_eintr_retry.rb")
   PC_FAKE_BLE_RB      = File.join(REPO_ROOT, "pc", "stackchan-pico", "app", "fake_ble.rb")
   # picoruby-drb is not in the host VM: suites that need it load its mrblib as
   # source (Marshal is compiled in), then the drbble transport gem.
@@ -74,14 +73,13 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
         PROTOCOL_MRBLIB.each { |f| require f }
         ROBOT_MRBLIB.each { |f| load f }
         CONTROLLER_MRBLIB.each { |f| load f }
-        load PC_DRB_PATCH_RB
         load PC_FAKE_RADIO_RB if File.exist?(PC_FAKE_RADIO_RB)
         load PC_PASSING_RADIO_RB
       },
       load_files: lambda {
         # Real picoruby-drb first: the stubs then replace the parts the daemon tests observe.
         files = [*DRB_MRBLIB, PC_STUBS_RB, *DEVICE_FAKES, *PROTOCOL_MRBLIB, *ROBOT_MRBLIB, ROBOT_TABLES_RB,
-                 *CONTROLLER_MRBLIB, PC_DRB_PATCH_RB, *DRB_BLE_MRBLIB]
+                 *CONTROLLER_MRBLIB, *DRB_BLE_MRBLIB]
         files << PC_FAKE_RADIO_RB if File.exist?(PC_FAKE_RADIO_RB)
         files << PC_PASSING_RADIO_RB
         files << PC_FAKE_BLE_RB

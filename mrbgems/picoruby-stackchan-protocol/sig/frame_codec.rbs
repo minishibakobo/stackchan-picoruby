@@ -8,8 +8,6 @@ module Stackchan
       FACE_INDICES: Hash[face_name, String]
       SIDE_TO_CHAR: Hash[side, String]
       MODE_TO_CHAR: Hash[led_mode, String]
-      ACK_OK: String
-      ACK_ERROR: String
 
       def self.encode_face: (face_name: face_name) -> String
       def self.encode_led: (r: Integer, g: Integer, b: Integer, side: side, mode: led_mode) -> String
@@ -25,8 +23,6 @@ module Stackchan
       def self.encode_torque: (on: bool) -> String
       def self.encode_selftest: () -> String
       def self.encode_read_pos: () -> String
-      def self.touch_event?: (String frame) -> bool
-      def self.parse_touch: (String frame) -> Integer?
       def self.encode_pairs: (Hash[String, String] pairs) -> String
     end
   end

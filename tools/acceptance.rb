@@ -1,12 +1,8 @@
-require "bundler/setup" if File.exist?(File.expand_path("../Gemfile", __dir__))
+require "bundler/setup"
 require "json"
 require "yaml"
 require_relative "device"
 
-# Device acceptance (acceptance/lock.yml): one firmware, pinned and flashed once
-# from this checkout by acceptance:deploy, then booted, driven from the Mac and
-# timed by acceptance:check as often as needed. acceptance/runner.rb holds the
-# order and the pass rules; acceptance/ops.rb touches the machine.
 ACCEPTANCE_LOCK = File.expand_path("acceptance/lock.yml", ROOT)
 ACCEPTANCE_RESULTS = File.expand_path("acceptance/results", ROOT)
 

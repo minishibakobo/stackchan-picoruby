@@ -1,4 +1,4 @@
-require "bundler/setup" if File.exist?(File.expand_path("../Gemfile", __dir__))
+require "bundler/setup"
 require_relative "tasks"
 require_relative "../lib/build_paths"
 

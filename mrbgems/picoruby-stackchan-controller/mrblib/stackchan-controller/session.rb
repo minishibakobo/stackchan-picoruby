@@ -10,7 +10,7 @@ module StackChan
       AMP_MIN_DB          = -96
 
       attr_reader :state
-      attr_accessor :fallback_audio, :voice_gain
+      attr_accessor :voice_gain
 
       def initialize(central:, engine:, voice: nil, log:)
         @central        = central

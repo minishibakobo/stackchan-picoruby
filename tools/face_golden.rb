@@ -1,9 +1,8 @@
-require "bundler/setup" if File.exist?(File.expand_path("../Gemfile", __dir__))
+require "bundler/setup"
 require_relative "tasks"
 
 ROOT = File.expand_path("..", __dir__)
 
-# Load the robot gem's Face classes + FakeDisplay into this CRuby process.
 def load_face_context
   $LOAD_PATH.unshift(File.expand_path('lib', ROOT))
   $LOAD_PATH.unshift(File.expand_path('test', ROOT))

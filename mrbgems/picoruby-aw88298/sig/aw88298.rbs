@@ -27,7 +27,6 @@ class AW88298
   @nap: ^(Integer) -> untyped
   @queued_until: Integer
 
-  attr_reader i2s: _Sink
   attr_reader volume_db: Integer | Float
 
   def initialize: (i2c: _Bus, i2s: _Sink, ?rate: Integer, ?volume_db: Integer | Float, ?clock: ^() -> Integer, ?nap: ^(Integer) -> untyped) -> void

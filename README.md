@@ -13,7 +13,7 @@ the Stack-chan community.
 
 - The [Stack-chan](https://github.com/stack-chan/stack-chan) project by Shinya
   Ishikawa and the community for the hardware design, the face, and the
-  concept. The official C++ firmware (referenced read-only as `../StackChan`)
+  concept. The official C++ firmware (referenced read-only as [m5stack/StackChan](https://github.com/m5stack/StackChan))
   is the source for pin assignments and cold-boot sequences.
 - [PicoRuby](https://github.com/picoruby/picoruby) by
   [@hasumikin](https://github.com/hasumikin) and contributors.

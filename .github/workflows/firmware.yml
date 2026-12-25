@@ -22,8 +22,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # The version this firmware is actually built with; `git describe` in the
-    # esp-idf on the development machine says v5.5.4.
+    # The esp-idf version this firmware is built with.
     container:
       image: espressif/idf:v5.5.4
       options: --init
@@ -68,17 +67,13 @@ jobs:
         run: |
           find vendor/R2P2-ESP32/build -maxdepth 1 -name '*.bin' -exec ls -l {} +
 
-      # A firmware build leaves the host picotest VM built for the wrong target,
-      # so it is rebuilt here rather than reused. picotest hands each suite to
+      # picotest hands each suite to
       # the VM as a separate process and keeps that process's stderr in
       # /tmp/<Suite>_error, so a crash says only "exited before emitting result
       # JSON" unless those files are read back out.
-      - name: Rebuild the host VM and run the PicoRuby suites
+      - name: Build the host VM and run the PicoRuby suites
         run: |
           bin/picorake picotest:build
-          vm=vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/build/host/bin/picoruby
-          echo "== does the VM run at all? =="
-          "$vm" -e 'puts "vm ok"'
           # picotest:run, not test: `bin/picorake test` also runs rigor:check, and rigor
           # needs Ruby 4.0 while this container has the 3.2 that apt ships. The
           # suites themselves are what this job is here to run.
@@ -97,8 +92,7 @@ jobs:
 
   qemu-gate:
     runs-on: ubuntu-latest
-    # The version this firmware is actually built with; `git describe` in the
-    # esp-idf on the development machine says v5.5.4.
+    # The esp-idf version this firmware is built with.
     container:
       image: espressif/idf:v5.5.4
       options: --init

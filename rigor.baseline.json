@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "success": false,
-  "error_count": 27,
+  "error_count": 25,
   "diagnostics": [
     {
       "path": ".rigor.dist.yml",
@@ -27,7 +27,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 249,
+      "line": 247,
       "column": 36,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -39,7 +39,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 254,
+      "line": 252,
       "column": 13,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -51,7 +51,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 254,
+      "line": 252,
       "column": 30,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -63,7 +63,7 @@
     },
     {
       "path": "mrbgems/picoruby-drb-ble/test/drb_ble_test.rb",
-      "line": 132,
+      "line": 145,
       "column": 44,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -136,7 +136,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/daemon.rb",
-      "line": 256,
+      "line": 255,
       "column": 34,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -206,30 +206,6 @@
       "method_name": "led",
       "evidence_tier": "high",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-argument-type-mismatch"
-    },
-    {
-      "path": "test/pc/socket_read_retry_test.rb",
-      "line": 45,
-      "column": 51,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `message' is undefined on NilClass",
-      "method_name": "message",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
-    },
-    {
-      "path": "test/pc/socket_read_retry_test.rb",
-      "line": 56,
-      "column": 41,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `message' is undefined on NilClass",
-      "method_name": "message",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
     {
       "path": "test-host/app_requires_test.rb",

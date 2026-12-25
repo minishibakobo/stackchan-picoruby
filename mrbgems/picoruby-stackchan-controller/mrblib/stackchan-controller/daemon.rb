@@ -9,7 +9,7 @@ module StackChan
 
       attr_reader :session, :reply_handlers
 
-      def initialize(link:, central:, voice: nil, port: 8787, host: "127.0.0.1", sidecar_uri: "druby://127.0.0.1:8788",
+      def initialize(link:, central:, voice: nil, port: 8787, host: "127.0.0.1",
                      clock: -> { Machine.board_millis }, log: nil, actions: {})
         @link           = link
         @ble            = central
@@ -17,7 +17,6 @@ module StackChan
         @host           = host
         @clock          = clock
         @log_fn         = log || ->(line) { $stderr.write("[stackchand] #{line}\n"); $stderr.flush }
-        voice         ||= DRb::DRbObject.new_with_uri(sidecar_uri) if sidecar_uri
         @session        = Session.new(central: central, engine: self, voice: voice, log: @log_fn)
         @token          = Task::Queue.new
         @token.push(true)

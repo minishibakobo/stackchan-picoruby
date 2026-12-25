@@ -57,6 +57,19 @@ class DRbBleTest < Picotest::Test
     @remote = DRb::DRbObject.new_with_uri("drbble://stackchan")
   end
 
+  class ReplyReader
+    def initialize(buf)
+      @buf = buf
+      @pos = 0
+    end
+
+    def read(n)
+      raise "short reply" if @pos + n > @buf.bytesize
+      @pos += n
+      @buf.byteslice(@pos - n, n)
+    end
+  end
+
   def request_bytes(msg_id, args)
     w = DRbBle::Writer.new
     DRb::DRbMessage.new(w).send_request(nil, msg_id, args, nil)
@@ -64,7 +77,7 @@ class DRbBleTest < Picotest::Test
   end
 
   def decode_reply(bytes)
-    DRb::DRbMessage.new(DRbBle::Reader.new(bytes)).recv_reply
+    DRb::DRbMessage.new(ReplyReader.new(bytes)).recv_reply
   end
 
   def test_chunks_splits_at_size
@@ -109,7 +122,7 @@ class DRbBleTest < Picotest::Test
 
   def test_two_requests_in_one_write_get_two_replies
     reply = @responder.feed(request_bytes(:face, ["a"]) + request_bytes(:face, ["b"]))
-    r = DRbBle::Reader.new(reply)
+    r = ReplyReader.new(reply)
     m = DRb::DRbMessage.new(r)
     assert_equal [true, "face:a"], m.recv_reply
     assert_equal [true, "face:b"], m.recv_reply

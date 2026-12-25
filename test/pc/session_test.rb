@@ -56,7 +56,7 @@ class SessionTest < Picotest::Test
     @central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: @radio, log_fn: ->(line) {})
     @link = StackChan::Controller::Link.new(central: @central, clock: -> { FakeClock.now }, hold: hold, log: log)
     @voice = voice
-    @daemon = StackChan::Controller::Daemon.new(link: @link, central: @central, voice: voice, sidecar_uri: nil,
+    @daemon = StackChan::Controller::Daemon.new(link: @link, central: @central, voice: voice,
                                                 clock: -> { FakeClock.now }, log: log, actions: verbs)
     voice.token = token if voice
   end

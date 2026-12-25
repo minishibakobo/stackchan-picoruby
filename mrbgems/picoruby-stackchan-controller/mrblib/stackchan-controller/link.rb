@@ -2,15 +2,15 @@ module StackChan
   class Controller
     class Link
       BUSY_MESSAGE = "robot is held by another controller or unreachable"
+      KEEPALIVE_MS = 1_000
 
       attr_reader :state, :touches
       attr_accessor :on_lost
 
-      def initialize(central:, clock: -> { Machine.board_millis }, hold: nil, keepalive_ms: 1_000, log:)
+      def initialize(central:, clock: -> { Machine.board_millis }, hold: nil, log:)
         @central         = central
         @clock           = clock
         @hold            = hold
-        @keepalive_ms    = keepalive_ms
         @log             = log
         @state           = :released
         @touches         = []
@@ -60,7 +60,7 @@ module StackChan
           @log.call("hold over")
           return
         end
-        return if now - @last_sent_at < @keepalive_ms
+        return if now - @last_sent_at < KEEPALIVE_MS
         @last_sent_at = now
         begin
           zones = @central.keepalive

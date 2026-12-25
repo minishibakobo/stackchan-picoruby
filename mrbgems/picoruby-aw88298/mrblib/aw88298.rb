@@ -39,7 +39,7 @@ class AW88298
     @nap = nap
     @queued_until = 0
   end
-  attr_reader :i2s, :volume_db
+  attr_reader :volume_db
 
   def init_amp(sample_rate)
     self.class.aw88298_init_writes(sample_rate, @volume_db).each do |reg, hi, lo|

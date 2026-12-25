@@ -19,11 +19,11 @@ module StackChan
       }
 
       BUSY_MESSAGE: String
+      KEEPALIVE_MS: Integer
 
       @central: _Central
       @clock: ^() -> Integer
       @hold: Integer?
-      @keepalive_ms: Integer
       @log: ^(String) -> void
       @state: link_state
       @touches: Array[Integer]
@@ -42,7 +42,6 @@ module StackChan
         central: _Central,
         ?clock: ^() -> Integer,
         ?hold: Integer?,
-        ?keepalive_ms: Integer,
         log: ^(String) -> void
       ) -> void
 

@@ -365,10 +365,6 @@ namespace :ios do
   end
 end
 
-# Device acceptance (acceptance/lock.yml): one firmware, pinned and flashed once
-# from this checkout by acceptance:deploy, then booted, driven from the Mac and
-# timed by acceptance:check as often as needed. acceptance/runner.rb holds the
-# order and the pass rules; acceptance/ops.rb touches the machine.
 namespace :acceptance do
   desc "Pin every tree in acceptance/lock.yml, build from this checkout and flash the firmware once (the only firmware write of a report), then send the app (~20 min). STAMP= names the report"
   task :deploy do

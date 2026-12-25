@@ -6,7 +6,7 @@
 # one deploy. Everything touching the machine goes through `ops`
 # (Acceptance::Ops), so the order, the pins and the pass rules are host-tested.
 #
-# ops: git(dir, *args) / rake(dir, *tasks, env:) -> [ok, output, seconds]
+# ops: git(dir, *args) / rake(dir, *tasks, env:, limit:) -> [ok, output, seconds]
 #      cli(root, *args, env:, stdin:) -> [ok, output, seconds, exitstatus]
 #      read(path) / exist?(path) / prompt(question) -> "y" | "n" | nil
 #      sleep(seconds) / notice(text) / now -> seconds / tty?
@@ -15,6 +15,7 @@
 # afterwards, and the verdict stays "incomplete" until every answer is "y".
 require "json"
 require "digest"
+require_relative "../lib/build_paths"
 require_relative "../lib/flash_identity"
 
 module Acceptance
@@ -24,7 +25,6 @@ module Acceptance
   class Runner
 
     FAULTS = /Guru Meditation|stack overflow|LoadError|cannot load|NameError|task_wdt|abort\(\) was called/
-    STORAGE_OFFSET = "0x410000"
     FACES = %w[neutral smile joy surprised sad angry].freeze
     # 19 JIS X 0208 glyphs: Dispatcher::SUBTITLE_MAX_CHARS, all drawn by blit_glyph.
     SUBTITLE = "スタックチャン字幕の描画時間を測ります"

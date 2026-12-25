@@ -1,7 +1,6 @@
-require "bundler/setup" if File.exist?(File.expand_path("../Gemfile", __dir__))
+require "bundler/setup"
 require "digest"
 require "fileutils"
-require "json"
 require "open3"
 require "rbconfig"
 require "tmpdir"
@@ -17,11 +16,9 @@ include FileUtils::Verbose
 ROOT = File.expand_path("..", __dir__)
 
 # esp-idf installs itself wherever it was unpacked and names its venv after the
-# IDF and Python versions it was built with, so both differ per machine — the
-# Espressif container puts them under /opt/esp. Find the venv rather than
-# spelling one. Highest version wins, compared as numbers: a machine with both
-# idf5.4_py3.9 and idf5.4_py3.14 has to get 3.14, and strings sort it the other
-# way. Either path can also be named outright.
+# IDF and Python versions it was built with, so both differ per machine (the
+# Espressif container puts them under /opt/esp). Highest version wins, compared
+# as numbers. Either path can also be named outright.
 def newest_esp_python
   Dir[File.expand_path('~/.espressif/python_env/idf*_py*_env/bin/python'),
       '/opt/esp/python_env/idf*_py*_env/bin/python']
@@ -34,7 +31,7 @@ ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
 
 SDKCONFIG_DEFAULTS_CORES3 = 'sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/cores3;sdkconfigs/bt_nimble'
 PICORUBY_BUILD_DIR = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/build/esp32-picoruby"
-R2P2_VM_BY_TASK = { 'picoruby' => 'mruby', 'femtoruby' => 'mrubyc' }.freeze
+R2P2_VM_BY_TASK = { 'picoruby' => 'mruby' }.freeze
 R2P2_VM_TASK = 'picoruby'
 PICORB_VM = R2P2_VM_BY_TASK.fetch(R2P2_VM_TASK)
 SERIAL_LOG_DEFAULT = '/tmp/stackchan-picoruby-debug/serial.log'

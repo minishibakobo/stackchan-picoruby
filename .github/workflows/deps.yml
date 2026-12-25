@@ -1,6 +1,6 @@
 name: dependencies are fetchable
 
-# The firmware is assembled from four repositories plus a submodule pinned by
+# The firmware is assembled from several repositories and submodules pinned by
 # sha. Every one of those references resolves on the machine that created it
 # whether or not it was ever published, so the only honest test is to start
 # from an empty runner and see whether the pieces arrive.

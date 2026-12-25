@@ -1,8 +1,5 @@
-# Plain module (no Test::Unit dependency) — safe to require from Rake tasks
-# without triggering the test runner's at-exit hook.
-#
-# face_golden_test.rb delegates to these methods so the serialization format
-# stays a single source of truth between registration and assertion.
+# face_golden_test.rb and tools/face_golden.rb share these methods, so the
+# serialization format has one source for registration and assertion.
 module FaceGoldenHash
   FACE_CASES = {
     neutral:   StackChan::Robot::Face.new,
