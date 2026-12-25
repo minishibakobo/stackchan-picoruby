@@ -19,7 +19,7 @@ module StackChan
 
       NOT_RUNNING_MESSAGE =
         "stackchan: backends are not running. Start them with:\n" \
-        "  bundle exec rake pc:up"
+        "  bin/picorake pc:up"
 
       def self.attach(host, port, drb_factory: nil, warn_fn: nil)
         factory = drb_factory || lambda { |uri| DRb::DRbObject.new_with_uri(uri) }

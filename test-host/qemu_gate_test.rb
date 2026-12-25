@@ -181,7 +181,7 @@ class QemuGateTest < Test::Unit::TestCase
 
   def test_probe_source_compiles_for_a_small_fixture
     mrbc = mrbc_path
-    omit "host picotest VM's mrbc not built (run `bundle exec rake picotest:build`)" unless mrbc
+    omit "host picotest VM's mrbc not built (run `bin/picorake picotest:build`)" unless mrbc
 
     source = QemuGate.probe_source(application: fixture_with_no_requires, gem_sources: [])
     with_tempfile(source) do |src_path, mrb_path|
@@ -192,7 +192,7 @@ class QemuGateTest < Test::Unit::TestCase
 
   def test_probe_source_compiles_for_the_robot_app
     mrbc = mrbc_path
-    omit "host picotest VM's mrbc not built (run `bundle exec rake picotest:build`)" unless mrbc
+    omit "host picotest VM's mrbc not built (run `bin/picorake picotest:build`)" unless mrbc
 
     application = File.join(ROOT, 'apps', 'robot', 'app.rb')
     gem_sources = %w[stackchan-led si12t aw88298 drb-ble stackchan-robot].flat_map do |g|

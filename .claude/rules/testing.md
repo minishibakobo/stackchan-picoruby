@@ -4,6 +4,8 @@ paths:
   - "test-host/**"
   - "spec/**"
   - "Rakefile"
+  - "bin/picorake"
+  - "tools/*.rb"
   - ".rigor*"
   - ".github/**"
 ---
@@ -19,8 +21,8 @@ paths:
 
 ## Golden・依存VM・Rigor・CI
 
-- **face geometry golden**: `spec/golden/face_<name>.dump`。意図した変更時のみ`rake face:register_golden FACE=<name>`で更新。
+- **face geometry golden**: `spec/golden/face_<name>.dump`。意図した変更時のみ`bin/picorake face:register_golden FACE=<name>`で更新。
 - **`picoruby-scservo`**: firmware buildがfetchする。build前は`SCSERVO_RB=`でcloneを指す。
 - **host VM build分離**: host VMは`vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/build/host-picotest`に建ち、R2P2-ESP32自身の`build/host`と分離している。全suiteが`uninitialized constant Picotest`になったらbuild名衝突を疑う。
-- **rigor型解析**: `rake test`が先に`rigor:check`を走らせ、`rigor.baseline.json`に無いdiagnosticが1つでもあれば失敗する。`rake vendor:setup`済みが前提（初回に`vendor/rigor-tool`へgemset展開）。詳細は`docs/rigor.md`。
+- **rigor型解析**: `bin/picorake test`が先に`rigor:check`を走らせ、`rigor.baseline.json`に無いdiagnosticが1つでもあれば失敗する。`bin/picorake vendor:setup`済みが前提（初回に`vendor/rigor-tool`へgemset展開）。詳細は`docs/rigor.md`。
 - **CI**: `deps.yml`はpushごと、`firmware.yml`は週次+手動。`firmware.yml`対象を変えたら`gh workflow run firmware.yml`で起動する。

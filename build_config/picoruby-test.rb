@@ -1,5 +1,5 @@
 # Host picotest VM: upstream picoruby-test.rb.
-# Used by `rake picotest:build` through MRUBY_CONFIG=<this file>.
+# Used by `bin/picorake picotest:build` through MRUBY_CONFIG=<this file>.
 MRuby::Build.new("host-picotest") do |conf|
   conf.toolchain :gcc
 

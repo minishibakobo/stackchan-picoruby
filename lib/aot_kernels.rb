@@ -24,7 +24,7 @@ module AotKernels
 
   def build(root)
     tool = File.join(spinel_mrbgem_dir(root), "spinel-mrbgem.rb")
-    raise Error, "run rake aot:setup first" unless File.file?(tool) && File.executable?(spinel(root))
+    raise Error, "run bin/picorake aot:setup first" unless File.file?(tool) && File.executable?(spinel(root))
 
     sources = Dir[File.join(root, "aot", "kernels", "*.rb")].sort
     raise Error, "no kernels in #{File.join(root, 'aot', 'kernels')}" if sources.empty?

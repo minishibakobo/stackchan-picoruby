@@ -41,7 +41,7 @@ case "$payload" in
 esac
 
 case "$cmd" in
-  *rake*r2p2:*)
+  *rake*r2p2:*|*device.rb*r2p2:*)
     for tok in $cmd; do
       clean=${tok%%[;\&|]*}
       case "$clean" in
@@ -65,7 +65,7 @@ case "$cmd" in
 esac
 
 case "$cmd" in
-  *rake*acceptance:deploy*|*rake*acceptance:app*)
+  *rake*acceptance:deploy*|*rake*acceptance:app*|*acceptance.rb*acceptance:deploy*|*acceptance.rb*acceptance:app*)
     printf '%s\n' 'BLOCKED: Run acceptance:deploy and acceptance:app in a subagent via /stackchan-device-acceptance, not directly in main context.' >&2
     exit 2
     ;;

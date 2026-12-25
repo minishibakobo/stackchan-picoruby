@@ -19,7 +19,7 @@ module PicotestHarness
           "\nSet SCSERVO_RB to point at picoruby-scservo's mrblib/scservo.rb.")
   end
 
-# Pure-Ruby driver gems are bundled into app.mrb by the Rakefile; the device suite
+# Pure-Ruby driver gems are bundled into app.mrb by tools/device.rb; the device suite
 # embeds them the same way.
 DEVICE_GEMS = %w[stackchan-led si12t aw88298].map { |g| File.join(REPO_ROOT, "mrbgems", "picoruby-#{g}") }
 DEVICE_GEM_MRBLIB = DEVICE_GEMS.flat_map { |g| Dir[File.join(g, "mrblib", "*.rb")].sort }

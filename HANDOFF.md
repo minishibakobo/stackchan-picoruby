@@ -52,7 +52,7 @@ port it used before, it left USB or stopped answering USB several times in one
 evening, and on this port it has not.
 
 The iOS app is built with
-`bundle exec rake ios:device:lib ios:gen ios:device:build` against
+`bin/picorake ios:device:lib ios:gen ios:device:build` against
 `vendor/picoruby-vision` and `vendor/picoruby-foundation-model` at their
 `main`, then
 `xcrun devicectl device install app`. `-StackchanPress` (README) runs a button
@@ -61,7 +61,15 @@ launches it only while the iPhone is unlocked.
 
 ## Next
 
-Run `rake acceptance:darwin` on `main`: the iPhone batch against the robot
+Pass `/stackchan-device-acceptance` on `deps/picoruby-4.1.0`: it flashes the
+branch's firmware once, with the CoreS3 on USB.
+
+`claude/spinel-2026.12.22.1` of spinel-mrbgem stays off its `main` until a
+spinel release holds matz/spinel#17692. With 2026.12.22.1 its two rubicure
+`--dynamic` tests fail with a NameError on a module an `autoload` registered;
+the robot does not use `--dynamic`.
+
+Run `bin/picorake acceptance:darwin`: the iPhone batch against the robot
 and the Mac → iPhone → Mac hand-off. It builds the watchOS app signed for the
 paired Apple Watch, so the Watch has to be worn, unlocked and awake near the
 Mac, or that build times out (`A networking error occurred`). Then try the

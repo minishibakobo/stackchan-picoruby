@@ -17,4 +17,13 @@ class R2p2RefTest < Test::Unit::TestCase
 
     assert_equal branch, ref
   end
+
+  def test_bin_picorake_reads_the_ref_from_the_rakefile_instead_of_holding_its_own
+    launcher = File.read(File.join(ROOT, 'bin', 'picorake'))
+    refute_match(/claude\//, launcher)
+    script = launcher[/^default_of\(\) \{\n.*?\n\}\n/m]
+    assert_not_nil script, 'default_of not found in bin/picorake'
+    ref = IO.popen(['sh', '-c', "root=$1\n#{script}default_of R2P2_ESP32_REF", 'sh', ROOT], &:read).strip
+    assert_equal File.read(File.join(ROOT, 'Rakefile'))[/^R2P2_ESP32_REF\s*=.*\|\|\s*"([^"]+)"/, 1], ref
+  end
 end

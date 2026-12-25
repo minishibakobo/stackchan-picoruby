@@ -10,10 +10,8 @@
     },
     "rigor": {
       "type": "stdio",
-      "command": "bundle",
+      "command": "bin/picorake",
       "args": [
-        "exec",
-        "rake",
         "rigor:mcp"
       ],
       "env": {}

@@ -1,9 +1,9 @@
-# Apple Physical Device (`rake acceptance:darwin` / `devicectl`) Constraints
+# Apple Physical Device (`bin/picorake acceptance:darwin` / `devicectl`) Constraints
 
 - **Preconditions**: iPhone must already be unlocked and the robot powered on before starting. A locked iPhone refuses launch (`the device was not, or could not be, unlocked`). Unlocking cannot be automated from Mac, and the app intentionally does not keep the screen awake.
 - **Command**:
   ```sh
-  DEVELOPMENT_TEAM=<team> bundle exec rake acceptance:darwin
+  DEVELOPMENT_TEAM=<team> bin/picorake acceptance:darwin
   ```
 - **Build artifacts**: every run regenerates VM libraries, Xcode projects (`apps/*/*.xcodeproj`), and `apps/*/Vendor` for both iOS and watchOS (watchOS builds even without a Watch present).
 - **Timeout & stuck app cleanup**: the iPhone batch stage aborts after `Runner::APP_BATCH_LIMIT_S` (120 s). Because `devicectl ... launch --console` waits for process exit, an iPhone that locks mid-run suspends the app and stalls its internal timeouts. If aborted, the app may still hold the robot over BLE — inspect and kill it:

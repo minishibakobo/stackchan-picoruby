@@ -7,6 +7,7 @@ paths:
   - "build_config/darwin-stackchan-pc.rb"
   - "Gemfile"
   - "Rakefile"
+  - "tools/pc.rb"
 ---
 
 # Macアプリ・Sidecar・launchd制約
@@ -24,7 +25,7 @@ paths:
 - **worktree symlink制限**: `pc:vm_build`は`vendor/`がsymlinkのcheckoutからは通らない（相対path解決で`clang: error: no such file or directory: '../../…/src/version.c'`）。`vendor/`を実体で持つcheckoutから流す（`ios:*`/`watchos:*`/`r2p2:qemu_check`はsymlink越し可）。
 - **Ruby 4.0 `drb`依存**: default gemに`drb`が無いためrootの`Gemfile`に`gem 'drb'`が必要。host testはverifier注入で本物DRb経路を通らないため、欠けてもtest緑のまま実機で`LoadError`になる。
 
-## launchd（`rake pc:up` / `lib/pc_lifecycle.rb`）実測挙動
+## launchd（`bin/picorake pc:up` / `lib/pc_lifecycle.rb`）実測挙動
 
 - **`bootout`+`bootstrap`必須**: `launchctl kickstart -k`は書き直したplistを読み直さない。設定変更時は必ず`bootout`+`bootstrap`する。
 - **`bootout`非同期完了**: `bootout`はunload完了前に返り、port解放とservice登録消去は別シグナル。`launchctl print`が失敗する（不在）まで待ってから`bootstrap`する。

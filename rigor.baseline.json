@@ -353,7 +353,7 @@
     },
     {
       "path": "test-host/rakefile_qemu_vm_test.rb",
-      "line": 67,
+      "line": 69,
       "column": 26,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -365,7 +365,7 @@
     },
     {
       "path": "test-host/rakefile_qemu_vm_test.rb",
-      "line": 67,
+      "line": 69,
       "column": 63,
       "severity": "error",
       "rule": "call.possible-nil-receiver",

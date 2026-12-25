@@ -15,7 +15,7 @@ paths:
 
 - **Firmware構成**: gem一覧は`build_config/esp32-stackchan.rb`にあり、`r2p2_build_env`が`R2P2_BUILD_CONFIG`（絶対path）としてR2P2-ESP32に渡す。LCD/PY32/servoのgemは`conf.gem github:`でfetchし、protocol gem（`mrbgems/picoruby-stackchan-protocol`）・AOT kernel・`picoruby-multicore`はgem dirで入れる。R2P2-ESP32は並ぶgemの`ports/esp32/*.c`と`ports/common/*.c`をIDF componentでcompileする。
 - **数値表現の一致**: firmwareは`MRB_INT32`+`MRB_WORD_BOXING`+`mruby-bigint`。R2P2-ESP32の`CMakeLists.txt`が同じdefineでCをcompileするため、この3つはconfigと揃える。31bit超のIntegerはheap objectになる。R2P2-ESP32のdefault configにStackChan gemは置かない。
-- **Pure Ruby driver gems**: `stackchan-led`・`si12t`・`aw88298`・`drb-ble`・`stackchan-robot`はRakefileが`app.mrb` compile時にappの前へ連結する（先頭にappのtop-level `require`を置く）。
+- **Pure Ruby driver gems**: `stackchan-led`・`si12t`・`aw88298`・`drb-ble`・`stackchan-robot`は`tools/device.rb`が`app.mrb` compile時にappの前へ連結する（先頭にappのtop-level `require`を置く）。
 - **AOT kernels（`aot/kernels/*.rb`）**: spinelでcompileしてfirmwareに入れる。kernelは`module StackchanAot`の`def self.` method。`ulaw_decode`は`picoruby-multicore`でcore 1、`glyph16`はcore 0からrobot gemの`Kernel#glyph16`経由で呼ぶ。VMはspinel-mrbgemが書くgem、core 1 workerは`picoruby-multicore`の`spec.kernel`が作る`multicore_kernels`表で、それぞれkernelとspinel runtimeの複製を持つため両core同時実行可能。spinel-mrbgemはmulticoreの`spinel/kernel.rb`が固定するcommitに揃える。手順と制約は`aot/README.md`。
 - **Robot app（`apps/robot/app.rb`）**: `require`列と`StackChan.robot do |bot| … end.run` 1つだけのDSLファイル。`$`・トップレベル`@`・定数は置かない。
 - **Robot engine（`mrbgems/picoruby-stackchan-robot`）**: `Robot#run`は`serve(Boot, Peripheral)`で、`sleep_ms 5000`→boot→`sleep_ms 3000`→peripheral→`on_boot`→advertiseの順に進み戻らない（順序は`test/device/robot_run_test.rb`が固定）。class bodyでdevice定数（`ILI9342`/`I2C`/`BLE`等）を読まない。例外は`peripheral.rb`の`< BLE`のみで、host device suiteはこの1ファイルを読まない。

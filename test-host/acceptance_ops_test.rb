@@ -6,14 +6,19 @@ require_relative '../acceptance/ops'
 
 class AcceptanceOpsTest < Test::Unit::TestCase
   RAKEFILE = <<~RUBY
-    task(:hang) { pid = spawn("sleep", "60"); File.write("grandchild.pid", pid); sleep 60 }
-    task(:quick) { puts "finished" }
+    task(:hang) { sh "sh", "-c", "sleep 60 & echo $! > grandchild.pid; wait" }
+    task(:quick) { puts "finished \#{ENV["WORD"]}" }
   RUBY
+  PICORAKE = File.expand_path("../build/picorake/picorake/bin/picorake", __dir__)
 
   def setup
     @dir = Dir.mktmpdir
     @logs = Dir.mktmpdir
     File.write(File.join(@dir, "Rakefile"), RAKEFILE)
+    FileUtils.mkdir_p(File.join(@dir, "bin"))
+    launcher = File.join(@dir, "bin", "picorake")
+    File.write(launcher, "#!/bin/sh\nexec '#{PICORAKE}' \"$@\"\n")
+    File.chmod(0o755, launcher)
     @ops = Acceptance::Ops.new(@logs)
   end
 
@@ -39,7 +44,7 @@ class AcceptanceOpsTest < Test::Unit::TestCase
 
   def test_a_child_that_outlives_the_limit_is_stopped_with_its_whole_group
     t0 = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    ok, out, = quietly { @ops.rake(@dir, "hang", bundle: false, limit: 1) }
+    ok, out, = quietly { @ops.rake(@dir, "hang", limit: 1) }
     elapsed = Process.clock_gettime(Process::CLOCK_MONOTONIC) - t0
     assert_false ok
     assert_operator elapsed, :<, 10
@@ -52,9 +57,9 @@ class AcceptanceOpsTest < Test::Unit::TestCase
 
   def test_a_child_that_ends_in_time_behaves_as_without_a_limit
     before = Thread.list.size
-    ok, out, = quietly { @ops.rake(@dir, "quick", bundle: false, limit: 30) }
+    ok, out, = quietly { @ops.rake(@dir, "quick", env: { "WORD" => "passed" }, limit: 30) }
     assert_true ok
-    assert_match(/finished/, out)
+    assert_match(/finished passed/, out)
     assert_no_match(/stopped after/, out)
     assert_equal before, Thread.list.size
   end

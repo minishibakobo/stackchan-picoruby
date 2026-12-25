@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# PicoModem file uploader for R2P2 (PicoRuby shell), called from the Rakefile.
+# PicoModem file uploader for R2P2 (PicoRuby shell), called from tools/device.rb.
 
 require "serialport"
 require_relative "../esp_port"
@@ -84,7 +84,7 @@ module Deploy
       hint = others.empty? ? "no /dev/cu.usbmodem* node exists at all" : "present instead: #{others.inspect}"
       raise PortMissing,
             "[picomodem] #{port} does not exist (#{hint}). The board is not enumerated on USB — " \
-            "run `bundle exec rake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
+            "run `bin/picorake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
     end
 
     # Pulses RTS, waits out re-enumeration, returns [serial, port] (the node
@@ -121,7 +121,7 @@ module Deploy
       end
       raise PortMissing,
             "[picomodem] #{port} (USB serial #{serial || 'unknown'}) did not come back within #{REENUMERATE_TIMEOUT}s of reset. " \
-            "Run `bundle exec rake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
+            "Run `bin/picorake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
     end
 
     # Reads the boot log until the shell announces itself, answering the
@@ -155,7 +155,7 @@ module Deploy
         raise AutostartBlocked,
               "[picomodem] /home/app.mrb started but never returned, so main_task.rb never " \
               "reaches `$shell.start` — the shell that answers Ctrl-B does not exist, and no " \
-              "amount of retrying will change that. Run `rake r2p2:wipe_storage` to drop the " \
+              "amount of retrying will change that. Run `bin/picorake r2p2:wipe_storage` to drop the " \
               "autostart payload, then retry the upload."
       end
       raise "[picomodem] no shell banner and no boot log within #{boot_timeout}s of reset — " \

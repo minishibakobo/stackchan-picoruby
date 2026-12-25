@@ -30,9 +30,9 @@ runtime writes without a lock on this board, so a kernel does not print.
 ## Build
 
 ```
-bundle exec rake aot:setup   # spinel-mrbgem @ spinel-mrbgem.pin, spinel (matz/spinel) @ spinel-mrbgem's spinel.pin, picoruby-multicore @ multicore.pin
-bundle exec rake aot:esp32   # build/aot/stackchan_aot.rb and build/aot/gems/picoruby-stackchan_aot
-bundle exec rake aot:host    # host VM with the kernels + multicore's pthread port -> build/host-aot
+bin/picorake aot:setup       # spinel-mrbgem @ spinel-mrbgem.pin, spinel (matz/spinel) @ spinel-mrbgem's spinel.pin, picoruby-multicore @ multicore.pin
+bin/picorake aot:esp32       # build/aot/stackchan_aot.rb and build/aot/gems/picoruby-stackchan_aot
+bin/picorake aot:host        # host VM with the kernels + multicore's pthread port -> build/host-aot
 ```
 
 spinel-mrbgem stays at the commit picoruby-multicore's `spinel/kernel.rb` pins:

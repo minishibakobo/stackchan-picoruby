@@ -20,27 +20,27 @@ Run `mkdir -p /tmp/stackchan-picoruby-debug` first and use `set -o pipefail` on 
 
 ### `identity` (read-only board & flash check)
 ```sh
-bundle exec rake r2p2:boards
-bundle exec rake r2p2:flash_identity
+bin/picorake r2p2:boards
+bin/picorake r2p2:flash_identity
 ```
 Verify storage offset (`0x410000`) and `App version` against the current tree. If from a different tree, report that `/stackchan-device-firmware` (`full-rebuild`) is needed.
 
 ### `capture` (serial boot log capture)
 Never run raw `cat /dev/cu.usbmodem*`; USB CDC re-enumerates on reset and `cat` goes silent.
 ```sh
-bin/capture-with-pty ${SECONDS:-25} ${LOG:-/tmp/stackchan-picoruby-debug/boot.log} bundle exec rake r2p2:monitor
+bin/capture-with-pty ${SECONDS:-25} ${LOG:-/tmp/stackchan-picoruby-debug/boot.log} bin/picorake r2p2:monitor
 ```
 Always follow capture with a reset so the chip is not left in ROM download mode (enumerated on USB without BLE advertising):
 ```sh
 set -o pipefail
-bundle exec rake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset-after-capture.log && sleep 15
+bin/picorake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset-after-capture.log && sleep 15
 ```
 
 ### `boot-verify` (reset → capture → reset → marker & panic check)
 1. Reset:
    ```sh
    set -o pipefail
-   bundle exec rake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset.log && sleep 15
+   bin/picorake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset.log && sleep 15
    ```
 2. Run `capture` (includes post-capture reset).
 3. Inspect the log from the first anomaly onward for:

@@ -50,7 +50,7 @@ each), `audio_play` with the clip's subtitle, then polling `audio_done`.
 
 ## Code layout
 
-`bundle exec rake vendor:setup` fetches the two build trees this repo needs
+`bin/picorake vendor:setup` fetches the two build trees this repo needs
 into `vendor/` (gitignored, never hand-placed):
 
 ```
@@ -89,7 +89,7 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      hold/keepalive/reconnect, daemon, CLI, calibration,
                      send builder and error hierarchy, which the Mac loads
                      as source). The device-side gems are prepended to the
-                     app by the Rakefile before compiling app.mrb.
+                     app by tools/device.rb before compiling app.mrb.
 apps/mac/app.rb      The Mac's behaviour: one `StackChan.controller do |c|
                      ... end` naming the CLI's actions (face, led, servo,
                      torque, selftest, say, chat), the link hold time
@@ -116,18 +116,21 @@ pc/sidecar/                The AI/voice sidecar: a second process on the Mac
 
 test/                      Host tests (picotest on a host PicoRuby VM, reusing
                            vendor/R2P2-ESP32's own picoruby submodule).
-test-host/                 CRuby tests for the code rake runs: the Rakefile,
+test-host/                 CRuby tests for the Rakefile, bin/picorake, tools/,
                            lib/ and acceptance/.
 acceptance/                The pre-merge device check: lock.yml pins the one
                            firmware, runner.rb and ops.rb drive it, results/
                            holds the reports.
-tools/                     The dependency guard, the push and device hooks and
-                           the AOT setup script.
-lib/                       Ruby the Rakefile uses: the picomodem uploader
+tools/                     The CRuby scripts behind the tasks, the dependency
+                           guard, the push and device hooks and the AOT setup
+                           script.
+lib/                       Ruby the tasks use: the picomodem uploader
                            (lib/deploy/), board and lock lookup, QEMU gate,
                            flash identity and the launchd lifecycle.
 Rakefile                   build, flash, deploy, vendor fetch, and BLE smoke
-                           task wrappers.
+                           tasks, run by picorake.
+bin/picorake               Builds picorake (build_config/picorake.rb) and runs
+                           the Rakefile with it.
 ```
 
 Host tests run the device-side logic on a host PicoRuby VM through picotest.
@@ -138,27 +141,32 @@ app's handlers are exercised without the device. The pc suite loads the
 controller gem's mrblib and `apps/mac/app.rb` as they are, against a `BLE`
 stub, `FakeRadio` (which can drop the link and refuse connects) and
 `FakeRobotRadio`, with an injected clock. Device interaction (build, flash, deploy, capture) goes through the
-`stackchan-device-*` skills, which wrap the `r2p2:*` Rakefile tasks.
+`stackchan-device-*` skills, which wrap the `r2p2:*` tasks.
 
 ## Setting up a new machine
 
 Prerequisites are listed under "Development environment" below; install those
 first. Nothing here needs hand-placed sibling clones — every dependency is
-either fetched by a rake task or pulled from GitHub at build time.
+either fetched by a task or pulled from GitHub at build time.
+
+Tasks run through `bin/picorake` (`bin/picorake -T` lists them). Its first run
+clones `vendor/R2P2-ESP32/` and builds
+[picorake](https://github.com/minishibakobo/picorake) into `build/picorake/`
+with CRuby's `rake`, a C compiler and OpenSSL.
 
 ```bash
 git clone https://github.com/minishibakobo/stackchan-picoruby.git
 cd stackchan-picoruby
 bundle install
-bundle exec rake vendor:setup          # clone both build trees and the picoruby
+bin/picorake vendor:setup              # clone both build trees and the picoruby
                                        # each one builds from (several GB, slow)
 ```
 
 ### Device (ESP32-S3)
 
 ```bash
-bundle exec rake r2p2:setup            # 10-20 min; first time, and after a target switch
-bundle exec rake r2p2:build_flash_appmrb SRC=apps/robot/app.rb
+bin/picorake r2p2:setup                # 10-20 min; first time, and after a target switch
+bin/picorake r2p2:build_flash_appmrb SRC=apps/robot/app.rb
 ```
 
 `r2p2:setup` rebuilds the host mruby and runs `idf.py set-target esp32s3`.
@@ -169,13 +177,13 @@ the robot autostarts it. Both need the CoreS3 attached over USB-C.
 
 Every task that flashes firmware first boots the same tree under QEMU
 (`r2p2:qemu_check`) and refuses to flash on a FAIL. The gate runs
-`rake qemu:setup`, which downloads the pinned QEMU into `build/qemu/`; on macOS
+`bin/picorake qemu:setup`, which downloads the pinned QEMU into `build/qemu/`; on macOS
 that QEMU needs `brew install libgcrypt glib pixman sdl2 libslirp`.
 
 Every task that opens the serial port finds the CoreS3 by its USB serial number,
 not by port name: port names follow the USB socket, and every ESP32-S3 enumerates
 under the same product name. Put the CoreS3's serial in `.stackchan-usb-serial`
-(gitignored) or `STACKCHAN_USB_SERIAL`; `rake r2p2:boards` lists the boards on USB
+(gitignored) or `STACKCHAN_USB_SERIAL`; `bin/picorake r2p2:boards` lists the boards on USB
 without opening any port. With several ESP32-S3 boards attached and no serial
 set, the tasks stop rather than pick one. They also take the
 `~/.cache/r2p2-device-locks/esp32.lock` that
@@ -193,9 +201,9 @@ then wrapped in an app bundle, because macOS grants CoreBluetooth through TCC
 to a bundle identity:
 
 ```bash
-bundle exec rake pc:vm_build           # vendor/R2P2-darwin/build/host/bin/picoruby
-bundle exec rake pc:app_bundle         # -> ~/Applications/StackchanPico.app (STACKCHAN_PICORUBY_APP= elsewhere)
-bundle exec rake pc:up                 # start the backends under launchd
+bin/picorake pc:vm_build               # vendor/R2P2-darwin/build/host/bin/picoruby
+bin/picorake pc:app_bundle             # -> ~/Applications/StackchanPico.app (STACKCHAN_PICORUBY_APP= elsewhere)
+bin/picorake pc:up                     # start the backends under launchd
 pc/stackchan-pico/bin/stackchan status
 pc/stackchan-pico/bin/stackchan face joy
 ```
@@ -223,20 +231,20 @@ shell runs under the terminal app's grant instead.
 | `STACKCHAN_PICORUBY_APP=` | the app bundle (default `~/Applications/StackchanPico.app`) |
 | `NS=` | launchd label namespace, for a second pair of jobs |
 
-`bundle exec rake pc:down` boots both jobs out and removes their plists.
+`bin/picorake pc:down` boots both jobs out and removes their plists.
 
 The iPhone and Apple Watch apps are `apps/ios` and `apps/watchos`: one
 `App = StackChan.controller do |c| … end` each, one button per action. They
 build on a Mac with Xcode and XcodeGen through `vendor/R2P2-darwin`:
 
 ```bash
-bundle exec rake ios:lib ios:gen ios:build   # Simulator build
-bundle exec rake ios:device:all        # the connected iPhone (DEVELOPMENT_TEAM in apps/ios/project.yml)
-bundle exec rake watchos:device:all    # the connected Apple Watch
+bin/picorake ios:lib ios:gen ios:build   # Simulator build
+bin/picorake ios:device:all            # the connected iPhone (DEVELOPMENT_TEAM in apps/ios/project.yml)
+bin/picorake watchos:device:all        # the connected Apple Watch
 ```
 
-`rake ios:run` (and so `ios:all`) stops at `open -a Simulator`. To build and
-start an app in the Simulator, use the `stackchan-apple-simulator` skill: rake
+`bin/picorake ios:run` (and so `ios:all`) stops at `open -a Simulator`. To build and
+start an app in the Simulator, use the `stackchan-apple-simulator` skill: `bin/picorake`
 makes the VM and the Xcode project, and Xcode MCP (`.mcp.json`) builds, starts
 the app with `-StackchanBatch "actions"` and reads its console.
 Device builds are signed and need a valid Apple Development certificate.
@@ -285,7 +293,7 @@ writes each call to the VM and its result, with a timestamp, to
 xcrun devicectl device process launch --terminate-existing --device <udid> -- com.bash0c7.picoruby.Stackchan -StackchanPress "connect;speak こんにちは;wait 1;chat 元気？"
 xcrun devicectl device copy from --device <udid> --domain-type appDataContainer --domain-identifier com.bash0c7.picoruby.Stackchan --source Documents/press.log --destination press.log
 ```
-`rake acceptance:darwin` builds both apps for the device, runs the iPhone app
+`bin/picorake acceptance:darwin` builds both apps for the device, runs the iPhone app
 that way against the robot, and hands the robot Mac → iPhone → Mac. It is
 optional: the verdict does not need it. The Apple Watch app is driven by hand
 or in the Simulator: a watch nobody has woken does not run an app in the
@@ -294,13 +302,13 @@ foreground, and the Mac cannot wake it.
 ### Tests
 
 ```bash
-bundle exec rake picotest:build        # host picoruby VM from build_config/picoruby-test.rb
-bundle exec rake test                  # rigor:check, then picotest: device / pc / sidecar / aot suites and each gem's own
-SUITE=pc FILTER=central bundle exec rake test   # one suite, test files whose name contains FILTER
-bundle exec rake test:host             # the code rake runs (test-host/)
+bin/picorake picotest:build            # host picoruby VM from build_config/picoruby-test.rb
+bin/picorake test                      # rigor:check, then picotest: device / pc / sidecar / aot suites and each gem's own
+SUITE=pc FILTER=central bin/picorake test   # one suite, test files whose name contains FILTER
+bin/picorake test:host                 # the CRuby side (test-host/)
 ```
 
-`rake test` reads the source of `picoruby-scservo`, which is fetched from GitHub at
+`bin/picorake test` reads the source of `picoruby-scservo`, which is fetched from GitHub at
 firmware-build time rather than vendored here. It finds it in the firmware build tree, so run a device
 build once first, or point `SCSERVO_RB` at your own clone of `picoruby-scservo`.
 
@@ -343,7 +351,7 @@ declared in `apps/mac/app.rb` plus the built-ins `connect`, `status`,
 lists them, which needs the daemon running:
 
 ```bash
-bundle exec rake pc:up                                   # (re)start the backends under launchd
+bin/picorake pc:up                                       # (re)start the backends under launchd
 pc/stackchan-pico/bin/stackchan connect                  # explicit: bring the link up
 pc/stackchan-pico/bin/stackchan status                   # one key=value line: link=held connects=1 ...
 pc/stackchan-pico/bin/stackchan face joy                 # neutral / smile / joy / surprised / sad / angry
@@ -453,7 +461,7 @@ pc/stackchan-pico/bin/stackchan calibrate --samples 5 --format ruby   # full 5-p
 - The robot's GATT table ends with Service Changed, but whether that stops
   the Mac from reusing an old table has not been tried on the robot; until it
   has, `sudo pkill bluetoothd` after a table change. (#19)
-- `rake ios:run` (and so `ios:all`) stops at `open -a Simulator` and never
+- `bin/picorake ios:run` (and so `ios:all`) stops at `open -a Simulator` and never
   installs or launches the app.
 - There is no retry path: `StackChan::Controller::Central` raises `TimeoutError` on an ACK
   timeout and the CLI command fails rather than the frame being resent once.
@@ -464,7 +472,7 @@ pc/stackchan-pico/bin/stackchan calibrate --samples 5 --format ruby   # full 5-p
   the gone peer fails with EPIPE and the dRuby server logs
   `DRb reply not delivered` and keeps accepting. The PicoRuby VM still cannot
   trap SIGPIPE itself (`Signal.list` carries no `PIPE`), so this relies on
-  the socket layer. `rake pc:up` checks the port by asking the kernel who is
+  the socket layer. `bin/picorake pc:up` checks the port by asking the kernel who is
   listening, not by connecting.
 
 ## Audio path
@@ -517,13 +525,13 @@ and the fix is to turn the amp volume down.
 
 ## Development environment
 
-macOS only. The Rakefile assumes macOS paths and the macOS
+macOS only. The tasks assume macOS paths and the macOS
 [`serialport`](https://github.com/larskanis/ruby-serialport) gem. It needs
 Xcode with the Swift toolchain (for the `picoruby-ble` Darwin port used by
 `pc/stackchan-pico`'s BLE central), esp-idf v5.5.4 at `~/esp/esp-idf-v5.5.4`, Ruby
 4.0+, Bundler, and for the QEMU gate in front of every flash
 `brew install libgcrypt glib pixman sdl2 libslirp`. Building and controlling
-the device fetches its build trees on demand via `bundle exec rake
+the device fetches its build trees on demand via `bin/picorake
 vendor:setup` (see "Code layout" above) rather than requiring hand-placed
 sibling clones.
 
@@ -543,12 +551,13 @@ and build_configs each time.
 | [minishibakobo/picoruby-ili9342](https://github.com/minishibakobo/picoruby-ili9342) | LCD driver, drawing primitives in C | `build_config/esp32-stackchan.rb` |
 | [minishibakobo/picoruby-py32-io-expander](https://github.com/minishibakobo/picoruby-py32-io-expander) | PY32 I/O expander driver | same build_config |
 | [minishibakobo/picoruby-scservo](https://github.com/minishibakobo/picoruby-scservo) | Servo driver | same build_config |
-| [minishibakobo/picoruby-foundation-model](https://github.com/minishibakobo/picoruby-foundation-model) | Apple Foundation Models for the sidecar's and the iPhone app's chat replies | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `rake vendor:foundation_model:setup` for iOS |
-| [minishibakobo/picoruby-vision](https://github.com/minishibakobo/picoruby-vision) | Apple Vision faces and text from the iPhone's front camera | `rake vendor:vision:setup` (`PICORUBY_VISION_REPO`/`REF`/`GEMDIR`) |
-| [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Writes the AOT kernels' VM gem, and compiles picoruby-multicore's kernel table | `aot/spinel-mrbgem.pin`, the commit picoruby-multicore pins (`rake aot:setup`) |
+| [minishibakobo/picoruby-foundation-model](https://github.com/minishibakobo/picoruby-foundation-model) | Apple Foundation Models for the sidecar's and the iPhone app's chat replies | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `bin/picorake vendor:foundation_model:setup` for iOS |
+| [minishibakobo/picoruby-vision](https://github.com/minishibakobo/picoruby-vision) | Apple Vision faces and text from the iPhone's front camera | `bin/picorake vendor:vision:setup` (`PICORUBY_VISION_REPO`/`REF`/`GEMDIR`) |
+| [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Writes the AOT kernels' VM gem, and compiles picoruby-multicore's kernel table | `aot/spinel-mrbgem.pin`, the commit picoruby-multicore pins (`bin/picorake aot:setup`) |
 | [matz/spinel](https://github.com/matz/spinel) | Ruby-to-C compiler behind the AOT kernels | spinel-mrbgem's `spinel.pin` |
 | [minishibakobo/picoruby-multicore](https://github.com/minishibakobo/picoruby-multicore) | Runs a kernel on core 1 | `aot/multicore.pin` |
 | [minishibakobo/picoruby-msgpack](https://github.com/minishibakobo/picoruby-msgpack) | MessagePack between the VM and picoruby-multicore's worker | picoruby-multicore's `mrbgem.rake`, sha in `acceptance/lock.yml` |
+| [minishibakobo/picorake](https://github.com/minishibakobo/picorake) | The task runner that reads this repo's `Rakefile` | `build_config/picorake.rb` |
 
 The WS2812, Si12T, AW88298 and dRuby-over-BLE gems are mrbgems in this
 repo's `mrbgems/` bundled into `app.mrb` at compile time. The BLE frame

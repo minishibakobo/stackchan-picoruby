@@ -88,6 +88,51 @@ class DeviceGuardTest < Test::Unit::TestCase
     end
   end
 
+  def test_blocks_mutating_tasks_run_through_picorake_from_main_context
+    [
+      "bin/picorake r2p2:flash",
+      "picorake r2p2:upload_appmrb SRC=apps/robot/app.rb",
+      "bin/picorake acceptance:deploy",
+      "bin/picorake acceptance:app"
+    ].each do |cmd|
+      res = run_guard(cmd)
+      assert_equal 2, res[:code], cmd
+      assert_not_empty res[:stderr]
+    end
+  end
+
+  def test_blocks_running_the_device_and_acceptance_scripts_directly_from_main_context
+    [
+      "bundle exec ruby tools/device.rb r2p2:flash",
+      "bundle exec ruby tools/device.rb r2p2:upload_appmrb",
+      "cd tools && ruby device.rb r2p2:wipe_storage",
+      "bundle exec ruby tools/device.rb r2p2:monitor",
+      "bundle exec ruby tools/acceptance.rb acceptance:deploy",
+      "bundle exec ruby tools/acceptance.rb acceptance:app"
+    ].each do |cmd|
+      res = run_guard(cmd)
+      assert_equal 2, res[:code], cmd
+      assert_not_empty res[:stderr]
+      assert_equal 0, run_guard(cmd, agent_id: "agent_fork_1")[:code], cmd
+    end
+  end
+
+  def test_allows_readonly_tasks_through_picorake_and_the_device_script
+    needs_plutil
+    [
+      "bin/picorake r2p2:boards",
+      "bin/picorake r2p2:flash_identity",
+      "bin/picorake r2p2:qemu_check",
+      "bundle exec ruby tools/device.rb r2p2:boards",
+      "bin/picorake acceptance:check",
+      "bin/capture-with-pty 25 /tmp/boot.log bin/picorake r2p2:monitor"
+    ].each do |cmd|
+      res = run_guard(cmd)
+      assert_equal 0, res[:code], "#{cmd}: #{res[:stderr]}"
+      assert_equal "", res[:stderr]
+    end
+  end
+
   def test_reads_the_command_whatever_field_follows_it
     needs_plutil
     payload = { tool_name: "Bash", tool_input: { command: "bundle exec rake r2p2:boards", timeout: 60000, description: "d" } }
