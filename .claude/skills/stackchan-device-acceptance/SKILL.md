@@ -18,14 +18,16 @@ Prerequisites: CoreS3 connected on USB, Mac Bluetooth granted to `~/Applications
    Delegate to a **haiku subagent (foreground)** so main context stays clean and `device_guard.sh` allows it:
    ```sh
    mkdir -p /tmp/stackchan-picoruby-debug
-   bin/picorake acceptance:deploy 2>&1 | tee /tmp/stackchan-picoruby-debug/acceptance-deploy.log; echo "picorake exit=${PIPESTATUS[0]}"
+   set -o pipefail
+   bin/picorake acceptance:deploy 2>&1 | tee /tmp/stackchan-picoruby-debug/acceptance-deploy.log; echo "picorake exit=$?"
    ```
    Require the subagent to report `picorake exit` and the `[acceptance] verdict:` line verbatim. This pins every tree, runs `r2p2:setup` and `r2p2:build_flash` (behind `r2p2:qemu_check`), sends the app, verifies flash identity, and boots.
 3. **`acceptance:app`** (when only the app changed — never touches firmware):
    Delegate to a **haiku subagent (foreground)**:
    ```sh
    mkdir -p /tmp/stackchan-picoruby-debug
-   bin/picorake acceptance:app 2>&1 | tee /tmp/stackchan-picoruby-debug/acceptance-app.log; echo "picorake exit=${PIPESTATUS[0]}"
+   set -o pipefail
+   bin/picorake acceptance:app 2>&1 | tee /tmp/stackchan-picoruby-debug/acceptance-app.log; echo "picorake exit=$?"
    ```
    Checks pins, boots under QEMU, and only on PASS uploads and resets. Follow with `acceptance:check`.
 4. **`acceptance:check`** (read-only verification from Mac; never writes flash):

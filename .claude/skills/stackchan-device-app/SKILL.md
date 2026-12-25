@@ -30,7 +30,7 @@ Run `mkdir -p /tmp/stackchan-picoruby-debug` first and set `set -o pipefail` in 
    ```
 3. Capture boot log via PTY (never raw `cat /dev/cu.usbmodem*`):
    ```sh
-   bin/capture-with-pty ${SECONDS:-25} /tmp/stackchan-picoruby-debug/boot.log bin/picorake r2p2:monitor
+   bin/capture-with-pty 25 /tmp/stackchan-picoruby-debug/boot.log bin/picorake r2p2:monitor
    ```
 4. Reset again (closing capture leaves the chip in ROM download mode, not advertising):
    ```sh
@@ -68,8 +68,9 @@ Run step 2 of `iterate`.
 Never run a serial monitor concurrently (opening the port resets the board).
 ```sh
 set -o pipefail
-FACE=${FACE:-joy} COLOR=${COLOR:-} MODE=${MODE:-} SIDE=${SIDE:-} bin/picorake r2p2:ble_control_smoke 2>&1 | tee /tmp/stackchan-picoruby-debug/ble-smoke-${FACE:-joy}.log
+FACE=${FACE:-joy} bin/picorake r2p2:ble_control_smoke 2>&1 | tee /tmp/stackchan-picoruby-debug/ble-smoke-${FACE:-joy}.log
 ```
+Add `COLOR=`, `MODE=` or `SIDE=` only when the request names a value: an empty one overrides the default.
 Pass marker: `[smoke] PASS` (report line verbatim).
 
 ## On Failure

@@ -1,7 +1,7 @@
 ---
 name: stackchan-device-diagnose
 description: Inspect CoreS3 USB/flash identity, capture cold-boot serial logs via PTY, verify boot markers, or resolve Guru Meditation Error PC/backtrace addresses with addr2line. Use when debugging boot failures, panics, silent devices, or firmware mismatch.
-argument-hint: "[boot-verify|capture|crash-analyze|identity] [SECONDS=25] [LOG=/tmp/stackchan-picoruby-debug/boot.log]"
+argument-hint: "[boot-verify|capture|crash-analyze|identity] [DURATION=25] [LOG=/tmp/stackchan-picoruby-debug/boot.log]"
 context: fork
 model: sonnet
 effort: medium
@@ -26,9 +26,10 @@ bin/picorake r2p2:flash_identity
 Verify storage offset (`0x410000`) and `App version` against the current tree. If from a different tree, report that `/stackchan-device-firmware` (`full-rebuild`) is needed.
 
 ### `capture` (serial boot log capture)
+Use the `DURATION` argument in place of 25 when one is given.
 Never run raw `cat /dev/cu.usbmodem*`; USB CDC re-enumerates on reset and `cat` goes silent.
 ```sh
-bin/capture-with-pty ${SECONDS:-25} ${LOG:-/tmp/stackchan-picoruby-debug/boot.log} bin/picorake r2p2:monitor
+bin/capture-with-pty 25 ${LOG:-/tmp/stackchan-picoruby-debug/boot.log} bin/picorake r2p2:monitor
 ```
 Always follow capture with a reset so the chip is not left in ROM download mode (enumerated on USB without BLE advertising):
 ```sh
@@ -48,7 +49,7 @@ bin/picorake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset-after-cap
    - Failure markers: `LoadError`, `cannot load`, `NameError`, `Guru Meditation Error`, `stack overflow`, `Rebooting...`
    - Note: bootloader `Partition Table:` / `App version` lines may be missed depending on USB re-enumeration timing; judge boot health by application markers and faults.
 4. If `Guru Meditation Error` appears, immediately run `crash-analyze` on the same log.
-5. If neither healthy markers nor a fault appear, report that the capture window may be too short or the board hung, and suggest retrying with a larger `SECONDS`.
+5. If neither healthy markers nor a fault appear, report that the capture window may be too short or the board hung, and suggest retrying with a longer capture.
 
 ### `crash-analyze` (resolve PC / EXCVADDR / Backtrace)
 1. Read `${LOG:-/tmp/stackchan-picoruby-debug/boot.log}`. If no panic is present, report that explicitly and stop.

@@ -23,7 +23,7 @@ paths:
 ## CoreS3ハードウェア（ESP32-S3 / 16MB Flash / 8MB Quad PSRAM）
 
 - デバイス: ILI9342 320x240、WS2812x12、AXP2101 PMIC、AW9523+PY32 IO expander、BMI270+BMM150、LTR-553、GC0308、フィードバックサーボx2、Si12T頭タッチ3 zone、AW88298+1W speaker、PCF8563 RTC、microSD、NFC。
-- ピン配置と初期化順の一次情報源は公式ファームウェア`../StackChan`（`firmware/main/hal/board/`、`hal/drivers/`）。読み取り専用で書き込まない。
+- ピン配置と初期化順の一次情報源は公式ファームウェア`~/dev/src/github.com/m5stack/StackChan`（`firmware/main/hal/board/`、`hal/drivers/`）。読み取り専用で書き込まない。
 
 ### cold-boot初期化順（LCDとWS2812を確実に出す順）
 

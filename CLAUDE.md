@@ -50,7 +50,7 @@ bin/picorake r2p2:qemu_check                 # 実機に触れずQEMUでboot・g
 - **この`CLAUDE.md`**: 全セッション共通かつコードから読めない規約・境界のみ。
 - **`.claude/rules/`**: 対象ディレクトリ編集時に自動ロードされる領域別の実測制約（PicoRuby VM差、CoreS3ハードウェア、BLEプロトコル、Apple apps、Mac/launchd、test harness、deploy/QEMU、hooks）。
 - **`HANDOFF.md`**: 次セッションへの現在地引き継ぎのみ（上書き運用、恒久知識は書かない）。
-- **Auto Memory（`MEMORY.md`）**: Claudeが自動管理するセッション横断のfeedback・嗜好インデックス（技術仕様は書かない）。
+- **Claudeのmemory**: sessionをまたぐfeedbackと嗜好だけ。技術仕様は書かない。
 - **spec/plan**: repoの`docs/superpowers/{specs,plans}/`に置いてcommitする。実行済planと実装が先へ進んだspecはObsidian vaultの`~/Library/Mobile Documents/iCloud~md~obsidian/Documents/ObsidianVault/02_dev_docs/stackchan-picoruby/{plans,specs}/`へ移してrepoから外す。
 - **review・調査・計測証拠**: 上記vaultの`review/`に置く（PR #427関連は隣の`picoruby-ble-esp32-port/`）。記事・WIPメモはesa（team `ksbrb`、カテゴリ`ｽﾀｯｸﾁｬﾝ`）。未着手タスクはGitHub issue。
 
