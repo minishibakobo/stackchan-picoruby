@@ -5,7 +5,7 @@ require_relative '../mrbgems/picoruby-stackchan-controller/mrblib/stackchan-cont
 
 class StreamTest < Test::Unit::TestCase
   ROOT = File.expand_path('..', __dir__)
-  GEM = File.join(ROOT, 'mrbgems/picoruby-stackchan-voice')
+  GEM = File.join(ROOT, 'mrbgems/picoruby-stackchan-sound')
 
   class << self
     attr_reader :bin

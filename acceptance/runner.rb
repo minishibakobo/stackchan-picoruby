@@ -24,7 +24,7 @@ module Acceptance
 
   class Runner
 
-    FAULTS = /Guru Meditation|stack overflow|LoadError|cannot load|NameError|task_wdt|abort\(\) was called/
+    FAULTS = /Guru Meditation|stack overflow|LoadError|cannot load|NameError|\(\w*(?:Error|Exception)\)\s*$|task_wdt|abort\(\) was called/
     FACES = %w[neutral smile joy surprised sad angry].freeze
     # 19 JIS X 0208 glyphs: Dispatcher::SUBTITLE_MAX_CHARS, all drawn by blit_glyph.
     SUBTITLE = "スタックチャン字幕の描画時間を測ります"
@@ -40,7 +40,7 @@ module Acceptance
     FIRMWARE_WRITES = %w[r2p2:build_flash r2p2:build_flash_appmrb r2p2:flash r2p2:full_rebuild].freeze
     APP_WRITES = %w[r2p2:upload_appmrb r2p2:upload_mrb r2p2:wipe_storage].freeze
     FIRMWARE_INPUTS = %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
-                         tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan-voice].freeze
+                         tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan-sound].freeze
     QUESTIONS = [["servo", "サーボが指示どおりに動いた"],
                  ["subtitle", "字幕が欠けずに描画された"],
                  ["audio", "say の音声が最後まで途切れずに鳴った"],

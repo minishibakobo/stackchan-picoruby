@@ -472,7 +472,7 @@ class AcceptanceTest < Test::Unit::TestCase
 
   def test_firmware_inputs_covers_exactly_what_the_aot_build_reads
     assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
-                   tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan-voice], Acceptance::Runner::FIRMWARE_INPUTS
+                   tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan-sound], Acceptance::Runner::FIRMWARE_INPUTS
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot"
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/README.md"
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/test"
@@ -598,6 +598,13 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.on_rake["r2p2:reset_and_capture"] = ->(_d, env) { @ops.boot_log[env["SERIAL_LOG"]] = boot("***ERROR*** A stack overflow in task picoruby_task") }
     t = deployed
     assert_equal "boot", failed(t.report["deploy"])["name"]
+  end
+
+  def test_an_app_that_dies_of_an_exception_after_the_markers_fails_the_boot
+    @ops.on_rake["r2p2:reset_and_capture"] = ->(_d, env) { @ops.boot_log[env["SERIAL_LOG"]] = boot + "\r\nundefined method 'state' for Module (NoMethodError)\r\n" }
+    t = deployed
+    assert_equal "boot", failed(t.report["deploy"])["name"]
+    assert_match(/NoMethodError/, failed(t.report["deploy"])["detail"])
   end
 
   def test_a_missing_marker_fails_the_boot

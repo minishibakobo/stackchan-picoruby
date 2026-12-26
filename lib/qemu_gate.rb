@@ -107,6 +107,11 @@ module QemuGate
     sections << <<~RUBY
       raise "frame parser round trip failed" unless StackchanProtocol::FrameParser.new.feed("<F:1>\\n") == [{"F"=>"1"}]
     RUBY
+    sections << <<~RUBY
+      sound = StackChan::Robot::Voice.new(nil)
+      raise "a sound plays before any was asked for" if sound.busy?
+      puts "sound level=\#{sound.level} voice=\#{sound.report} stream=\#{sound.stream_report}"
+    RUBY
     sections << 'puts "QEMU_PROBE_OK"'
     sections.join("\n\n")
   end

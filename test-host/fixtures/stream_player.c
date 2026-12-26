@@ -1,8 +1,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-#include "../../mrbgems/picoruby-stackchan-voice/include/stackchan_stream.h"
-#include "../../mrbgems/picoruby-stackchan-voice/engine/overlay/src/stackchan_voice_port.h"
+#include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_stream.h"
+#include "../../mrbgems/picoruby-stackchan-sound/engine/overlay/src/stackchan_voice_port.h"
 
 static uint8_t input[1 << 20];
 static int size, sent, chunk, every, finish, blocks, level_most;

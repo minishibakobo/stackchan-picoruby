@@ -41,7 +41,7 @@ stream_level(mrb_state *mrb, mrb_value self)
 }
 
 void
-mrb_picoruby_stackchan_voice_gem_init(mrb_state *mrb)
+mrb_picoruby_stackchan_sound_gem_init(mrb_state *mrb)
 {
   struct RClass *m = mrb_define_module(mrb, "StackchanStream");
   mrb_define_module_function(mrb, m, "open", stream_open, MRB_ARGS_NONE());
@@ -53,6 +53,6 @@ mrb_picoruby_stackchan_voice_gem_init(mrb_state *mrb)
 }
 
 void
-mrb_picoruby_stackchan_voice_gem_final(mrb_state *mrb)
+mrb_picoruby_stackchan_sound_gem_final(mrb_state *mrb)
 {
 }
