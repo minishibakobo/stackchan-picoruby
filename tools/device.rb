@@ -29,7 +29,7 @@ ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.4
 ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
              File.expand_path('~/.espressif/python_env/idf5.5_py3.12_env/bin/python')
 
-SDKCONFIG_DEFAULTS_CORES3 = 'sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/cores3;sdkconfigs/bt_nimble'
+SDKCONFIG_DEFAULTS_CORES3 = "sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/cores3;sdkconfigs/bt_nimble;#{File.expand_path('build_config/camera.sdkconfig', ROOT)}"
 PICORUBY_BUILD_DIR = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/build/esp32-picoruby"
 R2P2_VM_BY_TASK = { 'picoruby' => 'mruby' }.freeze
 R2P2_VM_TASK = 'picoruby'
@@ -69,7 +69,7 @@ end
 
 # Pure-Ruby driver gems live under mrbgems/ but are not in the firmware build_config, so
 # their mrblib is prepended to the application source before picorbc.
-DEVICE_GEM_DIRS = %w[stackchan-led si12t aw88298 drb-ble stackchan-robot].map { |g| "mrbgems/picoruby-#{g}" }
+DEVICE_GEM_DIRS = %w[stackchan-led si12t ft6336 es7210 aw88298 drb-ble stackchan-robot].map { |g| "mrbgems/picoruby-#{g}" }
 DEVICE_GEM_SOURCES = DEVICE_GEM_DIRS.flat_map { |d| Dir[File.expand_path("#{d}/mrblib/**/*.rb", ROOT)].sort }
 
 def bundle_app_source(src)
@@ -105,7 +105,7 @@ def ensure_sdkconfig_fresh
   return puts "[r2p2] sdkconfig missing — will be generated from defaults" unless File.exist?(sdkconfig)
   cfg_mtime = File.mtime(sdkconfig)
   stale = SDKCONFIG_DEFAULTS_CORES3.split(';').select do |rel|
-    path = File.join(R2P2_ROOT, rel)
+    path = File.expand_path(rel, R2P2_ROOT)
     File.exist?(path) && File.mtime(path) > cfg_mtime
   end
   return if stale.empty?
@@ -145,11 +145,12 @@ def deploy_application_and_wait(label)
 end
 
 ESP32_BUILD_CONFIG = File.expand_path("build_config/esp32-stackchan.rb", ROOT)
+ESP32_COMPONENT_DIRS = File.expand_path("mrbgems/picoruby-stackchan-camera/idf", ROOT)
 
 def r2p2_build_env
   require_relative "../lib/aot_kernels"
   aot = AotKernels.env(ROOT).map { |k, v| %Q{#{k}="#{v}"} }.join(" ")
-  %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" PICORB_VM="#{PICORB_VM}" #{aot}}
+  %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" R2P2_EXTRA_COMPONENT_DIRS="#{ESP32_COMPONENT_DIRS}" PICORB_VM="#{PICORB_VM}" #{aot}}
 end
 
 task "aot:setup" do

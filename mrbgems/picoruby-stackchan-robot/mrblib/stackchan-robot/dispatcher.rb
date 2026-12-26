@@ -26,7 +26,7 @@ module StackChan
       SUBTITLE_FG          = 0xFFFF
       SUBTITLE_BG          = 0x0000
 
-      attr_reader :current_face, :robot_handle
+      attr_reader :current_face, :robot_handle, :head_moves
 
       def initialize(display:, led:, stdout: $stdout, head: nil, speaker: nil,
                      faces:, face_index:, frame_handlers: {})
@@ -40,6 +40,8 @@ module StackChan
         @face_index     = face_index
         @frame_handlers = frame_handlers
         @current_face   = faces[:neutral]
+        @head_moves     = 0
+        @heading        = 0
         @robot_handle = Handle.new(dispatcher: self, display: display, led: led, head: head, speaker: speaker)
       end
 
@@ -95,9 +97,11 @@ module StackChan
         if yaw_left
           return false unless yaw_left >= 0 && yaw_left <= 100
           yaw_raw = Head::SERVO_YAW_ZERO - (yaw_left * Head::YAW_RANGE_RAW / 100)
+          @heading = -yaw_left
         elsif yaw_right
           return false unless yaw_right >= 0 && yaw_right <= 100
           yaw_raw = Head::SERVO_YAW_ZERO + (yaw_right * Head::YAW_RANGE_RAW / 100)
+          @heading = yaw_right
         end
 
         if pitch_up
@@ -106,9 +110,17 @@ module StackChan
         end
 
         return false unless yaw_raw || pitch_raw
+        @head_moves += 1
         return true if @head.nil?
         @head.apply(yaw_raw: yaw_raw, pitch_raw: pitch_raw, time_ms: time_ms, velocity: velocity)
         true
+      end
+
+      def turn_head(by, time_ms)
+        to = @heading + by
+        to = 100 if to > 100
+        to = -100 if to < -100
+        to < 0 ? move_head(-to, nil, nil, time_ms, 0) : move_head(nil, to, nil, time_ms, 0)
       end
 
       private

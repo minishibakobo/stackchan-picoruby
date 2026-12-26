@@ -21,7 +21,7 @@ module PicotestHarness
 
 # Pure-Ruby driver gems are bundled into app.mrb by tools/device.rb; the device suite
 # embeds them the same way.
-DEVICE_GEMS = %w[stackchan-led si12t aw88298].map { |g| File.join(REPO_ROOT, "mrbgems", "picoruby-#{g}") }
+DEVICE_GEMS = %w[stackchan-led si12t ft6336 es7210 aw88298].map { |g| File.join(REPO_ROOT, "mrbgems", "picoruby-#{g}") }
 DEVICE_GEM_MRBLIB = DEVICE_GEMS.flat_map { |g| Dir[File.join(g, "mrblib", "*.rb")].sort }
 ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "mrblib", "**", "*.rb")].sort
   .reject { |f| File.basename(f) == "peripheral.rb" }
@@ -29,7 +29,7 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
   DEVICE_STUBS_RB     = File.join(REPO_ROOT, "test", "picotest", "stubs.rb")
   FACE_GOLDEN_HASH_RB = File.join(REPO_ROOT, "test", "face_golden_hash.rb")
   ROBOT_TABLES_RB     = File.join(REPO_ROOT, "test", "robot_tables.rb")
-  DEVICE_FAKES        = %w[fake_display fake_led fake_py32 fake_uart fake_i2c fake_i2s fake_multicore].map { |f| File.join(REPO_ROOT, "test", "#{f}.rb") }
+  DEVICE_FAKES        = %w[fake_display fake_led fake_py32 fake_uart fake_i2c fake_i2s fake_multicore fake_stackchan_voice fake_stackchan_stream fake_stackchan_camera fake_stackchan_ear].map { |f| File.join(REPO_ROOT, "test", "#{f}.rb") }
   PC_STUBS_RB         = File.join(REPO_ROOT, "test", "pc", "stubs.rb")
   PC_FAKE_RADIO_RB    = File.join(REPO_ROOT, "test", "pc", "fake_radio.rb")
   PC_PASSING_RADIO_RB = File.join(REPO_ROOT, "test", "pc", "passing_radio.rb")
@@ -98,6 +98,8 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
     cruby: lambda {},
     load_files: lambda { [File.join(REPO_ROOT, "test", "sidecar", "fake_foundation_model.rb"),
                           File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "mind.rb"),
+                          File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "adpcm.rb"),
+                          File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "hearing.rb"),
                           File.join(REPO_ROOT, "pc", "sidecar", "service.rb")] },
   }
   SUITES["drb-ble"] = {

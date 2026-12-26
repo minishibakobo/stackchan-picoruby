@@ -132,16 +132,10 @@ class FakeRobotServo
 end
 
 class FakeRobotSpeaker
-  attr_reader :played
   attr_accessor :volume_db
 
   def initialize
-    @played = []
     @volume_db = 0
-  end
-
-  def play_ulaw(bytes)
-    @played << bytes
   end
 end
 
@@ -150,9 +144,99 @@ class NullSink
   end
 end
 
+class FakeRobotCamera
+  JPEG = "\xFF\xD8" + "p" * 5000 + "\xFF\xD9"
+
+  attr_reader :calls
+  attr_accessor :running, :jpeg, :sizes, :empty_at
+
+  def initialize
+    @calls = []
+    @running = false
+    @sizes = [0, 0, JPEG.bytesize]
+    @jpeg = JPEG
+    @empty_at = nil
+  end
+
+  def start(seconds)
+    @calls << [:start, seconds]
+    @running = true
+  end
+
+  def stop
+    @calls << [:stop]
+    @running = false
+    true
+  end
+
+  def shoot(quality)
+    @calls << [:shoot, quality]
+    true
+  end
+
+  def size
+    @sizes.size > 1 ? @sizes.shift : @sizes[0]
+  end
+
+  def part(at)
+    @calls << [:part, at]
+    return "" if at == @empty_at
+    @jpeg.byteslice(at, 2048).to_s
+  end
+
+  def report = @running ? "on,error:none" : "off,error:none"
+end
+
+class FakeRobotEar
+  attr_reader :calls
+  attr_accessor :deaf, :after_say, :reads_before_answer
+
+  def initialize
+    @calls = []
+    @blocks = ""
+    @said = 0
+    @deaf = false
+    @after_say = nil
+    @reads_before_answer = 0
+    @reads = 0
+  end
+
+  def hears(blocks)
+    @blocks << blocks
+  end
+
+  def open
+    return false if @deaf
+    @calls << :open
+    true
+  end
+
+  def stop
+    @calls << :stop
+    true
+  end
+
+  def read(room)
+    if StackchanVoice.said.size > @said
+      @reads += 1
+      if @reads > @reads_before_answer
+        @reads = 0
+        @said = StackchanVoice.said.size
+        @after_say.call if @after_say
+      end
+    end
+    part = @blocks.byteslice(0, room).to_s
+    @blocks = @blocks.byteslice(part.bytesize, @blocks.bytesize).to_s
+    part
+  end
+
+  def report = "on"
+end
+
 class LoggingRemote < StackChan::Robot::Remote
-  def initialize(dispatcher, remote_handlers: {}, speaker: nil, head: nil, log:)
-    super(dispatcher, remote_handlers: remote_handlers, speaker: speaker, head: head)
+  def initialize(dispatcher, remote_handlers: {}, speaker: nil, head: nil, camera: nil, ear: nil, log:)
+    super(dispatcher, remote_handlers: remote_handlers, speaker: speaker, head: head, camera: camera, ear: ear,
+                      voice: speaker && StackChan::Robot::Voice.new)
     @log = log
   end
 
@@ -175,7 +259,11 @@ class FakeRobotRadio < FakeRadio
     ] }]
   end
 
-  attr_reader :rx_frames, :display, :led, :speaker, :remote, :dispatcher, :touches_calls
+  def self.streamed(*clips)
+    clips.map { |clip| StackChan::Controller::Adpcm.new.encode(clip) }
+  end
+
+  attr_reader :camera, :ear, :rx_frames, :display, :led, :speaker, :remote, :dispatcher, :touches_calls
 
   def initialize(services: FakeRobotRadio.gatt_services, conn_handle: 1, target: :fake_target)
     super(services: services, conn_handle: conn_handle, target: target)
@@ -189,9 +277,14 @@ class FakeRobotRadio < FakeRadio
     @pitch   = FakeRobotServo.new(StackChan::Robot::Head::SERVO_PITCH_ZERO)
     @head    = StackChan::Robot::Head.new(@yaw, @pitch)
     @speaker = FakeRobotSpeaker.new
+    StackchanStream.reset
+    StackchanVoice.reset
+    StackchanVoice.result = StackchanVoice::DONE
     @dispatcher = RobotTables.dispatcher(display: @display, led: @led, stdout: NullSink.new,
                                           head: @head, speaker: @speaker)
-    @remote = LoggingRemote.new(@dispatcher, speaker: @speaker, head: @head, log: @rx_frames)
+    @camera = FakeRobotCamera.new
+    @ear = FakeRobotEar.new
+    @remote = LoggingRemote.new(@dispatcher, speaker: @speaker, head: @head, camera: @camera, ear: @ear, log: @rx_frames)
     @responder = DRbBle::Responder.new(@remote, allow: @remote.exposed)
   end
 
@@ -226,7 +319,6 @@ class FakeRobotRadio < FakeRadio
       @touches_calls += 1 if value.include?("touches")
       return true if before_drx_write(value) == :drop
       reply = @responder.feed(value)
-      @remote.perform_audio_play
       DRbBle.chunks(reply, 20).each { |chunk| schedule_notification(DTX, chunk) }
       return true
     end

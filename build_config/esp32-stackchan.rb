@@ -1,7 +1,8 @@
 MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.toolchain('gcc')
 
-  conf.cc.command = "xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-gcc"
+  ccache = ENV['IDF_CCACHE_ENABLE'] == '1' ? 'ccache ' : ''
+  conf.cc.command = "#{ccache}xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-gcc"
   conf.linker.command = "xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-ld"
   conf.archiver.command = "xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-ar"
 
@@ -60,11 +61,13 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.gem github: 'minishibakobo/picoruby-py32-io-expander',   branch: 'main'
   conf.gem github: 'minishibakobo/picoruby-scservo',            branch: 'main'
   conf.gem gemdir: File.expand_path('../build/aot/picoruby-multicore', __dir__) do |spec|
-    spec.kernel File.expand_path('../build/aot/stackchan_aot.rb', __dir__), %w[StackchanAot.ulaw_decode StackchanAot.glyph16]
+    spec.kernel File.expand_path('../build/aot/stackchan_aot.rb', __dir__), %w[StackchanAot.ulaw_decode StackchanAot.glyph16 StackchanAot.motion]
   end
   conf.gem gemdir: File.expand_path('../build/aot/gems/picoruby-stackchan_aot', __dir__)
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-protocol', __dir__)
   conf.gem core: 'picoruby-i2s'
+  conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-sound', __dir__)
+  conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-camera', __dir__)
   conf.gem core: 'picoruby-mbedtls'
   conf.gem core: 'picoruby-socket'
   conf.gem core: 'picoruby-network'

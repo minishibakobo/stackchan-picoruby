@@ -3,8 +3,8 @@ module StackChan
     class Daemon
       TICK_MS = 250
       TOUCH_ZONE_NAMES = { 0 => :back, 1 => :right, 2 => :left }
-      FALLBACK_CHAT_PHRASE = "ちょっと考え中みたい"
       LISTEN_CAP = 16
+      CALLERS = 2
       CONNECTED_LINE = "Connected; dRuby pair bound"
 
       attr_reader :session, :reply_handlers
@@ -22,6 +22,7 @@ module StackChan
         @token.push(true)
         @holder         = nil
         @touch_handlers = []
+        @tap_handlers   = []
         @reply_handlers = []
         @every          = []
         @listen         = []
@@ -32,6 +33,11 @@ module StackChan
 
       def on_touch(&blk)
         @touch_handlers << blk
+        self
+      end
+
+      def on_tap(&blk)
+        @tap_handlers << blk
         self
       end
 
@@ -74,13 +80,8 @@ module StackChan
           log "busy: #{e.message}"
         end
         DRb.start_service("druby://#{@host}:#{@port}", self)
-        @server_task    = DRb.thread
+        @server_task    = answer(DRb.primary_server)
         start_tick
-        begin
-          @session.prime(FALLBACK_CHAT_PHRASE)
-        rescue StandardError => e
-          log "fallback priming failed: #{e.class}: #{e.message}"
-        end
         log "listening on druby://#{@host}:#{@port}"
         self
       end
@@ -159,18 +160,9 @@ module StackChan
           status
         when :calibrate
           calibrate(Args.new(arg))
-        when :speak_audio
-          ulaw, text = audio_args(arg)
-          with_link { @session.speak_audio(ulaw, text) }
-          "OK speak_audio bytes=#{ulaw.bytesize}"
         when :amp_volume
           db = with_link { @session.amp_volume(amp_level(first_word(arg))) }
           "OK amp_volume=#{db.nil? ? 'unknown' : db}"
-        when :voice_gain
-          text = first_word(arg)
-          @session.voice_gain = gain_value(text) unless text.empty?
-          gain = @session.voice_gain
-          "OK voice_gain=#{gain.nil? ? 'default' : gain}"
         else
           blk = @actions[key][:blk]
           args = Args.new(arg, flags: @actions[key][:flags])
@@ -206,16 +198,6 @@ module StackChan
         }
       end
 
-      def audio_args(arg)
-        return [arg[0].to_s, arg[1]] if arg.is_a?(Array)
-        data = arg.to_s
-        space = data.index(" ")
-        hex = space ? data[0, space].to_s : data
-        text = space ? data[space + 1, data.size].to_s : ""
-        raise ArgumentError, "speak_audio: a String argument must be hex" unless hex?(hex)
-        [[hex].pack("H*"), text.empty? ? nil : text]
-      end
-
       def first_word(arg)
         (arg.is_a?(Array) ? arg[0] : arg).to_s.strip
       end
@@ -224,12 +206,6 @@ module StackChan
         return nil if text.empty?
         return text.to_sym if text == "down" || text == "up"
         number(text)
-      end
-
-      def gain_value(text)
-        gain = number(text)
-        raise ArgumentError, "voice_gain: must be from 0 to 1, got #{text}" unless gain >= 0 && gain <= 1
-        gain
       end
 
       def number(text)
@@ -245,17 +221,6 @@ module StackChan
         end
         raise ArgumentError, "not a number: #{text}" unless ok && dots <= 1 && body != "."
         dots == 1 ? text.to_f : text.to_i
-      end
-
-      def hex?(s)
-        return false if s.empty? || s.bytesize.odd?
-        i = 0
-        while i < s.bytesize
-          b = s.getbyte(i)
-          return false unless (b >= 48 && b <= 57) || (b >= 65 && b <= 70) || (b >= 97 && b <= 102)
-          i += 1
-        end
-        true
       end
 
       def with_link
@@ -283,14 +248,30 @@ module StackChan
 
       def dispatch_touches
         return unless @acting == 0
-        while (zone = @link.touches.shift)
-          name = TOUCH_ZONE_NAMES[zone]
-          @listen << { zone: zone, name: name }
-          @listen.shift while @listen.size > LISTEN_CAP
-          @touch_handlers.each do |h|
-            handler("on_touch") { h.call(@session, name) }
-          end
+        while (touch = @link.touches.shift)
+          touch.is_a?(Array) ? tapped(touch[0], touch[1]) : touched(touch)
         end
+      end
+
+      def touched(zone)
+        name = TOUCH_ZONE_NAMES[zone]
+        heard({ zone: zone, name: name })
+        @touch_handlers.each do |h|
+          handler("on_touch") { h.call(@session, name) }
+        end
+      end
+
+      def tapped(x, y)
+        heard({ tap: [x, y] })
+        @session.state[:last_tap] = "#{x},#{y}"
+        @tap_handlers.each do |h|
+          handler("on_tap") { h.call(@session, x, y) }
+        end
+      end
+
+      def heard(event)
+        @listen << event
+        @listen.shift while @listen.size > LISTEN_CAP
       end
 
       def run_every
@@ -329,6 +310,16 @@ module StackChan
         @link.lost! if @ble.lost?
       rescue StandardError => e
         log "#{what} #{e.class}: #{e.message}"
+      end
+
+      def answer(server)
+        tasks = []
+        while tasks.size < CALLERS
+          tasks << Task.new(name: "caller #{tasks.size}") do
+            server.accept while server.alive?
+          end
+        end
+        tasks[0]
       end
 
       def start_tick

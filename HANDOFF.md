@@ -22,7 +22,7 @@ branches, not merged into those repositories' `main`:
 
 | Tree | Repository | Branch the build takes |
 |---|---|---|
-| R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/stackchan-4.1.0` (the 0.5.0 release, picoruby at the branch below + the external build config, the stack high-water mark, the I2S link, the CoreS3 board files, the storage offset) |
+| R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/stackchan-4.1.0` (the 0.5.0 release, picoruby at the branch below + the external build config and component directories, the stack high-water mark, the I2S link, the CoreS3 board files, the storage offset) |
 | picoruby | bash0C7/picoruby | `claude/stackchan-4.1.0`, for the firmware and the Apple builds alike: the picoruby 4.1.0 release + a BLE peripheral that drops its link by the CONNECT handle and reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, picoruby-i2s, the DRb accept-loop fix, the `blink_led` guard |
 | R2P2-darwin | minishibakobo/R2P2-darwin | `claude/stackchan-4.1.0` (main + `SO_NOSIGPIPE` set at listen in hal-socket-darwin + `BLE_peripheral_disconnect` in hal-ble-darwin + hal-task-darwin + an arm64_32 recompile that leaves hal-ble-darwin's Swift build alone + only the `mruby-compiler/vendor/prism` include path); `vendor:r2p2_darwin:setup` hands it the picoruby branch above |
 | picoruby-ili9342 | minishibakobo/picoruby-ili9342 | `claude/latest-deps` |
@@ -33,23 +33,42 @@ branches, not merged into those repositories' `main`:
 | picoruby-foundation-model | minishibakobo/picoruby-foundation-model | `main` (the Mac VM and the iOS VM) |
 | picoruby-vision | minishibakobo/picoruby-vision | `main` (the iOS VM only) |
 | spinel-mrbgem | minishibakobo/spinel-mrbgem | `claude/spinel-2026.12.22.1` (fe1ac1c, the commit picoruby-multicore pins) |
+| c-mrbgem | minishibakobo/c-mrbgem | `claude/xcode-clang` (e2127ba, `aot/c-mrbgem.pin`: main + dependency lists that Xcode's clang writes); it wraps kana-c-mini and Koyori-TTS Nano for the robot's voice |
 | spinel | matz/spinel | the 2026.12.22.1 release (955e161, spinel-mrbgem's `spinel.pin`) |
 
-On this Mac the trees are at those shas: the host picotest VM, the firmware
-under QEMU (`r2p2:qemu_check` PASS), the host AOT VM (`bench/aot_ab.rb` equal
-bytes), the Mac VM with `BLE_FAKE=1`, the iOS and watchOS Simulator batches
-and the iOS and watchOS device link checks (`ios:device:check`,
-`watchos:device:check`) all pass. The robot carries `main`'s firmware
-and app, and its report `acceptance/results/20261226-125221.md` is
-`verdict: pass`.
-`~/Applications/StackchanPico.app` holds `main`'s Mac VM (`pc:vm_build`,
-`pc:app_bundle`), and launchd runs the daemon and the sidecar on it; acceptance
-runs `pc:up` on the installed app and builds no VM. The iPhone 16e carries `main`'s
-iOS app: its batch `connect;joy;selftest` passes against the robot, and so does
-the Mac → iPhone → Mac hand-off, both run by hand and not in the report. The
-Apple Watch app is built and signed but not on the Watch. The CoreS3 is on `/dev/cu.usbmodem1101`; on the Mac
-port it used before, it left USB or stopped answering USB several times in one
-evening, and on this port it has not.
+The robot speaks Japanese by itself, plays sound streamed from the Mac, and
+moves its mouth and LEDs to both (README "Audio path"). `feat/senses`, on top of
+`feat/robot-speech` (PR #54), adds the touch panel, the camera and a microphone that
+hears while the robot speaks (README "Listening and seeing", #53). Its suites and host
+tests pass; none of it has run on the robot.
+
+The robot carries the firmware and the app of 8e06f06, whose deploy part is in
+`acceptance/results/20261226-170452.md`; `acceptance:check` has not run on it.
+That firmware has no `stream_stop`, and it opens I2S for the speaker alone.
+`stack_free` has gone from 3748 to 3636 bytes over a day of use on it; see #31.
+
+QEMU lacks two instructions the echo canceller is made of (`recip0.s` and
+`EE.FFT.*`), so `r2p2:qemu_check` opens and closes it and never runs it. The first
+sound it cancels is on the robot; `stackchan remote hear_set aec 0` leaves it out.
+
+Opened by hand in QEMU, beyond what the gate runs: I2S accepts the full-duplex settings, the ear task
+keeps 4884 of its 6144 bytes with no sound to work on, and a camera whose sensor does not answer fails,
+stops and starts again without losing internal RAM. With I2S, the ear, the echo canceller and the camera
+task opened, `internal_least` is 166 KB; that is without BLE and without the camera's frames. By the
+disassembly, the canceller needs at most about 1.6 KB of the ear task's stack.
+
+The Mac daemon and sidecar run from this checkout through
+`~/Applications/StackchanPico.app` and launchd. Run `pc:up` after a change of
+the controller.
+
+The robot makes every voice; the Mac and the iPhone only send it sound files. The app
+on the iPhone 16e still makes its own voice for Speak, so the build of this tree has
+to be installed. Its Stop, Listen, Look and Watch need the new firmware. The watchOS
+app is not on a device. The robot's present firmware stays silent on a text with a
+word its 44K dictionary lacks; the new one has 228K words, leaves out what it cannot
+read and speaks the rest. The CoreS3 is on
+`/dev/cu.usbmodem1101`; on another Mac port it left USB several times in one
+evening.
 
 The iOS app is built with
 `bin/picorake ios:device:lib ios:gen ios:device:build` against
@@ -61,9 +80,35 @@ launches it only while the iPhone is unlocked.
 
 ## Next
 
-Run the iOS Simulator batch (`stackchan-apple-simulator`) again after a restart
-of this Mac: the app builds, but no app, Safari included, launches in its
-Simulators.
+One firmware write takes all of this to the CoreS3 (it needs the owner's go). The
+order below adds one part at a time; stop at the first that fails and look for the
+cause on the host or in QEMU.
+
+1. `r2p2:qemu_check`, then `acceptance:deploy` (the app partition grows to 9 MB and
+   storage moves to `0x910000`, so the whole flash layout is written), then `pc:vm_build`, `pc:app_bundle`
+   and `pc:up`.
+2. Sound at 48 kHz: `tell` (also with 「検知」 and an emoji), `play`, `stop` half-way. `remote voice` and
+   `remote stream` answer `late:0`, `remote hear` answers `isr_core:1`, `starved:0`.
+3. GPIO0 carries MCLK: ten resets, one flash read-back, one power-cycle. If one does
+   not boot, `MCLK_PIN` in `boot.rb` goes to -1 (an app write).
+4. Touch panel: the four corners, both sides and the middle of the face, three times
+   each, with `touch listen`; `remote screen` answers `fails:0`.
+5. Microphone alone: `hear_set aec 0`, `hear_set barge 0`, `hear_open`, `hear_record`,
+   `hear_tape`. Then `hear_probe` ten times; its delay goes to `bot.hear delay:`.
+6. `hear_set aec 1` while the robot speaks: `aec_us_max` at most 16000, `late:0`,
+   `internal_least` at least 70000.
+7. `hear_set barge 1`: the robot alone for ten minutes never cuts itself; a person
+   cuts it within 0.6 s. `leak`, `over_echo` and `over_noise` move the threshold.
+8. `talk`, then a conversation with interruptions.
+9. Camera: `photo` (`remote camera` answers `init_ms` under 1000), `look`, start and stop twenty
+   times, a photo while the robot speaks (`late:0`), then `watch`. If the head turns away from what moves, the sign
+   in `apps/robot/app.rb` changes (an app write).
+10. The iOS app on the iPhone 16e: Speak, `Play a file…`, Stop, Chat, Auto, Listen,
+    Look, Watch.
+11. `/stackchan-device-acceptance`.
+
+picoruby-multicore has no caller on the robot (only `bench/aot_ab.rb` uses
+`AW88298#play_ulaw`). The motion kernel is in both the VM and its table.
 
 `claude/spinel-2026.12.22.1` of spinel-mrbgem stays off its `main` until a
 spinel release holds matz/spinel#17692. With 2026.12.22.1 its two rubicure
@@ -90,8 +135,7 @@ Catch the overflowing call chain with the CPU halted: OpenOCD
 (`board/esp32s3-builtin.cfg`) and `xtensa-esp32s3-elf-gdb` against
 `vendor/R2P2-ESP32/build/R2P2-ESP32.elf` with hardware breakpoints on
 `vApplicationStackOverflowHook` and `panic_abort`, then `info threads` and
-`thread apply all bt` on the hit. `/tmp/stackchan-picoruby-debug/arm-overflow-watch.sh`
-on this Mac starts both. Attaching resets the board. The CoreS3's USB
+`thread apply all bt` on the hit. Attaching resets the board. The CoreS3's USB
 interface sometimes stops answering (the serial monitor waits to reconnect and
 OpenOCD fails with `libusb_get_string_descriptor_ascii() failed`); only a
 power-cycle with the robot's power button brings it back.
@@ -108,8 +152,5 @@ power-cycle with the robot's power button brings it back.
 
 ## Other work
 
-None of it is started. The feature to build next is #51: the robot synthesizes its own Japanese speech, and the audio path
-from the Mac and the iPhone becomes a streaming remote speaker for music, with
-the LEDs and the face moving to it. PicoRuby speaks on a host and under QEMU
-in minishibakobo/c-mrbgem, so the first step is one sentence on the robot. The
-rest is in the issue tracker (`gh issue list`).
+What is not started is
+in the issue tracker (`gh issue list`).

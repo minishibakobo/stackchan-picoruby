@@ -48,21 +48,17 @@ class LinkLoopTest < Picotest::Test
   end
 
   class NullRemote
-    def perform_audio_play; end
+    attr_reader :gone
+
+    def sounding = false
+
+    def central_gone
+      @gone = true
+    end
   end
 
-  class AudioPlayRemote
-    def initialize(advance:)
-      @advance = advance
-      @fired = false
-    end
-
-    def perform_audio_play
-      return false if @fired
-      @fired = true
-      @advance.call
-      true
-    end
+  class SoundingRemote < NullRemote
+    attr_accessor :sounding
   end
 
   class FakeTicker
@@ -170,6 +166,15 @@ class LinkLoopTest < Picotest::Test
     assert_equal 1, @port.releases
   end
 
+  def test_the_remote_hears_that_the_central_is_gone
+    remote = NullRemote.new
+    link = link_with(release_after: nil, remote: remote)
+    link.tick
+    assert_nil remote.gone
+    link.disconnected
+    assert_equal true, remote.gone
+  end
+
   def test_the_next_central_is_released_again
     link = link_with(release_after: 1000)
     drb_tick(link)
@@ -248,12 +253,20 @@ class LinkLoopTest < Picotest::Test
     assert_equal 1, @drb.disconnects
   end
 
-  def test_a_blocking_audio_play_refreshes_activity_so_the_next_tick_does_not_release
-    remote = AudioPlayRemote.new(advance: -> { @now += 20_000_000 })
+  def test_the_link_is_not_released_while_sound_is_playing
+    remote = SoundingRemote.new
+    remote.sounding = true
     link = link_with(release_after: 1000, remote: remote)
     drb_tick(link)
-    @now += 999_999
-    link.tick
+    5.times do
+      @now += 999_999
+      link.tick
+    end
     assert_equal 0, @port.releases
+    remote.sounding = false
+    link.tick
+    @now += 1_000_000
+    link.tick
+    assert_equal 1, @port.releases
   end
 end

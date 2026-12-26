@@ -22,13 +22,14 @@ module StackChan
         out: untyped,
         message: String?
       }
-      type touch_event = { zone: Integer, name: Symbol? }
+      type touch_event = { ?zone: Integer, ?name: Symbol?, ?tap: [Integer, Integer] }
       type every_entry = { ms: Integer, blk: ^(Session) -> void, last_at: Integer? }
 
       TICK_MS: Integer
       TOUCH_ZONE_NAMES: Hash[Integer, Symbol]
       FALLBACK_CHAT_PHRASE: String
       LISTEN_CAP: Integer
+      CALLERS: Integer
       CONNECTED_LINE: String
 
       @link: Link
@@ -41,6 +42,7 @@ module StackChan
       @token: _Token
       @holder: untyped
       @touch_handlers: Array[^(Session, Symbol?) -> void]
+      @tap_handlers: Array[^(Session, Integer, Integer) -> void]
       @reply_handlers: Array[^(Session, String) -> void]
       @every: Array[every_entry]
       @listen: Array[touch_event]
@@ -63,6 +65,7 @@ module StackChan
       ) -> void
 
       def on_touch: () { (Session, Symbol?) -> void } -> self
+      def on_tap: () { (Session, Integer, Integer) -> void } -> self
       def on_reply: () { (Session, String) -> void } -> self
       def every: (Integer ms) { (Session) -> void } -> self
       def linked: [T] () { () -> T } -> T
@@ -81,19 +84,20 @@ module StackChan
       def perform: (Symbol key, untyped arg) -> untyped
       def calibrate: (Args args) -> untyped
       def sample_pose: (Integer n) -> Calibration::position
-      def audio_args: (untyped arg) -> [String, String?]
       def first_word: (untyped arg) -> String
       def amp_level: (String text) -> untyped
-      def gain_value: (String text) -> (Integer | Float)
       def number: (String text) -> (Integer | Float)
-      def hex?: (String s) -> bool
       def with_link: [T] () { () -> T } -> T
       def hold: [T] () { () -> T } -> T
       def dispatch_touches: () -> void
+      def touched: (Integer zone) -> void
+      def tapped: (Integer x, Integer y) -> void
+      def heard: (touch_event event) -> void
       def run_every: () -> void
       def handler: (String what) { () -> void } -> void
       def guarded: (String what) { () -> void } -> void
       def start_tick: () -> _Job
+      def answer: (untyped server) -> _Job
       def log: (String msg) -> void
     end
   end

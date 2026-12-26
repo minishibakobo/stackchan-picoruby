@@ -10,6 +10,7 @@ ROOT = File.expand_path("..", __dir__)
 # the prism this repo pins to the version picoruby vendors. It gets its own gemset
 # under the gitignored vendor/ tree instead.
 RIGOR_VERSION  = ENV["RIGOR_VERSION"] || "0.5.1"
+RBS_VERSION    = "4.2.0"
 RIGOR_ROOT     = File.expand_path("vendor/rigor-tool", ROOT)
 RIGOR_CMD      = [File.join(RIGOR_ROOT, "bin", "rigor"), "_#{RIGOR_VERSION}_"]
 RIGOR_ENV      = { "GEM_HOME" => RIGOR_ROOT, "GEM_PATH" => RIGOR_ROOT }
@@ -29,8 +30,15 @@ def rigor_relativize(path) = path.delete_prefix("#{ROOT}/")
 def rigor_absolutize(path) = path.end_with?(".rb") ? File.join(ROOT, path) : path
 
 task "rigor:setup" do
-  next if File.exist?(File.join(RIGOR_ROOT, "specifications", "rigortype-#{RIGOR_VERSION}.gemspec"))
-  unbundled { sh RIGOR_ENV, "gem", "install", "rigortype", "-v", RIGOR_VERSION, "--no-document" }
+  specs = File.join(RIGOR_ROOT, "specifications")
+  { "rbs" => RBS_VERSION, "rigortype" => RIGOR_VERSION }.each do |name, version|
+    next if File.exist?(File.join(specs, "#{name}-#{version}.gemspec"))
+    unbundled { sh RIGOR_ENV, "gem", "install", name, "-v", version, "--no-document" }
+  end
+  Dir[File.join(specs, "rbs-*.gemspec")].each do |spec|
+    version = File.basename(spec, ".gemspec").delete_prefix("rbs-")
+    unbundled { sh RIGOR_ENV, "gem", "uninstall", "rbs", "-v", version, "-x", "-I" } unless version == RBS_VERSION
+  end
 end
 
 # `rigor diff` prints only the diff, so the config warnings `rigor check` emits

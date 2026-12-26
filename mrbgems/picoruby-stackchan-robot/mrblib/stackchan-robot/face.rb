@@ -20,6 +20,7 @@ module StackChan
 
       SURPRISED_MOUTH_HALF_W = 6
       SURPRISED_MOUTH_HALF_H = 12
+      SPEAKING_MOUTH_HALF_W  = 12
 
       BROW_OFFSET_Y    = 18
       BROW_HALF_LENGTH = 16
@@ -118,6 +119,14 @@ module StackChan
         display.draw_rect(MOUTH_BAND_X, MOUTH_BAND_Y, MOUTH_BAND_W, MOUTH_BAND_H,
                           BACKGROUND_COLOR, fill: true)
         draw_features(display)
+      end
+
+      def redraw_mouth_open(display, loudness, loudest)
+        display.draw_rect(MOUTH_BAND_X, MOUTH_BAND_Y, MOUTH_BAND_W, MOUTH_BAND_H,
+                          BACKGROUND_COLOR, fill: true)
+        half_h = 1 + (SURPRISED_MOUTH_HALF_H - 1) * loudness / loudest
+        half_w = SPEAKING_MOUTH_HALF_W
+        display.draw_rect(MOUTH_CX - half_w, MOUTH_CY - half_h, half_w * 2, half_h * 2, MOUTH_COLOR, fill: true)
       end
 
       def clear_eye_region(display)

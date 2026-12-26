@@ -22,7 +22,7 @@ module StackChan
         @active_at = @clock.call if @drb.service(@port)
         release_if_idle
         @ticker.tick(@clock.call / 1000)
-        @active_at = @clock.call if @remote.perform_audio_play && @active_at
+        @active_at = @clock.call if @active_at && @remote.sounding
       end
 
       def central_arrived
@@ -32,6 +32,7 @@ module StackChan
       def disconnected
         @active_at = nil
         @drb.disconnected
+        @remote.central_gone
       end
 
       private

@@ -12,6 +12,7 @@ module StackChan
       ) { (Session, Args) -> untyped } -> Symbol
 
       def on_touch: () { (Session, Symbol?) -> void } -> Array[^(Session, Symbol?) -> void]
+      def on_tap: () { (Session, Integer, Integer) -> void } -> Array[^(Session, Integer, Integer) -> void]
       def on_reply: () { (Session, String) -> void } -> Array[^(Session, String) -> void]
       def every: (Integer ms) { (Session) -> void } -> Array[[Integer, ^(Session) -> void]]
       def hold: (Integer ms) -> Integer

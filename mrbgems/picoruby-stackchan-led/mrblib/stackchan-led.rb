@@ -30,6 +30,10 @@ class StackchanLed
       apply_immediately
     end
 
+    def restore
+      set(@r, @g, @b, @mode)
+    end
+
     def tick(now_ms)
       return unless dynamic?
       @phase_start_ms ||= now_ms
@@ -78,6 +82,7 @@ class StackchanLed
       @buffer << [0, 0, 0]
       i += 1
     end
+    @lamps = {}
     @flash_left_until = nil
     @flash_right_until = nil
     @py32.set_direction(LED_DATA_PIN, true)
@@ -96,8 +101,13 @@ class StackchanLed
     self
   end
 
+  def lamp(index, rgb)
+    rgb ? @lamps[index] = rgb : @lamps.delete(index)
+    show
+  end
+
   def show
-    @py32.write_led_ram(@buffer)
+    @py32.write_led_ram(@lamps.empty? ? @buffer : with_lamps)
     @py32.refresh_leds
     self
   end
@@ -127,6 +137,17 @@ class StackchanLed
     self
   end
 
+  def glow(r, g, b)
+    fill_range(LEFT_RANGE.first, RIGHT_RANGE.last, r, g, b)
+    show
+  end
+
+  def restore
+    left_animator.restore
+    right_animator.restore
+    self
+  end
+
   def tick(now_ms)
     left_animator.tick(now_ms)
     right_animator.tick(now_ms)
@@ -135,6 +156,17 @@ class StackchanLed
   end
 
   private
+
+  def with_lamps
+    pixels = @buffer.dup
+    lit = @lamps.keys
+    i = 0
+    while i < lit.size
+      pixels[lit[i]] = @lamps[lit[i]]
+      i += 1
+    end
+    pixels
+  end
 
   def left_animator
     @left_animator ||= Animator.new(self, pixel_range: LEFT_RANGE)

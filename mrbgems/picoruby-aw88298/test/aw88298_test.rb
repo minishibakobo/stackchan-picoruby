@@ -59,6 +59,49 @@ class AW88298Test < Picotest::Test
     assert_raise(ArgumentError) { speaker(FakeI2C.new, volume_db: 3) }
   end
 
+  class CountingI2S
+    attr_reader :closed
+
+    def initialize
+      @closed = 0
+    end
+
+    def write(pcm)
+      pcm.bytesize
+    end
+
+    def close
+      @closed += 1
+    end
+  end
+
+  def test_rate_reopens_i2s_and_writes_the_amp_registers_for_the_new_rate
+    i2c = FakeI2C.new
+    i2s = CountingI2S.new
+    spk = AW88298.new(i2c: i2c, i2s: i2s, volume_db: -3)
+    spk.rate = 24000
+    assert_equal 24000, spk.rate
+    assert_equal 1, i2s.closed
+    assert_equal AW88298.aw88298_init_writes(24000, -3).map { |w| [0x36, w] }, i2c.writes
+  end
+
+  def test_rate_that_is_already_set_touches_nothing
+    i2c = FakeI2C.new
+    i2s = CountingI2S.new
+    spk = AW88298.new(i2c: i2c, i2s: i2s)
+    spk.rate = 8000
+    assert_equal 0, i2s.closed
+    assert_equal [], i2c.writes
+  end
+
+  def test_play_ulaw_goes_back_to_the_ulaw_rate
+    i2s = CountingI2S.new
+    clock = PacedClock.new
+    spk = AW88298.new(i2c: FakeI2C.new, i2s: i2s, rate: 24000, clock: -> { clock.now }, nap: ->(ms) { clock.nap(ms) })
+    spk.play_ulaw("")
+    assert_equal 8000, spk.rate
+  end
+
   def clip(n)
     s = "\0" * n
     i = 0

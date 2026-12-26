@@ -5,13 +5,13 @@ module StackChan
         def send: () { (SendBuilder) -> void } -> untyped
         def raw_send: (String frame) -> untyped
         def last_detail_frame: () -> String?
-        def audio_begin: (Integer n) -> untyped
-        def audio_chunk: (String? bytes) -> untyped
-        def audio_play: (?String? text) -> untyped
-        def audio_done?: () -> bool
-        def audio_done_timeout_ms: (Integer n) -> Integer
+        def stream_open: (?String? text) -> bool
+        def stream_push: (String bytes) -> Integer
+        def stream_finish: () -> bool
+        def sounding?: () -> bool
         def call_front: (Symbol msg, Array[untyped] args) -> untyped
         def amp_volume: (untyped db) -> untyped
+        def connected?: () -> bool
       end
 
       interface _Engine
@@ -21,15 +21,28 @@ module StackChan
       end
 
       interface _Voice
-        def synthesize: (String text, ?untyped gain, ?untyped rate) -> String?
+        def music: (String path, Integer at, Integer count) -> String?
         def respond: (String text, Hash[Symbol, String?] heard) -> String?
+        def see: (String jpeg) -> String?
+        def transcribe: (String blocks) -> String?
       end
 
-      AUDIO_CHUNK: Integer
-      AUDIO_POLL_MS: Integer
-      AUDIO_TAIL_MS: Integer
-      AUDIO_MARGIN_MS: Integer
-      AUDIO_YIELD_MS: Integer
+      STREAM_PART: Integer
+      STREAM_YIELD_MS: Integer
+      STREAM_WAIT_MS: Integer
+      SOUND_POLL_MS: Integer
+      SPEAKER_LIMIT_MS: Integer
+      SOUND_LIMIT_MS: Integer
+      THINKING: String
+      PHOTO_QUALITY: Integer
+      PHOTO_POLL_MS: Integer
+      PHOTO_LIMIT_MS: Integer
+      NOTHING_SEEN: String
+      HEAR_PART: Integer
+      HEAR_POLL_MS: Integer
+      LISTEN_LIMIT_MS: Integer
+      UTTERANCE_LIMIT_MS: Integer
+      CONVERSATION_END_MS: Integer
       AMP_STEP_DB: Integer
       AMP_MIN_DB: Integer
 
@@ -38,12 +51,11 @@ module StackChan
       @voice: _Voice?
       @log: ^(String) -> void
       @state: Hash[Symbol, String?]
-      @fallback_audio: String?
-      @voice_gain: untyped
-      @uploading: bool
+      @streaming: bool
+      @stopped: bool
+      @hearing: untyped
 
       attr_reader state: Hash[Symbol, String?]
-      attr_accessor voice_gain: untyped
 
       def amp_volume: (?untyped level) -> untyped
 
@@ -74,15 +86,33 @@ module StackChan
       def selftest: () -> String?
       def read_pos: () -> Calibration::position
       def text: (String s, ?face: Symbol | Integer | nil) -> nil
-      def speak_audio: (String ulaw, ?String? text) -> nil
-      def say: (String text, ?gain: untyped, ?rate: untyped) -> String
+      def stream: (?String? text) { (Integer at) -> String? } -> nil
+      def tell: (String text) -> bool
+      def play: (String path, ?String? title) -> String
+      def stop: () -> untyped
       def chat: (String text, ?speak: bool) -> String?
+      def hear: () -> String?
+      def listen: () -> String?
+      def converse: () -> Integer
+      def photo: (?Integer quality) -> String
+      def look: (?speak: bool) -> String?
+      def watch: (Integer? seconds) -> untyped
       def remote: (Symbol | String msg, *untyped args) -> untyped
-      def prime: (String phrase) -> String?
 
       private
 
       def voice: () -> _Voice
+      def with_ear: [T] () { () -> T } -> T
+      def next_utterance: (Integer limit_ms) -> String?
+      def overhear: () -> void
+      def transcribed: (String blocks) -> String?
+      def forget_own_sound: (String line) -> void
+      def photo_size: () -> Integer
+      def developed: (Integer size) -> String
+      def when_speaker_is_free: () { () -> untyped } -> void
+      def wait_for_room: (Integer bytes, Integer room) -> Integer
+      def pushed: (Integer room) -> Integer
+      def wait_until_quiet: () -> void
       def step: (untyped now, Symbol level) -> untyped
       def record: (Symbol action, ?Hash[Symbol, String?] extras) -> void
     end

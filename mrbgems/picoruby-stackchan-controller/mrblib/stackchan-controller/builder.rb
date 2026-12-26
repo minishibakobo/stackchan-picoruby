@@ -26,6 +26,11 @@ module StackChan
         @controller.touch_handlers << handler
       end
 
+      def on_tap(&handler)
+        require_block(:on_tap, handler)
+        @controller.tap_handlers << handler
+      end
+
       def on_reply(&handler)
         require_block(:on_reply, handler)
         @controller.reply_handlers << handler

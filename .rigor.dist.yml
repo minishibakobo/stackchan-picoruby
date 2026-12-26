@@ -26,6 +26,8 @@ signature_paths:
   # This repo's own gems, in the upstream picoruby layout.
   - mrbgems/picoruby-aw88298/sig
   - mrbgems/picoruby-si12t/sig
+  - mrbgems/picoruby-ft6336/sig
+  - mrbgems/picoruby-es7210/sig
   - mrbgems/picoruby-stackchan-led/sig
   - mrbgems/picoruby-stackchan-protocol/sig
   - mrbgems/picoruby-stackchan-controller/sig

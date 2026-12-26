@@ -32,12 +32,15 @@ module StackChan
           lost! if @central.lost?
         end
         connect! if @state == :released || @state == :busy
+        woken = @state == :quiet
+        used! if woken
         begin
           result = yield
         rescue ConnectionError => e
           lost!
           raise e
         rescue TimeoutError => e
+          @state = :quiet if woken
           lost! if @central.lost?
           raise e
         end

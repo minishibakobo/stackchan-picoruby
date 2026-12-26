@@ -98,10 +98,4 @@ class CentralTest < Picotest::Test
     central = build_central(FakeRadio.new(services: gatt_services))
     assert_raise(StackChan::Controller::ConnectionError) { central.raw_send("<F:2>\n") }
   end
-
-  def test_audio_done_timeout_ms_clamps_to_floor_and_cap
-    assert_equal 30_000,  @central.audio_done_timeout_ms(240)
-    assert_equal 75_300,  @central.audio_done_timeout_ms(60_000)
-    assert_equal 180_000, @central.audio_done_timeout_ms(200_000)
-  end
 end

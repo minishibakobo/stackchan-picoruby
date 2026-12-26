@@ -3,20 +3,25 @@ module StackchanSidecar
   DEFAULT_GAIN = 0.05
 
   class Service
-    def initialize(mind:, say:)
+    def initialize(mind:, ears: nil)
       @mind = mind
-      @say  = say
+      @ears = ears
+    end
+
+    def transcribe(blocks)
+      @ears.text(blocks)
     end
 
     def respond(prompt, ctx = {})
       @mind.respond(prompt, ctx)
     end
 
-    def synthesize(text, gain = nil, rate = nil)
-      Ulaw.encode_pcm(@say.pcm(text, rate), gain || DEFAULT_GAIN)
-    rescue Say::Error, Wav::FormatError => e
-      $stderr.write("[sidecar] synthesize error: #{e.class}: #{e.message}\n")
-      nil
+    def see(jpeg)
+      @mind.see(jpeg)
+    end
+
+    def music(path, at, count)
+      Ulaw.encode_pcm(Wav.samples(path, at, count), DEFAULT_GAIN)
     end
   end
 
@@ -25,82 +30,62 @@ module StackchanSidecar
       "stub返答:#{prompt}"[0, 19]
     end
 
-    def synthesize(text, gain = nil, rate = nil)
-      "\xFF" * (text.length * 80)
+    def see(jpeg)
+      "#{jpeg.bytesize} bytesの写真"
+    end
+
+    def transcribe(blocks)
+      "stub聞き取り:#{blocks.bytesize / StackChan::Controller::Hearing::BLOCK}"
     end
   end
 
-  class Say
-    class Error < StandardError; end
-
-    def initialize(dir, tag)
-      @text_path = "#{dir}/sidecar-say-#{tag}.txt"
-      @wav_path  = "#{dir}/sidecar-say-#{tag}.wav"
+  class Ears
+    def initialize(dir, tag, command: nil, run: nil)
+      @wav_path = "#{dir}/sidecar-heard-#{tag}.wav"
+      @run = run || ->(path) { Ears.transcribe(command, path) }
     end
 
-    def pcm(text, rate)
-      File.open(@text_path, "w") { |f| f.write(text) }
-      cmd = "perl -e 'alarm shift; exec @ARGV or exit 127' #{TIMEOUT_MS / 1000} " \
-            "say -f '#{@text_path}' -o '#{@wav_path}' --file-format=WAVE --data-format=LEI16@#{Wav::SAMPLE_RATE}"
-      cmd += " -r #{rate.to_i}" if rate
-      io = IO.popen("#{cmd} 2>&1; echo exit:$?")
-      out = io.read
+    def self.transcribe(command, path)
+      io = IO.popen("perl -e 'alarm shift; exec @ARGV or exit 127' #{TIMEOUT_MS / 1000} '#{command}' '#{path}'")
+      text = io.read
       io.close
-      File.delete(@text_path)
-      raise Error, "say failed: #{out}" unless out.end_with?("exit:0\n")
-      wav = File.open(@wav_path, "rb") { |f| f.read }
-      File.delete(@wav_path)
-      Wav.mono_s16(wav)
+      text
+    end
+
+    def text(blocks)
+      File.open(@wav_path, "wb") { |f| f.write(StackChan::Controller::Hearing.wav(blocks)) }
+      @run.call(@wav_path).to_s.strip
+    ensure
+      File.delete(@wav_path) if File.exist?(@wav_path)
     end
   end
 
   module Wav
-    SAMPLE_RATE = 8000
-
     class FormatError < StandardError; end
 
-    def self.parse(bytes)
-      raise FormatError, "not a RIFF file" unless bytes.byteslice(0, 4) == "RIFF"
-      raise FormatError, "not a WAVE file" unless bytes.byteslice(8, 4) == "WAVE"
-      fmt = nil
-      data = nil
-      pos = 12
-      total = bytes.bytesize
-      while pos + 8 <= total
-        id = bytes.byteslice(pos, 4)
-        size = u32le(bytes, pos + 4)
-        raise FormatError, "#{id} chunk runs past the end" if pos + 8 + size > total
-        body = bytes.byteslice(pos + 8, size)
-        if id == "fmt "
-          raise FormatError, "fmt chunk is #{size} bytes" if size < 16
-          fmt = { audio_format: u16le(body, 0), channels: u16le(body, 2),
-                  sample_rate: u32le(body, 4), bits: u16le(body, 14) }
-        elsif id == "data"
-          data = body
+    def self.samples(path, at, count)
+      File.open(path, "rb") do |f|
+        head = f.read(12).to_s
+        raise FormatError, "not a WAVE file" unless head.byteslice(0, 4) == "RIFF" && head.byteslice(8, 4) == "WAVE"
+        pos = 12
+        while (chunk = f.read(8)) && chunk.bytesize == 8
+          size = u32le(chunk, 4)
+          pos += 8
+          if chunk.byteslice(0, 4) == "data"
+            left = size - at * 2
+            return "" if left <= 0
+            f.seek(pos + at * 2)
+            return f.read(left < count * 2 ? left : count * 2).to_s
+          end
+          pos += size + (size % 2)
+          f.seek(pos)
         end
-        pos += 8 + size + (size % 2)
+        raise FormatError, "no data chunk"
       end
-      raise FormatError, "no fmt chunk" unless fmt
-      raise FormatError, "no data chunk" unless data
-      [fmt, data]
-    end
-
-    def self.mono_s16(bytes)
-      fmt, data = parse(bytes)
-      unless fmt[:audio_format] == 1 && fmt[:channels] == 1 &&
-             fmt[:sample_rate] == SAMPLE_RATE && fmt[:bits] == 16
-        raise FormatError, "expected 8kHz mono PCM16, got fmt=#{fmt[:audio_format]} " \
-                           "ch=#{fmt[:channels]} rate=#{fmt[:sample_rate]} bits=#{fmt[:bits]}"
-      end
-      data
-    end
-
-    def self.u16le(s, off)
-      s.getbyte(off) | (s.getbyte(off + 1) << 8)
     end
 
     def self.u32le(s, off)
-      u16le(s, off) | (u16le(s, off + 2) << 16)
+      s.getbyte(off) | (s.getbyte(off + 1) << 8) | (s.getbyte(off + 2) << 16) | (s.getbyte(off + 3) << 24)
     end
   end
 

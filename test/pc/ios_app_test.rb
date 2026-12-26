@@ -98,14 +98,21 @@ class IosAppTest < Picotest::Test
     results
   end
 
-  def test_chat_answers_the_reply_as_a_speak_line_and_leaves_the_subtitle_to_the_speech
+  def test_chat_has_the_robot_speak_the_reply_itself
     FoundationModel::Session.choice = { "say" => "やっほー", "face" => "smile" }
-    assert_equal ok("speak=やっほー"), @daemon.act("chat", "元気？")
-    assert_equal ["<F:1>\n"], @radio.rx_frames
-    assert_equal [], @radio.speaker.played
+    assert_equal ok("reply=やっほー"), @daemon.act("chat", "元気？")
+    assert_equal ["<F:1>\n", "<text:やっほー>\n"], @radio.rx_frames
+    assert_equal ["やっほー"], StackchanVoice.said
+    assert_equal [], StackchanStream.played
     assert_equal [["元気？", 10_000]], FoundationModel::Session.prompts
     mind = StackChan::Controller::Mind
     assert_equal [mind::PERSONA + mind::BODY_NOTE], FoundationModel::Session.instructions
+  end
+
+  def test_speak_has_the_robot_speak_the_text_itself
+    assert_equal ok("OK tell"), @daemon.act("tell", "やあ")
+    assert_equal ["やあ"], StackchanVoice.said
+    assert_equal [], StackchanStream.played
   end
 
   def test_chat_without_a_reply_answers_reply_none
@@ -118,6 +125,21 @@ class IosAppTest < Picotest::Test
       $stderr = saved
     end
     assert_equal [], @radio.rx_frames
+  end
+
+  def test_play_streams_a_file_of_mu_law_under_its_title
+    sound = "/tmp/_ios_app_test_sound.ul"
+    clip = "\x7f\x20\x33" * 4_000
+    File.open(sound, "wb") { |f| f.write(clip) }
+    assert_equal ok("OK play=わたしの 曲"), @daemon.act("play", "#{sound} わたしの 曲")
+    assert_equal FakeRobotRadio.streamed(clip), StackchanStream.played
+    assert_equal ["<text:わたしの 曲>\n"], @radio.rx_frames
+  end
+
+  def test_stop_ends_what_plays
+    assert_equal ok("nothing is playing"), @daemon.act("stop", "")
+    StackchanStream.open
+    assert_equal ok("OK stop"), @daemon.act("stop", "")
   end
 
   def test_auto_start_turns_the_torque_on_and_shows_neutral
@@ -140,17 +162,17 @@ class IosAppTest < Picotest::Test
     assert_equal ["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"], @lines
   end
 
-  def test_the_fifth_auto_step_asks_the_model_and_a_later_step_answers_a_speak_line
+  def test_the_fifth_auto_step_asks_the_model_and_a_later_step_has_the_robot_say_it
     @daemon.act("auto_start", "")
     FoundationModel::Session.choice = { "say" => "こんにちは！", "face" => "joy" }
     results = auto_steps(6)
     assert_equal "auto chat=来てくれた人にあいさつして", results[4][0]
-    assert_equal ["auto ai face=joy", "speak=こんにちは！"], results[5][0, 2]
+    assert_equal ["auto ai face=joy", "auto say=こんにちは！"], results[5][0, 2]
     assert_equal [["今の状況:\n- 今の表情: sad\n\n問いかけ: 来てくれた人にあいさつして", 10_000]], FoundationModel::Session.prompts
     shown = @radio.rx_frames.rindex("<F:1>\n")
     assert_equal "<F:2>\n", @radio.rx_frames[shown + 1]
-    assert_equal false, @radio.rx_frames.any? { |f| f.include?("こんにちは") }
-    assert_equal [], @radio.speaker.played
+    assert_equal ["こんにちは！"], StackchanVoice.said
+    assert_equal [], StackchanStream.played
   end
 
   def test_a_head_touch_becomes_the_next_prompt
@@ -161,7 +183,14 @@ class IosAppTest < Picotest::Test
     assert_equal [["今の状況:\n- 今の表情: sad\n\n問いかけ: 頭をなでられたよ", 10_000]], FoundationModel::Session.prompts
   end
 
-  def test_an_auto_step_without_a_reply_prints_no_speak_line
+  def test_a_tap_becomes_the_next_prompt
+    @daemon.act("auto_start", "")
+    @radio.touch([10, 20])
+    tick_for(2_000)
+    assert_equal "auto chat=画面の顔をつつかれたよ", auto_steps(5)[4][0]
+  end
+
+  def test_an_auto_step_without_a_reply_says_nothing
     @daemon.act("auto_start", "")
     FoundationModel::Session.error = FoundationModel::GenerationError.new("guardrail")
     saved = $stderr
@@ -172,7 +201,7 @@ class IosAppTest < Picotest::Test
       $stderr = saved
     end
     assert_equal "auto chat=来てくれた人にあいさつして", results[4][0]
-    assert_equal false, results[5].any? { |l| l.start_with?("speak=") || l.start_with?("auto ai face=") }
+    assert_equal false, results[5].any? { |l| l.start_with?("auto say=") || l.start_with?("auto ai face=") }
   end
 
   def test_react_start_and_stop_drive_the_front_camera
@@ -188,7 +217,7 @@ class IosAppTest < Picotest::Test
     asked, answered = auto_steps(2, "react_step")
     seen = "auto expression=neutral open:0 smile:0 brow:0 turn:0"
     assert_equal [seen, "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}"], asked[0, 2]
-    assert_equal [seen, "auto ai face=smile", "speak=いらっしゃい！"], answered
+    assert_equal [seen, "auto ai face=smile", "auto say=いらっしゃい！"], answered
   end
 
   def test_text_shown_to_the_camera_is_corrected_by_the_model_then_becomes_the_prompt
@@ -235,6 +264,19 @@ class IosAppTest < Picotest::Test
     assert_equal 10_000, IosApp.hold_ms
   end
 
+  def test_listen_leaves_what_was_said_in_a_file_for_the_recogniser
+    @radio.ear.hears(([0, 0, 0, 1].pack("C4") + "\0" * 128) * 20 + ([0, 0, 0, 0].pack("C4") + "\0" * 128) * 22)
+    out = @daemon.act(:listen, "")[:out]
+    assert_true out.start_with?("heard=/")
+    path = out.byteslice(6, out.bytesize)
+    assert_equal 44 + 42 * 512, File.open(path, "rb") { |f| f.read }.bytesize
+    File.delete(path)
+  end
+
+  def test_listen_without_a_word_says_so
+    assert_equal "nothing was said", @daemon.act(:listen, "")[:out]
+  end
+
   def test_actions_from_the_bridge_list_every_button
     IosApp.__send__(:actions, "")
 assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\tsmile",
@@ -242,7 +284,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
               "led_green\tLED green", "led_blue\tLED blue", "led_yellow\tLED yellow", "led_cyan\tLED cyan",
               "led_magenta\tLED magenta", "led_white\tLED white", "led_off\tLED off", "left\tLeft",
               "center\tCenter", "right\tRight", "up\tUp", "subtitle\tSubtitle", "selftest\tSelftest",
-              "amp_volume_down\tAmp volume −", "amp_volume_up\tAmp volume +", "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
+              "amp_volume_down\tAmp volume −", "amp_volume_up\tAmp volume +", "play\tPlay", "stop\tStop", "tell\tSpeak", "chat\tChat", "look\tLook", "watch\tWatch", "listen\tListen", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
               "react_start\tReact start", "react_step\tReact step", "react_stop\tReact stop"], @lines
   end
 
@@ -255,13 +297,6 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
   def test_connect_from_the_bridge_prints_the_line_the_connect_button_waits_for
     IosApp.__send__(:connect, "")
     assert_equal ["Connected; dRuby pair bound"], @lines
-  end
-
-  def test_speak_audio_from_the_bridge_takes_the_synthesised_hex
-    IosApp.__send__(:speak_audio, "7f00ff")
-    assert_equal ["OK speak_audio bytes=3"], @lines
-    assert_equal [], @radio.rx_frames
-    assert_equal [[0x7f, 0x00, 0xff]], @radio.speaker.played.map(&:bytes)
   end
 
   def passing_bridge_lines
@@ -284,7 +319,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
   end
 
   def test_every_action_name_answers_respond_to
-    [:connect, :status, :calibrate, :speak_audio, :joy, :led_red, :chat, :auto_start, :auto_step, :auto_stop, :react_start, :react_step, :react_stop].each do |name|
+    [:connect, :status, :calibrate, :tell, :joy, :led_red, :chat, :auto_start, :auto_step, :auto_stop, :react_start, :react_step, :react_stop].each do |name|
       assert IosApp.respond_to?(name)
     end
   end

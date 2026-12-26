@@ -19,19 +19,3 @@ class FakeSession
     @reply
   end
 end
-
-class FakeSay
-  attr_reader :calls
-
-  def initialize(pcm: "", error: nil)
-    @pcm = pcm
-    @error = error
-    @calls = []
-  end
-
-  def pcm(text, rate)
-    @calls << [text, rate]
-    raise @error if @error
-    @pcm
-  end
-end

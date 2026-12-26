@@ -6,8 +6,10 @@ module StackChan
         def lost?: () -> bool
         def reset_link: () -> untyped
         def connect: () -> untyped
-        def keepalive: () -> Array[Integer]?
+        def keepalive: () -> Array[touch]?
       end
+
+      type touch = Integer | [Integer, Integer]
 
       type link_state = :released | :held | :quiet | :busy
       type status = {
@@ -26,7 +28,7 @@ module StackChan
       @hold: Integer?
       @log: ^(String) -> void
       @state: link_state
-      @touches: Array[Integer]
+      @touches: Array[touch]
       @connects: Integer
       @releases: Integer
       @last_connect_ms: Integer?
@@ -35,7 +37,7 @@ module StackChan
       @on_lost: (^() -> void)?
 
       attr_reader state: link_state
-      attr_reader touches: Array[Integer]
+      attr_reader touches: Array[touch]
       attr_accessor on_lost: (^() -> void)?
 
       def initialize: (

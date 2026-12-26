@@ -1,0 +1,83 @@
+class SoundMotionTest < Picotest::Test
+  class Sound
+    attr_accessor :sounding, :sound_level
+
+    def initialize
+      @sounding = false
+      @sound_level = 0
+    end
+  end
+
+  def setup
+    @display = FakeDisplay.new
+    @led = FakeLed.new
+    @dispatcher = RobotTables.dispatcher(display: @display, led: @led, stdout: nil)
+    @sound = Sound.new
+    @motion = StackChan::Robot::SoundMotion.new(display: @display, led: @led, dispatcher: @dispatcher, remote: @sound)
+  end
+
+  def lights
+    @led.calls.select { |c| c.first == :glow }.map(&:last)
+  end
+
+  def mouth_heights
+    @display.calls.select { |c| c.first == :draw_rect && c.last[4] == StackChan::Robot::Face::MOUTH_COLOR }.map { |c| c.last[3] }
+  end
+
+  def test_nothing_moves_without_a_sound
+    assert_false @motion.tick(0)
+    assert_equal [], @display.calls
+    assert_equal [], @led.calls
+  end
+
+  def test_a_louder_sound_opens_the_mouth_wider_and_shines_brighter
+    @sound.sounding = true
+    @sound.sound_level = 25
+    assert_true @motion.tick(0)
+    @sound.sound_level = 100
+    @motion.tick(100)
+    assert_true mouth_heights[0] < mouth_heights[1]
+    assert_true lights[0].max < lights[1].max
+    assert_true lights[1].max <= StackChan::Robot::SoundMotion::BRIGHTEST
+  end
+
+  def test_the_same_loudness_draws_nothing_again_until_the_colour_changes
+    @sound.sounding = true
+    @sound.sound_level = 50
+    @motion.tick(0)
+    drawn = @display.calls.size
+    lit = lights.size
+    @motion.tick(100)
+    assert_equal [drawn, lit], [@display.calls.size, lights.size]
+    @motion.tick(StackChan::Robot::SoundMotion::COLOUR_MS)
+    assert_equal drawn, @display.calls.size
+    assert_equal lit + 1, lights.size
+    assert_not_equal lights[-2], lights[-1]
+  end
+
+  def test_the_face_and_the_lights_come_back_when_the_sound_ends
+    @sound.sounding = true
+    @sound.sound_level = 80
+    @motion.tick(0)
+    @display.calls.clear
+    @sound.sounding = false
+    assert_false @motion.tick(100)
+    want = FakeDisplay.new
+    @dispatcher.current_face.redraw(want)
+    assert_equal want.calls, @display.calls
+    assert_equal :restore, @led.calls.last.first
+    @display.calls.clear
+    @motion.tick(200)
+    assert_equal [], @display.calls
+  end
+
+  def test_the_mouth_stays_inside_its_band
+    face = StackChan::Robot::Face
+    @sound.sounding = true
+    @sound.sound_level = 100
+    @motion.tick(0)
+    call = @display.calls.select { |c| c.first == :draw_rect && c.last[4] == face::MOUTH_COLOR }.last.last
+    assert_true call[1] >= face::MOUTH_BAND_Y
+    assert_true call[1] + call[3] <= face::MOUTH_BAND_Y + face::MOUTH_BAND_H
+  end
+end

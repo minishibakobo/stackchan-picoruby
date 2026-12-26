@@ -81,7 +81,7 @@ class WatchosAppTest < Picotest::Test
       FakeClock.sleep(1_500)
       results << @daemon.act("auto_step", "")[:out]
     end
-    assert_equal [], results.flatten.select { |l| l.start_with?("auto chat") || l.start_with?("speak=") }
+    assert_equal [], results.flatten.select { |l| l.start_with?("auto chat") }
     assert_equal 4, results.flatten.select { |l| l.start_with?("auto servo") }.size
   end
 
@@ -114,13 +114,6 @@ class WatchosAppTest < Picotest::Test
     assert_equal ["<F:1>\n"], @radio.rx_frames
   end
 
-  def test_speak_audio_from_the_bridge_takes_hex
-    WatchosApp.__send__(:speak_audio, "7f7f")
-    assert_equal ["OK speak_audio bytes=2"], @lines
-    assert_equal [], @radio.rx_frames
-    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
-  end
-
   def passing_bridge_lines
     central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: PassingRadio.new, log_fn: ->(_line) {})
     lines = []
@@ -141,7 +134,7 @@ class WatchosAppTest < Picotest::Test
   end
 
   def test_every_action_name_answers_respond_to
-    [:connect, :status, :calibrate, :speak_audio, :face, :auto_start, :auto_step, :auto_stop].each do |name|
+    [:connect, :status, :calibrate, :amp_volume, :face, :auto_start, :auto_step, :auto_stop].each do |name|
       assert WatchosApp.respond_to?(name)
     end
   end

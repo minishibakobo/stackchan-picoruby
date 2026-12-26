@@ -8,7 +8,7 @@
 # after the build; a mismatch stops the run. Change a line here to try
 # something else.
 firmware:
-  R2P2-ESP32: b0fe93a01199501d78d546c9a8591a8e914248ff           # claude/stackchan-4.1.0
+  R2P2-ESP32: eba996ff17afddb4217a92e200ff2893cd26c43d           # claude/stackchan-4.1.0
   picoruby: 46078aeedb3b053f13275dea1fbbccfa053f5fd9             # claude/stackchan-4.1.0
   repos:                                                         # build/repos/esp32-picoruby/<name>
     picoruby-ili9342: 24931a4a2a78c4745f288e3991148bf4c0b9c3d7    # claude/latest-deps
@@ -19,6 +19,14 @@ firmware:
     spinel-mrbgem: fe1ac1cc51ca05327521c1c7545b6ad200474edf      # claude/spinel-2026.12.22.1 (the commit picoruby-multicore pins)
     spinel: 955e161b4b8b7ddd0b366c81505caae6a6588631             # 2026.12.22.1 (matz/spinel, spinel-mrbgem's spinel.pin)
     picoruby-multicore: d8e7ef597ce7ad1286d2afdc2f0dd5df285909d4 # claude/spinel-2026.12.22.1
+    c-mrbgem: e2127baf6dee6d5cde6e7e971ab4160b596ec50418daee7d4ab96dd83397a058 # claude/xcode-clang
+  components:                                                    # vendor/R2P2-ESP32/dependencies.lock, components.espressif.com
+    espressif/esp32-camera:
+      version: 2.2.0
+      component_hash: 0f387314ef24dcb2b2290333c8efeb3377d5916b862efdab7d4609c7b36bb7d3
+    espressif/esp_jpeg:
+      version: 1.3.2
+      component_hash: 47d19eac5f76fac06798c04f4d2579c7ab26fd33280ed10f43d8895175376bdf
   app: apps/robot/app.rb
   boot_markers:
     - "[application] boot"
@@ -35,3 +43,4 @@ darwin:
   picoruby: 46078aeedb3b053f13275dea1fbbccfa053f5fd9                # claude/stackchan-4.1.0, vendor/R2P2-darwin/vendor/picoruby
   repos:                                                            # vendor/R2P2-darwin/build/repos/host/<name>
     picoruby-foundation-model: 1835a4cfefdb14c0ddbae10f8b888a058d487318   # main
+    picoruby-vision: 4ba0de4a7a84feac5df26266b6ac1e2ade307ad9             # main

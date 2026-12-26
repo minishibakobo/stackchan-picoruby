@@ -15,6 +15,7 @@
 # afterwards, and the verdict stays "incomplete" until every answer is "y".
 require "json"
 require "digest"
+require "yaml"
 require_relative "../lib/build_paths"
 require_relative "../lib/flash_identity"
 
@@ -24,12 +25,11 @@ module Acceptance
 
   class Runner
 
-    FAULTS = /Guru Meditation|stack overflow|LoadError|cannot load|NameError|task_wdt|abort\(\) was called/
+    FAULTS = /Guru Meditation|stack overflow|LoadError|cannot load|NameError|\(\w*(?:Error|Exception)\)\s*$|task_wdt|abort\(\) was called/
     FACES = %w[neutral smile joy surprised sad angry].freeze
     # 19 JIS X 0208 glyphs: Dispatcher::SUBTITLE_MAX_CHARS, all drawn by blit_glyph.
     SUBTITLE = "スタックチャン字幕の描画時間を測ります"
-    SAY_TEXT = "こんにちは"
-    MULTICORE_CHUNK = 2046
+    TELL_TEXT = "こんにちは。顔が検知されて、うれしいな。"
     BOOT_CAPTURE_S = 25
     DETAIL = /<Y[LR]_actual:\d+,PU_actual:\d+>/
     STACK_FLOOR = 512
@@ -39,12 +39,13 @@ module Acceptance
     RESETS = %w[r2p2:build_flash r2p2:flash_identity r2p2:reset_and_capture r2p2:reset].freeze
     FIRMWARE_WRITES = %w[r2p2:build_flash r2p2:build_flash_appmrb r2p2:flash r2p2:full_rebuild].freeze
     APP_WRITES = %w[r2p2:upload_appmrb r2p2:upload_mrb r2p2:wipe_storage].freeze
-    FIRMWARE_INPUTS = %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin lib/aot_kernels.rb
-                         tools/aot mrbgems/picoruby-stackchan-protocol].freeze
+    FIRMWARE_INPUTS = %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
+                         tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan-sound
+                         mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig].freeze
     QUESTIONS = [["servo", "サーボが指示どおりに動いた"],
                  ["subtitle", "字幕が欠けずに描画された"],
-                 ["audio", "say の音声が最後まで途切れずに鳴った"],
-                 ["distortion", "say の音声が割れずに鳴った"]].freeze
+                 ["audio", "tell の声が最後まで途切れずに鳴った"],
+                 ["distortion", "tell の声が割れずに鳴った"]].freeze
 
     attr_reader :report
 
@@ -74,7 +75,7 @@ module Acceptance
        ["r2p2:setup", -> { rake("r2p2:setup") }],
        ["pins hold after setup", -> { verify(aot: true) }],
        ["r2p2:build_flash", -> { rake("r2p2:build_flash") }],
-       ["pins hold after build", -> { verify(aot: true) }],
+       ["pins hold after build", -> { verify(aot: true, components: true) }],
        ["app upload", -> { app_upload }],
        ["flash identity", -> { flash_identity }],
        ["boot", -> { boot }]]
@@ -89,7 +90,7 @@ module Acceptance
        ["led", -> { cli!("led", "both", "green", "solid") }],
        ["servo detail", -> { detail!(cli!("servo", "--yaw-left", "50", "--pitch-up", "30", "--time", "500")) }],
        ["servo health", -> { servo_health }],
-       ["say", -> { say }],
+       ["tell", -> { tell }],
        ["timings", -> { measure }],
        ["quiet wait", -> { @quiet = quiet_wait_s; "#{@quiet} s" }],
        ["selftest detail", -> { detail!(cli!("selftest")) }],
@@ -124,7 +125,7 @@ module Acceptance
       d["steps"].slice!(at..)
       @report["check"] = { "steps" => [], "timings" => {}, "human" => {} }
       settle do
-        step(d, "pins hold") { verify(aot: true, root: false) }
+        step(d, "pins hold") { verify(aot: true, root: false, components: true) }
         step(d, "qemu gate") { rake("r2p2:qemu_check", env: { "QEMU_PROBE_APP" => firmware.fetch("app") }) }
         deploy_plan.drop(at).each { |name, body| step(d, name, &body) }
       end
@@ -347,7 +348,7 @@ module Acceptance
       git!(dir, "checkout", "--quiet", "--detach", want)
     end
 
-    def verify(aot:, root: true)
+    def verify(aot:, root: true, components: false)
       if root
         head_is!(@root, @report["root"])
         clean!(@root)
@@ -357,7 +358,16 @@ module Acceptance
       head_is!(picoruby, firmware.fetch("picoruby"))
       firmware.fetch("repos").each { |name, want| head_is!(File.join(repos_dir, name), want) }
       firmware.fetch("aot", {}).each { |name, want| head_is!(File.join(@root, "build", "aot", name), want) } if aot
+      components_are_locked! if components
       "all pins hold"
+    end
+
+    def components_are_locked!
+      taken = YAML.safe_load(@ops.read(File.join(r2p2, "dependencies.lock")).to_s) || {}
+      firmware.fetch("components", {}).each do |name, want|
+        have = taken.dig("dependencies", name).to_h.slice("version", "component_hash")
+        raise Stop, "the build took #{name} #{have.inspect}, lock says #{want.inspect}" unless have == want
+      end
     end
 
     def checkout(dir, sha)
@@ -422,12 +432,10 @@ module Acceptance
       out[DETAIL]
     end
 
-    def say
-      out = cli!("say", SAY_TEXT)
-      bytes = out[/OK say bytes=(\d+)/, 1]
-      raise Stop, "no `OK say bytes=` in #{out.inspect}" unless bytes
-      raise Stop, "#{bytes} bytes fit in two chunks; the clip must span more" if bytes.to_i <= MULTICORE_CHUNK * 2
-      "#{bytes} bytes"
+    def tell
+      out = cli!("tell", TELL_TEXT)
+      raise Stop, "no `OK tell` in #{out.inspect}" unless out.include?("OK tell")
+      "spoken"
     end
 
     def servo_health

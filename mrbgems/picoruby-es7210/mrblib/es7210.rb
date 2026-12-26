@@ -1,0 +1,55 @@
+class ES7210
+  ADDR          = 0x40
+  REG_RESET     = 0x00
+  REG_MIC1_GAIN = 0x43
+  REG_MIC2_GAIN = 0x44
+  REG_ID1       = 0xFD
+  REG_ID2       = 0xFE
+  DEFAULT_GAIN  = 0x1B
+  BEFORE_GAIN = [
+    [0x00, 0x41], [0x01, 0x1F], [0x06, 0x00], [0x07, 0x20], [0x08, 0x10],
+    [0x09, 0x30], [0x0A, 0x30], [0x20, 0x0A], [0x21, 0x2A], [0x22, 0x0A],
+    [0x23, 0x2A], [0x02, 0xC1], [0x04, 0x01], [0x05, 0x00], [0x11, 0x60],
+    [0x40, 0x42], [0x41, 0x70], [0x42, 0x70]
+  ]
+  AFTER_GAIN = [
+    [0x45, 0x00], [0x46, 0x00], [0x47, 0x00], [0x48, 0x00], [0x49, 0x00],
+    [0x4A, 0x00], [0x4B, 0x00], [0x4C, 0xFF], [0x01, 0x14]
+  ]
+
+  def initialize(i2c)
+    @i2c  = i2c
+    @gain = DEFAULT_GAIN
+  end
+
+  def chip_id
+    (@i2c.read(ADDR, 1, REG_ID1).getbyte(0) << 8) | @i2c.read(ADDR, 1, REG_ID2).getbyte(0)
+  end
+
+  def start
+    stop
+    write_all(BEFORE_GAIN)
+    self.gain = @gain
+    write_all(AFTER_GAIN)
+  end
+
+  def stop
+    @i2c.write(ADDR, REG_RESET, 0xFF)
+  end
+
+  def gain=(value)
+    @i2c.write(ADDR, REG_MIC1_GAIN, value)
+    @i2c.write(ADDR, REG_MIC2_GAIN, value)
+    @gain = value
+  end
+
+  private
+
+  def write_all(pairs)
+    i = 0
+    while i < pairs.size
+      @i2c.write(ADDR, pairs[i][0], pairs[i][1])
+      i += 1
+    end
+  end
+end

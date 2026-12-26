@@ -46,7 +46,7 @@ module StackChan
       @light_i: Integer
       @pose_i: Integer
       @prompt_i: Integer
-      @touched: bool
+      @touched: String?
       @servo_free_at: Integer
       @react_free_at: Integer
       @faces_seen: Integer
@@ -56,6 +56,7 @@ module StackChan
       @reply: String?
       @talk: untyped
       @fix: untyped
+      @saying: untyped
       @reading: String
       @next_chat: Integer
       @chose: bool
@@ -76,7 +77,8 @@ module StackChan
       def start: (Session s) -> String
       def step: (Session s) -> Array[String]
       def stop: (Session s) -> String
-      def touched: (untyped zone) -> true
+      def touched: (untyped zone) -> String
+      def tapped: () -> String
 
       private
 
@@ -87,6 +89,8 @@ module StackChan
       def read: (String raw) -> Array[String]
       def fixed: (Session s) -> Array[String]
       def heard: (Session s) -> Array[String]
+      def say: (Session s, String reply) -> String
+      def said: () -> Array[String]?
       def one_line: (String text) -> String
       def react: (Session s, String prompt) -> Array[String]
       def biggest: (Array[face_box] faces) -> face_box

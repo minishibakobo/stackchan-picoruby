@@ -15,7 +15,7 @@ class FakeI2C
   def read(addr, len, *params)
     @reads << [addr, len, params]
     return ("\x00" * len) if @scripted.empty?
-    [@scripted.shift].pack('C*')
+    [@scripted.shift].flatten.pack('C*')
   end
 
   def script_reads(*byte_values)

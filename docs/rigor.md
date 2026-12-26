@@ -65,8 +65,8 @@ Not false positives:
   makes the inferred key `String?` (`CLI#parse_kw`).
 - `test/pc/send_builder_test.rb` passes `:rgb` to `SendBuilder#led` on purpose, to see it
   rejected; the RBS is right that it is outside the colour union.
-- `apps/ios/app.rb` passes a `Mind`, which has no `synthesize`, as the voice. The iPhone speaks the
-  reply itself and only calls `chat(speak: false)`, so nothing asks it to synthesize.
+- `apps/ios/app.rb` passes a `Mind`, which has no `music`, as the voice. The iPhone reads its sound
+  files itself, so nothing asks it for one.
 - An info that the Gemfile carries gems with no RBS.
 
 ## Signatures
@@ -75,6 +75,10 @@ Not false positives:
 `BLE`, `I2C`, `GPIO`, `SPI`, `UART` and `Machine` resolve instead of reading `Dynamic`. This is
 also the mechanism by which a picoruby bump becomes a `rigor:check` diff — a renamed method or a
 changed return type shows up here rather than in a grep.
+
+`tools/rigor.rb` pins `rbs` at `RBS_VERSION` beside rigor, because rigor takes any version from 3.0
+up. From 4.3.0 `rbs` declares `Kernel#trap`, and so does picoruby-machine's `signal.rbs`; 88 classes
+then fail to build and read `Dynamic[top]`.
 
 Two constraints on that list:
 

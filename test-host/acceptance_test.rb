@@ -201,8 +201,8 @@ class AcceptanceTest < Test::Unit::TestCase
       "#{FW['boot_markers'].join("\n")}\n#{extra}"
   end
 
-  def identity(version: "0.2.21-30-g#{FW['R2P2-ESP32'][0, 7]}", storage: "0x410000")
-    "[flash_identity] partition nvs 0x9000 0x6000\n[flash_identity] partition factory 0x10000 0x400000\n" \
+  def identity(version: "0.2.21-30-g#{FW['R2P2-ESP32'][0, 7]}", storage: "0x910000")
+    "[flash_identity] partition nvs 0x9000 0x6000\n[flash_identity] partition factory 0x10000 0x900000\n" \
       "[flash_identity] partition storage #{storage} 0x100000\n[flash_identity] app_version #{version}\n[flash_identity] project R2P2-ESP32\n"
   end
 
@@ -220,13 +220,13 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.cli_out["servo"] = "servo detail=\"<YL_actual:50,PU_actual:29>\\n\""
     @ops.cli_out["remote text"] = ".\n"
     @ops.cli_out["remote servo_health"] = "<yaw_err:none,yaw_status:0,pitch_err:none,pitch_status:0>\n"
-    @ops.cli_out["say"] = "OK say bytes=9000"
+    @ops.cli_out["tell"] = "OK tell"
     @ops.cli_out["remote stack_free"] = "<stack_free:2024>\n"
     @ops.answers = %w[y] * 20
     @ops.files[File.join(ROOT, "apps/robot/app.rb")] = File.read(File.expand_path("../apps/robot/app.rb", __dir__))
   end
 
-  def runner(rounds: 2) = Acceptance::Runner.new(lock: LOCK, root: ROOT, ops: @ops, bundled: BUNDLED, rounds: rounds, stamp: "t")
+  def runner(rounds: 2, lock: LOCK) = Acceptance::Runner.new(lock: lock, root: ROOT, ops: @ops, bundled: BUNDLED, rounds: rounds, stamp: "t")
 
   def deployed(rounds: 2)
     t = runner(rounds: rounds)
@@ -261,7 +261,7 @@ class AcceptanceTest < Test::Unit::TestCase
   APP_STEPS = DEPLOY_STEPS.dup.insert(DEPLOY_STEPS.index("app upload"), "pins hold", "qemu gate").freeze
   GATE_ENV = { "QEMU_PROBE_APP" => "apps/robot/app.rb" }.freeze
   CHECK_STEPS = ["flash identity", "boot", "pc:up", "torque on", "face neutral", "led", "servo detail",
-                 "servo health", "say", "timings", "quiet wait",
+                 "servo health", "tell", "timings", "quiet wait",
                  "selftest detail", "touch listen", "calibrate", "release and reconnect", "stack high-water",
                  "questions", "torque off", "chat"].freeze
 
@@ -471,8 +471,9 @@ class AcceptanceTest < Test::Unit::TestCase
   end
 
   def test_firmware_inputs_covers_exactly_what_the_aot_build_reads
-    assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin lib/aot_kernels.rb
-                   tools/aot mrbgems/picoruby-stackchan-protocol], Acceptance::Runner::FIRMWARE_INPUTS
+    assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
+                   tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan-sound
+                   mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig], Acceptance::Runner::FIRMWARE_INPUTS
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot"
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/README.md"
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/test"
@@ -587,6 +588,33 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal "pins hold after setup", failed(t.report["deploy"])["name"]
   end
 
+  CAMERA_LOCK = LOCK.merge("firmware" => FW.merge("components" => {
+    "espressif/esp32-camera" => { "version" => "2.2.0", "component_hash" => "0f38" }
+  }))
+
+  def dependencies_lock(version: "2.2.0", hash: "0f38")
+    YAML.dump("dependencies" => { "espressif/esp32-camera" => { "component_hash" => hash, "version" => version },
+                                  "idf" => { "version" => "5.5.4" } })
+  end
+
+  def deployed_with_components(lock_file)
+    @ops.on_rake["r2p2:build_flash"] = ->(_dir, _env) { @ops.files[File.join(r2p2, "dependencies.lock")] = lock_file }
+    runner(lock: CAMERA_LOCK).tap(&:deploy)
+  end
+
+  def test_the_components_the_build_took_are_compared_with_the_lock
+    assert_nil failed(deployed_with_components(dependencies_lock).report["deploy"])
+  end
+
+  def test_a_component_of_another_version_or_another_content_stops_the_deploy
+    [dependencies_lock(version: "2.2.1"), dependencies_lock(hash: "ffff"), nil].each do |taken|
+      setup
+      failure = failed(deployed_with_components(taken).report["deploy"])
+      assert_equal "pins hold after build", failure["name"]
+      assert_match(/esp32-camera/, failure["detail"])
+    end
+  end
+
   # --- identity and boot ------------------------------------------------------
 
   def test_the_deploy_sends_the_app_after_the_flash_then_reads_the_identity_and_boots
@@ -598,6 +626,13 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.on_rake["r2p2:reset_and_capture"] = ->(_d, env) { @ops.boot_log[env["SERIAL_LOG"]] = boot("***ERROR*** A stack overflow in task picoruby_task") }
     t = deployed
     assert_equal "boot", failed(t.report["deploy"])["name"]
+  end
+
+  def test_an_app_that_dies_of_an_exception_after_the_markers_fails_the_boot
+    @ops.on_rake["r2p2:reset_and_capture"] = ->(_d, env) { @ops.boot_log[env["SERIAL_LOG"]] = boot + "\r\nundefined method 'state' for Module (NoMethodError)\r\n" }
+    t = deployed
+    assert_equal "boot", failed(t.report["deploy"])["name"]
+    assert_match(/NoMethodError/, failed(t.report["deploy"])["detail"])
   end
 
   def test_a_missing_marker_fails_the_boot
@@ -725,7 +760,7 @@ class AcceptanceTest < Test::Unit::TestCase
   end
 
   def test_from_with_a_step_the_previous_check_never_reached_stops
-    @ops.cli_out["say"] = "OK say bytes=3000"
+    @ops.cli_out["tell"] = "NG tell: the robot did not speak"
     t = checked
     assert_raise(Acceptance::Stop) { reloaded(t).check(from: "calibrate") }
   end
@@ -773,9 +808,9 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal "stack high-water", failed(checked.report["check"])["name"]
   end
 
-  def test_say_must_span_more_than_two_multicore_chunks
-    @ops.cli_out["say"] = "OK say bytes=3000"
-    assert_equal "say", failed(checked.report["check"])["name"]
+  def test_a_robot_that_does_not_speak_stops_the_check
+    @ops.cli_out["tell"] = "NG tell: the robot did not speak"
+    assert_equal "tell", failed(checked.report["check"])["name"]
   end
 
   def test_timings_hold_every_series_for_the_rounds

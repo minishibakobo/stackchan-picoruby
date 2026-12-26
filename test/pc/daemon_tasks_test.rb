@@ -1,4 +1,25 @@
 class DaemonTasksTest < Picotest::Test
+  class OneCallerIsLong
+    attr_reader :served
+
+    def initialize
+      @callers = [:long, :short, :short]
+      @served  = []
+    end
+
+    def alive?
+      !@callers.empty?
+    end
+
+    def accept
+      caller = @callers.shift
+      if caller == :long
+        Task.pass while @served.size < 2
+      end
+      @served << caller
+    end
+  end
+
   PASSES = 10
 
   def setup
@@ -31,5 +52,16 @@ class DaemonTasksTest < Picotest::Test
     pass_tasks
     assert_false tick.value.is_a?(NoMethodError)
     assert_true FakeClock.sleeps.size >= 2
+  end
+
+  def test_callers_are_answered_while_one_of_them_waits_for_its_action
+    server = OneCallerIsLong.new
+    @daemon.__send__(:answer, server)
+    i = 0
+    while i < 5
+      pass_tasks
+      i += 1
+    end
+    assert_equal [:short, :short, :long], server.served
   end
 end

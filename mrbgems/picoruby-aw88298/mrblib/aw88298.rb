@@ -1,6 +1,7 @@
 class AW88298
   AW88298_ADDR = 0x36
   VOLUME_REG   = 0x0C
+  ULAW_RATE    = 8000
   AW_RATE_TBL  = [4, 5, 6, 8, 10, 11, 15, 20, 22, 44]
   PIECE_MS = 40
   LEAD_MS  = 120
@@ -28,7 +29,7 @@ class AW88298
     end
   end
 
-  def initialize(i2c:, i2s:, rate: 8000, volume_db: 0, clock: -> { Machine.uptime_us / 1000 },
+  def initialize(i2c:, i2s:, rate: ULAW_RATE, volume_db: 0, clock: -> { Machine.uptime_us / 1000 },
                  nap: ->(ms) { sleep_ms(ms) })
     self.class.volume_reg(volume_db)
     @i2c = i2c
@@ -39,12 +40,21 @@ class AW88298
     @nap = nap
     @queued_until = 0
   end
-  attr_reader :volume_db
+  attr_reader :volume_db, :rate
 
   def init_amp(sample_rate)
     self.class.aw88298_init_writes(sample_rate, @volume_db).each do |reg, hi, lo|
       @i2c.write(AW88298_ADDR, reg, hi, lo)
     end
+  end
+
+  def rate=(hz)
+    return if hz == @rate
+    @i2s.close
+    @i2s = I2S.new(sample_rate: hz)
+    init_amp(hz)
+    @rate = hz
+    @queued_until = 0
   end
 
   def volume_db=(db)
@@ -53,6 +63,7 @@ class AW88298
   end
 
   def play_ulaw(ulaw)
+    self.rate = ULAW_RATE
     piece = @rate * PIECE_MS / 1000
     pos = 0
     while pos < ulaw.bytesize

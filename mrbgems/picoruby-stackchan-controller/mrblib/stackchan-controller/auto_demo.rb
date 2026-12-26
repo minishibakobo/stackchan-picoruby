@@ -3,6 +3,7 @@ module StackChan
     class AutoDemo
       SERVO_REST_MS = 3000
       TOUCH_PROMPT  = "頭をなでられたよ"
+      TAP_PROMPT    = "画面の顔をつつかれたよ"
       GREET_PROMPT  = "（カメラに人の顔が映った）目の前に来た人に、あなたから先に話しかけて"
       TEXT_LIMIT    = 80
       FACE_YAW_MAX  = 40
@@ -39,6 +40,7 @@ module StackChan
         @clock    = clock
         @talk     = nil
         @fix      = nil
+        @saying   = nil
         reset
       end
 
@@ -76,7 +78,11 @@ module StackChan
       end
 
       def touched(_zone)
-        @touched = true
+        @touched = TOUCH_PROMPT
+      end
+
+      def tapped
+        @touched = TAP_PROMPT
       end
 
       private
@@ -87,7 +93,7 @@ module StackChan
         @light_i       = 0
         @pose_i        = 0
         @prompt_i      = 0
-        @touched       = false
+        @touched       = nil
         @servo_free_at = 0
         @react_free_at = 0
         @faces_seen    = 0
@@ -108,6 +114,11 @@ module StackChan
         if @talk
           return ["auto thinking"] unless @talk.status == :DORMANT
           return heard(s)
+        end
+        if @saying
+          return ["auto talking"] unless @saying.status == :DORMANT
+          silent = said
+          return silent if silent
         end
         reacted = snap ? look(s, snap, arrived) : nil
         return reacted if reacted
@@ -184,12 +195,12 @@ module StackChan
       end
 
       def chat_step(s)
-        prompt = TOUCH_PROMPT
-        if !@touched
+        prompt = @touched
+        if prompt.nil?
           prompt = @prompts[@prompt_i % @prompts.size]
           @prompt_i += 1
         end
-        @touched = false
+        @touched = nil
         chat(s, prompt)
       end
 
@@ -208,8 +219,20 @@ module StackChan
         lines = []
         face = act(s)
         lines << face if face
-        lines << "speak=#{reply}" if reply
+        lines << say(s, reply) if reply
         lines
+      end
+
+      def say(s, reply)
+        @saying = Task.new { s.tell(reply) }
+        "auto say=#{reply}"
+      end
+
+      def said
+        spoken = @saying.value
+        @saying.close
+        @saying = nil
+        spoken == true ? nil : ["auto say failed"]
       end
 
       def act(s)

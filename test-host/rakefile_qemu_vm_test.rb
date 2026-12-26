@@ -77,6 +77,12 @@ class RakefileQemuVmTest < Test::Unit::TestCase
     refute_match(/\bSDKCONFIG=build-qemu/, device)
   end
 
+  def test_the_camera_component_and_its_settings_reach_every_firmware_build
+    device = File.read(DEVICE)
+    assert_match(/^SDKCONFIG_DEFAULTS_CORES3 = .*camera\.sdkconfig/, device)
+    assert_match(/R2P2_EXTRA_COMPONENT_DIRS=/, device[/^def r2p2_build_env\n.*?^end\n/m])
+  end
+
   def test_no_other_task_file_flashes_firmware
     others = [File.join(ROOT, 'Rakefile'), File.join(ROOT, 'bin', 'picorake'), *Dir[File.join(ROOT, 'tools', '*.rb')]] - [DEVICE]
     others.each do |file|

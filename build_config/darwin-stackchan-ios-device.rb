@@ -50,6 +50,7 @@ MRuby::CrossBuild.new("ios-stackchan-device") do |conf|
 
   conf.ports :darwin, :posix
   conf.gem core: "picoruby-machine"
+  conf.gem core: "picoruby-env"
   conf.gem gemdir: "#{hal_darwin}/hal-machine-darwin"
   conf.gem gemdir: "#{hal_darwin}/hal-console-darwin"
 

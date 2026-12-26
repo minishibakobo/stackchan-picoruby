@@ -232,10 +232,10 @@ class AutoDemoTest < Picotest::Test
       results << step
     end
     assert_equal "auto chat=ひとつめ", results[1][0]
-    assert_equal "speak=いいね", results[2][0]
-    assert_equal false, results[3].any? { |l| l.start_with?("auto chat=") || l.start_with?("speak=") }
+    assert_equal "auto say=いいね", results[2][0]
+    assert_equal false, results[3].any? { |l| l.start_with?("auto chat=") || l.start_with?("auto say=") }
     assert_equal "auto chat=ふたつめ", results[4][0]
-    assert_equal "speak=いいね", results[5][0]
+    assert_equal "auto say=いいね", results[5][0]
     assert_equal ["ひとつめ", "ふたつめ"], @voice.asked
     assert_equal ["いいね", "いいね"], @replies
   end
@@ -249,7 +249,7 @@ class AutoDemoTest < Picotest::Test
     result = step
     assert_equal ["auto thinking", "auto led=green/yellow/blink face=joy", "auto servo=yaw_right=20"], result
     @voice.release
-    assert_equal "speak=いいね", step[0]
+    assert_equal "auto say=いいね", step[0]
   end
 
   def test_a_touch_since_the_last_chat_becomes_the_next_prompt_once
@@ -267,12 +267,37 @@ class AutoDemoTest < Picotest::Test
     assert_equal "auto chat=ふたつめ", step[0]
   end
 
-  def test_no_speak_line_when_there_is_no_reply
+  def test_nothing_is_said_when_there_is_no_reply
     build(ai_every: 1, prompts: PROMPTS)
     @voice.reply = nil
     out(:auto_start)
     step
-    assert_equal false, step.any? { |l| l.start_with?("speak=") }
+    assert_equal false, step.any? { |l| l.start_with?("auto say=") }
+  end
+
+  def test_the_robot_speaks_the_reply_itself_while_the_steps_go_on
+    build(ai_every: 1, prompts: PROMPTS)
+    StackchanVoice.result = StackchanVoice::WORKING
+    out(:auto_start)
+    step
+    step
+    @clock.now = 4_000
+    result = step
+    assert_equal ["auto talking", "auto led=red/blue/solid face=sad"], result[0, 2]
+    assert_equal ["いいね"], StackchanVoice.said
+    StackchanVoice.state = StackchanVoice::DONE
+    assert_equal "auto chat=ふたつめ", step[0]
+  end
+
+  def test_a_reply_the_robot_failed_to_speak_is_told_once_and_gets_no_other_voice
+    build(ai_every: 1, prompts: PROMPTS)
+    StackchanVoice.result = StackchanVoice::FAILED
+    out(:auto_start)
+    step
+    step
+    assert_equal "auto say failed", step[0]
+    assert_equal "auto chat=ふたつめ", step[0]
+    assert_equal [], StackchanStream.played
   end
 
   def test_start_clears_a_recorded_touch
@@ -336,7 +361,7 @@ class AutoDemoTest < Picotest::Test
     assert_equal [SEEN, GREET, "auto led=red/blue/solid face=neutral"], result[0, 3]
     assert_equal "auto servo=yaw_left=0 pitch_up=10", order(result[3])
     assert_equal ["<YL:0,PU:10,T:600>\n"], head_frames(frames)
-    assert_equal "speak=いいね", step[1]
+    assert_equal "auto say=いいね", step[1]
   end
 
   def test_the_head_keeps_following_the_face_while_the_robot_thinks
@@ -350,7 +375,7 @@ class AutoDemoTest < Picotest::Test
     assert_equal "auto thinking", result[1]
     assert_equal "auto servo=yaw_left=20 pitch_up=10", order(servo_line(result))
     @voice.release
-    assert_equal "speak=いいね", step[1]
+    assert_equal "auto say=いいね", step[1]
   end
 
   def test_the_biggest_face_is_the_one_the_head_follows
@@ -364,7 +389,7 @@ class AutoDemoTest < Picotest::Test
     @camera.faces = [face(0.4)]
     step
     @clock.now = 60_000
-    assert_equal [SEEN, "speak=いいね", "auto led=green/yellow/blink face=neutral"], step
+    assert_equal [SEEN, "auto say=いいね", "auto led=green/yellow/blink face=neutral"], step
     @clock.now = 120_000
     assert_equal [SEEN, "auto led=red/blue/solid face=neutral"], step
     assert_equal ["#{StackChan::Controller::AutoDemo::GREET_PROMPT}\n（目の前の人の表情: neutral）"], @voice.asked
@@ -391,7 +416,7 @@ class AutoDemoTest < Picotest::Test
     @camera.faces = [face(0.4)]
     step
     @camera.faces = []
-    assert_equal [WATCHING, "speak=いいね"], step
+    assert_equal [WATCHING, "auto say=いいね"], step
   end
 
   def live_data
@@ -417,7 +442,8 @@ class AutoDemoTest < Picotest::Test
     before = live_data
     step
     step
-    assert_equal [WATCHING, "speak=いいね"], step
+    assert_equal [WATCHING, "auto say=いいね"], step
+    step
     assert_equal 0, live_data - before
   end
 
@@ -426,7 +452,7 @@ class AutoDemoTest < Picotest::Test
     @camera.text = "Ruby"
     assert_equal [WATCHING, "auto read=Ruby"], step
     assert_equal [WATCHING, "auto fixed=Ruby", read_prompt("Ruby")], step
-    assert_equal [WATCHING, "speak=いいね"], step
+    assert_equal [WATCHING, "auto say=いいね"], step
     @clock.now = 60_000
     assert_equal [WATCHING], step
   end
@@ -556,7 +582,7 @@ class AutoDemoTest < Picotest::Test
     step
     result = nil
     frames = frames_of { result = step }
-    assert_equal [SEEN, "auto ai face=joy", "speak=いいね"], result
+    assert_equal [SEEN, "auto ai face=joy", "auto say=いいね"], result
     assert_equal ["<F:2>\n"], frames.select { |f| f.start_with?("<F:") }
     assert_equal [], head_frames(frames)
   end

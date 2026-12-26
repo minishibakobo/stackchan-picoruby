@@ -23,7 +23,7 @@ Run `mkdir -p /tmp/stackchan-picoruby-debug` first. Send each command as its own
 bin/picorake r2p2:boards
 bin/picorake r2p2:flash_identity
 ```
-Verify storage offset (`0x410000`) and `App version` against the current tree. If from a different tree, report that `/stackchan-device-firmware` (`full-rebuild`) is needed.
+Verify storage offset (`0x910000`) and `App version` against the current tree. If from a different tree, report that `/stackchan-device-firmware` (`full-rebuild`) is needed.
 
 ### `capture` (serial boot log capture)
 Use the `DURATION` argument in place of 25 when one is given.

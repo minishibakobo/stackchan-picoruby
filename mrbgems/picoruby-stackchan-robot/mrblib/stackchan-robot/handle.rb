@@ -1,7 +1,7 @@
 module StackChan
   class Robot
     class Handle
-      attr_accessor :ticker
+      attr_accessor :ticker, :remote
 
       def initialize(dispatcher:, display:, led:, head: nil, speaker: nil)
         @dispatcher = dispatcher
@@ -9,6 +9,7 @@ module StackChan
         @led        = led
         @speaker    = speaker
         @ticker     = nil
+        @remote     = nil
       end
 
       def face(name)
@@ -28,6 +29,10 @@ module StackChan
         @dispatcher.move_head(yaw_left, yaw_right, pitch_up, time, 0)
       end
 
+      def turn(by, time: 0)
+        @dispatcher.turn_head(by, time)
+      end
+
       def text(s)
         @dispatcher.draw_subtitle(s)
       end
@@ -38,8 +43,8 @@ module StackChan
         true
       end
 
-      def say_ready?
-        !@speaker.nil?
+      def say(s)
+        @remote.say(s)
       end
     end
   end

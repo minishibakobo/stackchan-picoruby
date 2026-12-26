@@ -152,6 +152,45 @@ class QemuGateTest < Test::Unit::TestCase
     gem_source.unlink
   end
 
+  def test_the_probe_calls_the_voice_and_the_stream_of_the_firmware
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    calls = source[/^sound = StackChan::Robot::Voice\.new.*(?=^puts "QEMU_PROBE_OK")/m]
+    assert calls, source
+    %w[busy? level report stream_report].each { |name| assert_match(/sound\.#{Regexp.escape(name)}/, calls) }
+  end
+
+  def test_no_two_gems_of_the_firmware_share_a_c_name
+    names = Dir.glob(File.join(ROOT, "mrbgems", "**", "mrbgem.rake")).flat_map do |path|
+      found = []
+      walk = lambda do |node|
+        if node.is_a?(Prism::CallNode) && node.arguments&.arguments&.first.is_a?(Prism::StringNode)
+          name = node.arguments.arguments.first.unescaped
+          found << name if node.name == :new && node.receiver&.slice == "MRuby::Gem::Specification"
+          found << "picoruby-#{name}" if node.name == :gem && node.receiver&.slice == "CMrbgem::Build"
+        end
+        node.compact_child_nodes.each(&walk)
+      end
+      walk.call(Prism.parse_file(path).value)
+      found
+    end
+    assert_include names, "picoruby-stackchan_voice"
+    assert_equal [], names.group_by { |name| name.tr("-", "_") }.values.select { |same| same.size > 1 }
+  end
+
+  def test_the_probe_opens_the_echo_canceller_and_fails_when_it_stays_closed
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    check = source[/^echo = StackchanAec\.rehearse.*(?=^puts "QEMU_PROBE_OK")/m]
+    run = ->(answer) { Module.new.module_eval("StackchanAec = Object.new\ndef StackchanAec.rehearse = #{answer.inspect}\n#{check}") }
+    run.call("internal:12700,psram:108600")
+    assert_raise(RuntimeError) { run.call("closed") }
+  end
+
+  def test_the_probe_reads_the_camera_of_the_firmware
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    assert_match(/StackchanCamera\.report/, source)
+    assert_match(/StackchanAot\.motion/, source)
+  end
+
   def test_probe_source_only_pulls_top_level_literal_requires
     application = Tempfile.new(['fixture_app', '.rb'])
     application.write(<<~RUBY)

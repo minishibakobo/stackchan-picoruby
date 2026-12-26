@@ -2,10 +2,6 @@ class ControllerDslTest < Picotest::Test
   TICK_MS = 250
 
   class StubVoice
-    def synthesize(_text, _gain = nil, _rate = nil)
-      nil
-    end
-
     def respond(_text, _state)
       "hello"
     end
@@ -26,6 +22,11 @@ class ControllerDslTest < Picotest::Test
       c.hold hold
       c.action(:face, label: "Face") { |s, a| s.face(a[0].to_sym); "OK face=#{a[0]}" }
       c.action(:chatty) { |s, a| s.chat(a[0], speak: false) }
+      c.action(:clip) do |s, a|
+        sound = [a[0]].pack("H*") * (a[1].to_i * StackChan::Controller::Session::STREAM_PART)
+        s.stream { |at| sound.byteslice(at, StackChan::Controller::Session::STREAM_PART) }
+        "OK clip"
+      end
       c.action(:probe) { |s, _a| s.remote(:echo, "x") }
       c.action(:parse, flags: ["no-speak"]) { |_s, a| [a[0].inspect, a.flag?("no-speak").inspect, a.text] }
       c.on_touch { |_s, zone| seen[:touch] << zone }
@@ -46,19 +47,6 @@ class ControllerDslTest < Picotest::Test
     def respond(_text, _state)
       @gate.pop
       "hello"
-    end
-  end
-
-  class GainVoice < StubVoice
-    attr_reader :gains
-
-    def initialize
-      @gains = []
-    end
-
-    def synthesize(_text, gain = nil, _rate = nil)
-      @gains << gain
-      "\x7f\x7f"
     end
   end
 
@@ -116,13 +104,13 @@ class ControllerDslTest < Picotest::Test
   end
 
   def test_actions_lists_the_button_built_ins_then_the_declared_actions_in_order
-    assert_equal [[:connect, nil], [:status, nil], [:face, "Face"], [:chatty, nil], [:probe, nil], [:parse, nil]], @app.actions
+    assert_equal [[:connect, nil], [:status, nil], [:face, "Face"], [:chatty, nil], [:clip, nil], [:probe, nil], [:parse, nil]], @app.actions
     assert_equal @app.actions, @daemon.actions
   end
 
   def test_actions_from_the_bridge_prints_one_name_and_label_line_per_action
     assert_equal @app.actions, @app.__send__(:actions, "")
-    assert_equal ["connect\tconnect", "status\tstatus", "face\tFace", "chatty\tchatty", "probe\tprobe",
+    assert_equal ["connect\tconnect", "status\tstatus", "face\tFace", "chatty\tchatty", "clip\tclip", "probe\tprobe",
                   "parse\tparse"], @lines
   end
 
@@ -224,6 +212,7 @@ class ControllerDslTest < Picotest::Test
   def test_each_handler_kind_needs_a_block
     assert_equal "action needs a block", builder_error { |c| c.action(:face) }
     assert_equal "on_touch needs a block", builder_error { |c| c.on_touch }
+    assert_equal "on_tap needs a block", builder_error { |c| c.on_tap }
     assert_equal "on_reply needs a block", builder_error { |c| c.on_reply }
     assert_equal "every needs a block", builder_error { |c| c.every(1000) }
   end
@@ -287,7 +276,7 @@ class ControllerDslTest < Picotest::Test
 
   def test_the_controller_responds_to_action_names_only
     assert_true @app.respond_to?(:face)
-    assert_true @app.respond_to?(:speak_audio)
+    assert_true @app.respond_to?(:amp_volume)
     assert_false @app.respond_to?(:nope)
     assert_raise(NoMethodError) { @app.nope }
   end
@@ -298,17 +287,6 @@ class ControllerDslTest < Picotest::Test
     sleep_ms 1_000
     @app.__send__(:tick, "")
     assert_equal [:back], @seen[:touch]
-  end
-
-  def test_speak_audio_takes_hex
-    assert_equal "OK speak_audio bytes=2", @app.__send__(:speak_audio, "7f7f")[:out]
-    assert_equal [], @radio.rx_frames
-    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
-  end
-
-  def test_speak_audio_takes_raw_bytes
-    assert_equal :ok, @app.act(:speak_audio, ["\x01 \xff"])[:status]
-    assert_equal [[0x01, 0x20, 0xff]], @radio.speaker.played.map(&:bytes)
   end
 
   def settle
@@ -338,9 +316,9 @@ class ControllerDslTest < Picotest::Test
 
     def write_value_of_characteristic_without_response(conn_handle, handle, value)
       frames = rx_frames.size
-      @order << :begin if value.include?("audio_begin")
-      @order << :chunk if value.include?("audio_chunk")
-      @order << :play if value.include?("audio_play")
+      @order << :begin if value.include?("stream_open")
+      @order << :chunk if value.include?("stream_push")
+      @order << :play if value.include?("stream_finish")
       ok = super
       @order << :command if rx_frames.size > frames
       ok
@@ -349,15 +327,11 @@ class ControllerDslTest < Picotest::Test
 
   class DropOnChunkRadio < OrderRadio
     def before_drx_write(value)
-      return :continue if @dropped_once || !value.include?("audio_chunk")
+      return :continue if @dropped_once || !value.include?("stream_push")
       @dropped_once = true
       drop_link(event: true)
       :drop
     end
-  end
-
-  def clip_hex(byte, chunks)
-    byte * (StackChan::Controller::Session::AUDIO_CHUNK * chunks)
   end
 
   def wait_audio
@@ -369,12 +343,12 @@ class ControllerDslTest < Picotest::Test
     end
   end
 
-  def test_speak_audio_from_later_answers_after_the_clip_has_played
-    @app.later("1 speak_audio 7f7f")
+  def test_a_clip_from_later_answers_after_the_clip_has_played
+    @app.later("1 clip 7f 1")
     wait_audio
     @app.results("")
-    assert_equal ["=1", "OK speak_audio bytes=2"], @lines
-    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
+    assert_equal ["=1", "OK clip"], @lines
+    assert_equal FakeRobotRadio.streamed("\x7f" * 4096), StackchanStream.played
   end
 
   def test_play_audio_is_not_an_action
@@ -384,11 +358,11 @@ class ControllerDslTest < Picotest::Test
     assert_equal ["=2", "error: unknown action: play_audio"], @lines
   end
 
-  def test_a_command_from_another_task_goes_between_audio_chunks
+  def test_a_command_from_another_task_goes_between_stream_parts
     @app = wire(app, radio: OrderRadio.new)
     @app.__send__(:connect, "")
     session = @daemon.session
-    @app.later("1 speak_audio #{clip_hex('7f', 3)}")
+    @app.later("1 clip 7f 3")
     Task.new { session.face(:joy) }
     settle
     order = @radio.order
@@ -399,21 +373,24 @@ class ControllerDslTest < Picotest::Test
   def test_two_clips_sent_at_once_do_not_mix_their_chunks
     @app = wire(app, radio: OrderRadio.new)
     @app.__send__(:connect, "")
-    @app.later("1 speak_audio #{clip_hex('7f', 2)}")
-    @app.later("2 speak_audio #{clip_hex('01', 2)}")
+    @app.later("1 clip 7f 2")
+    @app.later("2 clip 01 2")
     wait_audio
-    assert_equal [:begin, :chunk, :chunk, :play, :begin, :chunk, :chunk, :play], @radio.order.select { |o| o != :command }
-    assert_equal [0x7f, 0x01], @radio.speaker.played.map { |clip| clip.bytes.first }
+    order = @radio.order.select { |o| o == :begin || o == :play }
+    assert_equal [:begin, :play, :begin, :play], order
+    assert_equal FakeRobotRadio.streamed("\x7f" * 8192, "\x01" * 8192), StackchanStream.played
   end
 
   def test_a_clip_whose_link_drops_while_it_is_sent_does_not_hold_back_the_next_clip
     @app = wire(app, radio: DropOnChunkRadio.new)
     @app.__send__(:connect, "")
-    @app.later("1 speak_audio #{clip_hex('7f', 2)}")
+    @app.later("1 clip 7f 2")
     wait_audio
-    @app.later("2 speak_audio #{clip_hex('01', 2)}")
+    StackchanStream.stop
+    StackchanStream.played.clear
+    @app.later("2 clip 01 2")
     wait_audio
-    assert_equal [0x01], @radio.speaker.played.map { |clip| clip.bytes.first }
+    assert_equal FakeRobotRadio.streamed("\x01" * 8192), StackchanStream.played
   end
 
   def test_later_prints_nothing_and_results_prints_the_finished_action_once
@@ -496,25 +473,6 @@ class ControllerDslTest < Picotest::Test
 
   def test_amp_volume_that_is_not_a_number_or_a_direction_is_an_error
     assert_equal :error, @app.act(:amp_volume, ["loud"])[:status]
-  end
-
-  def test_voice_gain_is_the_sample_gain_say_synthesizes_with
-    voice = GainVoice.new
-    @app = wire(StackChan.controller { |c| c.action(:say) { |s, a| s.say(a.text) } }, voice: voice)
-    @app.act(:say, ["a"])
-    assert_equal "OK voice_gain=0.04", @app.act(:voice_gain, ["0.04"])[:out]
-    @app.act(:say, ["b"])
-    assert_equal [nil, 0.04], voice.gains
-    assert_equal "OK voice_gain=0.04", @app.act(:voice_gain, [])[:out]
-  end
-
-  def test_voice_gain_without_a_value_set_is_the_voice_default
-    assert_equal "OK voice_gain=default", @app.act(:voice_gain, [])[:out]
-  end
-
-  def test_voice_gain_outside_0_to_1_is_an_error
-    assert_equal :error, @app.act(:voice_gain, ["1.5"])[:status]
-    assert_equal :error, @app.act(:voice_gain, ["x"])[:status]
   end
 
   def test_status_does_not_touch_the_link
@@ -601,16 +559,6 @@ class ControllerDslTest < Picotest::Test
     fresh.tick
     assert_equal "released", fresh.act(:status, [])[:out][:link]
     assert_equal :busy, fresh.act(:a, [])[:status]
-  end
-
-  def test_speak_audio_takes_raw_bytes_even_when_they_look_like_hex
-    assert_equal "OK speak_audio bytes=4", @app.act(:speak_audio, ["7f7f"])[:out]
-    assert_equal [[0x37, 0x66, 0x37, 0x66]], @radio.speaker.played.map(&:bytes)
-  end
-
-  def test_speak_audio_from_the_bridge_that_is_not_hex_is_an_error
-    assert_equal :error, @app.__send__(:speak_audio, "zz")[:status]
-    assert_equal [], @radio.rx_frames
   end
 
   def test_args_positionals_and_options

@@ -1,7 +1,7 @@
 class SidecarServiceTest < Picotest::Test
-  def service(session: FakeSession.new, say: FakeSay.new)
+  def service(session: FakeSession.new)
     mind = StackChan::Controller::Mind.new(timeout_ms: 60_000, session: session)
-    StackchanSidecar::Service.new(mind: mind, say: say)
+    StackchanSidecar::Service.new(mind: mind)
   end
 
   def test_a_bare_prompt_goes_to_the_session_as_is_with_the_timeout
@@ -18,6 +18,27 @@ class SidecarServiceTest < Picotest::Test
     assert_equal want, session.calls[0][0]
   end
 
+  def test_transcribe_decodes_every_block_into_one_wav_file_and_deletes_it
+    seen = []
+    ears = StackchanSidecar::Ears.new("/tmp", 9, run: lambda { |path|
+      seen << [path, File.open(path, "rb") { |f| f.read }]
+      "  今日は 晴れです\n"
+    })
+    block = [100, 0, 0, 1].pack("C4") + "\x00" * 128
+    service = StackchanSidecar::Service.new(mind: nil, ears: ears)
+    assert_equal "今日は 晴れです", service.transcribe(block * 3)
+    path, wav = seen[0]
+    pcm = wav.byteslice(44, wav.bytesize)
+    assert_equal 3 * 512, pcm.bytesize
+    assert_equal StackChan::Controller::Adpcm.decode(block), pcm.byteslice(512, 512)
+    assert_false File.exist?(path)
+  end
+
+  def test_see_is_answered_by_the_mind
+    mind = Class.new { def see(jpeg) = "saw #{jpeg.bytesize}" }.new
+    assert_equal "saw 3", StackchanSidecar::Service.new(mind: mind).see("abc")
+  end
+
   def test_a_context_without_known_keys_leaves_the_prompt_bare
     session = FakeSession.new
     service(session: session).respond("元気？", { last_action: "chat" })
@@ -32,27 +53,16 @@ class SidecarServiceTest < Picotest::Test
     end
   end
 
-  def test_synthesize_encodes_the_speech_at_the_default_gain
-    pcm = [20000, -20000].pack("s<*")
-    say = FakeSay.new(pcm: pcm)
-    ulaw = service(say: say).synthesize("やあ")
-    assert_equal StackchanSidecar::Ulaw.encode_pcm(pcm, StackchanSidecar::DEFAULT_GAIN), ulaw
-    assert_equal [["やあ", nil]], say.calls
-  end
-
-  def test_synthesize_passes_the_gain_and_the_rate
-    pcm = [20000].pack("s<*")
-    say = FakeSay.new(pcm: pcm)
-    ulaw = service(say: say).synthesize("やあ", 0.5, 220)
-    assert_equal StackchanSidecar::Ulaw.encode_pcm(pcm, 0.5), ulaw
-    assert_equal [["やあ", 220]], say.calls
-  end
-
-  def test_synthesize_answers_nil_when_say_or_the_wav_fails
-    [StackchanSidecar::Say::Error.new("say failed"),
-     StackchanSidecar::Wav::FormatError.new("no data chunk")].each do |error|
-      assert_nil service(say: FakeSay.new(error: error)).synthesize("やあ")
+  def test_music_reads_a_wav_file_part_by_part
+    path = "/tmp/stackchan-sidecar-music-test.wav"
+    pcm = [1000, -2000, 3000, -4000, 5000].pack("s<*")
+    File.open(path, "wb") do |f|
+      f.write("RIFF" + [0].pack("V") + "WAVE" + "fmt " + [16, 1, 1, 8000, 16000, 2, 16].pack("VvvVVvv") +
+              "FLLR" + [6].pack("V") + "\0" * 6 + "data" + [pcm.bytesize].pack("V") + pcm)
     end
+    parts = [0, 2, 4, 6].map { |at| service.music(path, at, 2) }
+    want = StackchanSidecar::Ulaw.encode_pcm(pcm, StackchanSidecar::DEFAULT_GAIN)
+    assert_equal [want.byteslice(0, 2), want.byteslice(2, 2), want.byteslice(4, 1), ""], parts
   end
 
   def test_the_stub_replies_with_the_prompt_cut_to_19_characters
@@ -61,7 +71,4 @@ class SidecarServiceTest < Picotest::Test
     assert_equal 19, stub.respond("あいうえおかきくけこさしすせそたちつてと").length
   end
 
-  def test_the_stub_speaks_80_bytes_of_silence_per_character
-    assert_equal "\xFF" * 240, StackchanSidecar::StubService.new.synthesize("abc")
-  end
 end
