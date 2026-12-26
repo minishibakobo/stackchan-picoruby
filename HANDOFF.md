@@ -44,9 +44,9 @@ and the iOS and watchOS device link checks (`ios:device:check`,
 `watchos:device:check`) all pass. The robot does not carry
 this branch's firmware. It carries `main`'s firmware, and
 its report `acceptance/results/20261219-122601.md` is `verdict: pass`.
-`~/Applications/StackchanPico.app` holds `main`'s Mac VM (`pc:vm_build`,
-`pc:app_bundle`); acceptance runs `pc:up` on the installed app and builds no
-VM. The iPhone 16e carries `main`'s iOS app, and React speaks and draws its
+`~/Applications/StackchanPico.app` holds this branch's Mac VM (`pc:vm_build`,
+`pc:app_bundle`), and launchd runs the daemon and the sidecar on it; acceptance
+runs `pc:up` on the installed app and builds no VM. The iPhone 16e carries `main`'s iOS app, and React speaks and draws its
 replies on the robot. The CoreS3 is on `/dev/cu.usbmodem1101`; on the Mac
 port it used before, it left USB or stopped answering USB several times in one
 evening, and on this port it has not.

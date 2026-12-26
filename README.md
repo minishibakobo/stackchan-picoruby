@@ -191,7 +191,7 @@ set, the tasks stop rather than pick one. They also take the
 sessions driving boards from either repository wait for each other.
 
 Day-to-day iteration on the application alone does not reflash the firmware — use
-the `/stackchan-device-iterate` skill, which uploads only `app.mrb`.
+the `stackchan-device-app` skill, which uploads only `app.mrb`.
 
 ### macOS side
 

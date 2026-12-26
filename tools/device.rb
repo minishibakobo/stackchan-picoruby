@@ -304,7 +304,7 @@ rescue Errno::ESRCH, Errno::ECHILD
 end
 
 task "r2p2:setup", ["aot:esp32"] do
-  in_r2p2 "rm -f sdkconfig && #{r2p2_build_cmd('native:setup_esp32s3')}"
+  in_r2p2 "rm -rf build sdkconfig && #{r2p2_build_cmd('native:setup_esp32s3')}"
 end
 
 # rake re-archives libmruby.a from the object list, so a stale .o whose
