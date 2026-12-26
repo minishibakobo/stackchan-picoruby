@@ -84,6 +84,12 @@ class MacAppTest < Picotest::Test
     assert_equal ["<text:こんにちは>\n"], @radio.rx_frames
   end
 
+  def test_stop
+    assert_equal ok("nothing is playing"), act("stop")
+    StackchanStream.open
+    assert_equal ok("OK stop"), act("stop")
+  end
+
   def test_chat_smiles_then_says_the_reply_with_its_subtitle
     assert_equal ok("reply=stub返答:こんにちは"), act("chat", "こんにちは")
     assert_equal ["<F:1>\n", "<text:stub返答:こんにちは>\n"], @radio.rx_frames
@@ -98,8 +104,8 @@ class MacAppTest < Picotest::Test
     assert_equal 10_000, App.hold_ms
   end
 
-  def test_the_app_declares_face_led_servo_torque_selftest_say_tell_play_and_chat
+  def test_the_app_declares_face_led_servo_torque_selftest_say_tell_play_stop_and_chat
     names = App.actions.map { |pair| pair[0] }
-    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :say, :tell, :play, :chat], names
+    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :say, :tell, :play, :stop, :chat], names
   end
 end

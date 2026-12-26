@@ -71,6 +71,7 @@ class SessionTest < Picotest::Test
       c.action(:say) { |s, a| s.say(a[0]) }
       c.action(:tell) { |s, a| s.tell(a[0]) }
       c.action(:play) { |s, a| s.play(a[0], a[1]) }
+      c.action(:stop) { |s, _a| s.stop }
       c.action(:chat, flags: ["no-speak"]) { |s, a| s.chat(a[0], speak: !a.flag?("no-speak")) }
     end.declared
   end
@@ -260,6 +261,30 @@ class SessionTest < Picotest::Test
     clip = "\x7f\x20" * 60_000
     assert_equal "OK play=曲", @daemon.act(:play, [clip, "曲"])[:out]
     assert_equal FakeRobotRadio.streamed(clip), StackchanStream.played
+  end
+
+  def test_a_stop_ends_the_sound_that_is_being_sent
+    face("neutral")
+    StackchanStream.stall
+    daemon = @daemon
+    answers = []
+    playing = Task.new(name: "play") { answers << daemon.act(:play, ["\x7f" * 200_000, "曲"]) }
+    i = 0
+    while i < 400
+      Task.pass
+      i += 1
+    end
+    assert_equal true, @daemon.act(:stop, [])[:out]
+    playing.join
+    assert_equal "OK play=曲", answers[0][:out]
+    assert_equal 1, StackchanStream.stops
+    assert_true StackchanStream.played[0].bytesize < 100_000
+    assert_equal "OK say bytes=400", say("hello")[:out]
+  end
+
+  def test_a_stop_with_nothing_playing_answers_false
+    face("neutral")
+    assert_equal false, @daemon.act(:stop, [])[:out]
   end
 
   def test_a_speaker_that_stays_in_use_is_an_error

@@ -108,7 +108,7 @@ final class SpeechSynth: NSObject {
         return hex
     }
 
-    private static func muLaw(_ sample: Int16) -> UInt8 {
+    static func muLaw(_ sample: Int16) -> UInt8 {
         let bias: Int32 = 0x84
         let clip: Int32 = 32635
         var s = Int32(sample)

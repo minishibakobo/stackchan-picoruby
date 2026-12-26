@@ -23,8 +23,8 @@ class StreamTest < Test::Unit::TestCase
     end
   end
 
-  def play(adpcm, chunk:, every:, finish: true)
-    out, err, status = Open3.capture3(self.class.bin, chunk.to_s, every.to_s, finish ? '1' : '0', stdin_data: adpcm, binmode: true)
+  def play(adpcm, chunk:, every:, finish: true, stop_at: 0)
+    out, err, status = Open3.capture3(self.class.bin, chunk.to_s, every.to_s, finish ? '1' : '0', stop_at.to_s, stdin_data: adpcm, binmode: true)
     assert status.success?, err
     [out.unpack('s<*'), err]
   end
@@ -79,6 +79,14 @@ class StreamTest < Test::Unit::TestCase
   def test_a_sender_that_goes_away_ends_the_sound
     _, err = play(StackChan::Controller::Adpcm.new.encode(ulaw(tone(16_000))), chunk: 2048, every: 5, finish: false)
     assert_match(/idle,late:1,gone:1/, err)
+  end
+
+  def test_a_stopped_sound_ends_at_once_with_the_ring_still_full
+    adpcm = StackChan::Controller::Adpcm.new.encode(ulaw(tone(80_000)))
+    pcm, err = play(adpcm, chunk: 2048, every: 5, stop_at: 300)
+    assert_match(/idle,late:0,gone:0/, err)
+    assert_operator sound(pcm).size, :<=, 300 * 128
+    assert_operator pcm.size - 1 - pcm.rindex { |s| s != 0 }, :>=, 1440
   end
 
   def test_silence_follows_the_sound_for_longer_than_the_dma_holds

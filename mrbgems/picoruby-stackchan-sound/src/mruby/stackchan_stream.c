@@ -23,6 +23,12 @@ stream_finish(mrb_state *mrb, mrb_value self)
 }
 
 static mrb_value
+stream_stop(mrb_state *mrb, mrb_value self)
+{
+  return mrb_bool_value(stackchan_stream_stop());
+}
+
+static mrb_value
 stream_playing(mrb_state *mrb, mrb_value self)
 {
   return mrb_bool_value(stackchan_stream_playing());
@@ -47,6 +53,7 @@ mrb_picoruby_stackchan_sound_gem_init(mrb_state *mrb)
   mrb_define_module_function(mrb, m, "open", stream_open, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, m, "push", stream_push, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, m, "finish", stream_finish, MRB_ARGS_NONE());
+  mrb_define_module_function(mrb, m, "stop", stream_stop, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, m, "playing?", stream_playing, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, m, "report", stream_report, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, m, "level", stream_level, MRB_ARGS_NONE());

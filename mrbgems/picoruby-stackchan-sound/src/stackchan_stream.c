@@ -23,7 +23,7 @@ static const int8_t step_moves[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
 
 static uint8_t *ring;
 static uint32_t written, taken;
-static bool finished, playing;
+static bool finished, stopped, playing;
 static int predicted, step_index, late, gone, played_blocks;
 
 static uint8_t levels[LEVELS];
@@ -138,6 +138,7 @@ play(void)
 {
   if (wait_for(STACKCHAN_STREAM_AHEAD)) {
     for (;;) {
+      if (__atomic_load_n(&stopped, __ATOMIC_ACQUIRE)) break;
       if (waiting() < BLOCK_BYTES && !all_sent()) {
         late++;
         if (!wait_for(STACKCHAN_STREAM_REFILL)) break;
@@ -160,7 +161,7 @@ stackchan_stream_open(void)
   if (!ring) return false;
   written = taken = 0;
   predicted = step_index = late = gone = played_blocks = 0;
-  finished = false;
+  finished = stopped = false;
   __atomic_store_n(&playing, true, __ATOMIC_RELEASE);
   if (stackchan_voice_port_run(play)) return true;
   __atomic_store_n(&playing, false, __ATOMIC_RELEASE);
@@ -187,6 +188,13 @@ stackchan_stream_finish(void)
   if (!stackchan_stream_playing()) return false;
   __atomic_store_n(&finished, true, __ATOMIC_RELEASE);
   return true;
+}
+
+bool
+stackchan_stream_stop(void)
+{
+  __atomic_store_n(&stopped, true, __ATOMIC_RELEASE);
+  return stackchan_stream_finish();
 }
 
 bool

@@ -255,8 +255,8 @@ about every 1.5 seconds, and `auto_stop` at the end. Each step sets the LEDs and
 the face from fixed cycles and moves the head to the next pose; the head moves
 again only after 3 seconds of rest. On the iPhone every fifth step asks Apple
 Intelligence (Foundation Models) for a reply instead — to a head touch if there
-was one, else to the next fixed question — and the reply is spoken through the
-robot. On the iPhone the model also picks the robot's face with each reply.
+was one, else to the next fixed question — and the robot speaks the reply in
+its own voice. On the iPhone the model also picks the robot's face with each reply.
 
 The iPhone app also has a `React` mode (`react_start`, `react_step`,
 `react_stop`), which watches the front camera (picoruby-vision) instead of
@@ -283,10 +283,14 @@ button stays greyed until its action is done and its reply has been spoken,
 and Speak stays greyed while any action or speech is under way. Speech on the
 iPhone is spoken one line at a time, in the order it was asked for.
 
+`Play a file…` streams a music file of the iPhone to the robot, under its name as
+the subtitle, and `Stop` ends the sound at once.
+
 Launched with `-StackchanBatch "connect;face joy"` an app runs those actions,
 prints each output line as `[batch] <line>`, then `[batch] end`, and exits.
 Launched with `-StackchanPress "connect;speak こんにちは;wait 1;chat 元気？"` the
-iPhone app presses those buttons in that order (`wait` pauses for seconds) and
+iPhone app presses those buttons in that order (`wait` pauses for seconds,
+`music <file>` plays a file of the app's `Documents`, `stop` stops it) and
 writes each call to the VM and its result, with a timestamp, to
 `Documents/press.log` in its container:
 
@@ -362,6 +366,7 @@ pc/stackchan-pico/bin/stackchan torque on                # off lets you move the
 pc/stackchan-pico/bin/stackchan say "ぼくスタックチャンだよ"   # speaks + shows subtitle on LCD (first 19 chars)
 pc/stackchan-pico/bin/stackchan tell "今日は良い天気です。"  # the robot's own voice
 pc/stackchan-pico/bin/stackchan play song.mp3            # streams a sound file
+pc/stackchan-pico/bin/stackchan stop                     # ends it, from another terminal
 pc/stackchan-pico/bin/stackchan chat "おはよう"          # Apple Foundation Model reply + face + subtitle
 pc/stackchan-pico/bin/stackchan amp_volume -6            # robot amp volume in dB (0 to -96); down / up move 3 dB
 pc/stackchan-pico/bin/stackchan voice_gain 0.04          # sample gain for speech synthesized on the Mac (0 to 1)
@@ -478,15 +483,16 @@ pc/stackchan-pico/bin/stackchan calibrate --samples 5 --format ruby   # full 5-p
 Sound reaches the speaker in two ways.
 
 **Streamed from outside.** `stackchan say` (macOS `say`), `stackchan play FILE`
-(any file `afconvert` reads) and the iPhone's Speak (AVSpeech) make 8 kHz mono
-mu-law on the controller. The controller turns each part of 4096 samples into
+(any file `afconvert` reads), the iPhone's Speak (AVSpeech) and its `Play a
+file…` make 8 kHz mono mu-law on the controller. The controller turns each part of 4096 samples into
 2048 bytes of 4-bit IMA ADPCM and sends it with `stream_push`, which answers how
 many bytes the robot's 32 KB ring still has room for; the controller waits when
 a part does not fit. The robot starts to play once 4096 bytes (1 s) are there or
 the stream is finished, and goes on while more arrives, so a sound has no
 longest length. When the ring runs dry it plays silence, counts it in
 `late` and starts again at 2048 bytes. A sender that stays away for 5 s ends the
-sound. `stackchan remote stream` answers the counts of the last stream.
+sound. `stackchan stop` and the iPhone's Stop throw away what the ring holds.
+`stackchan remote stream` answers the counts of the last stream.
 
 **Made by the robot.** `stackchan tell TEXT`, the replies of `stackchan chat`
 and of the iPhone's Chat, and `r.say` in the robot app send or hold only the

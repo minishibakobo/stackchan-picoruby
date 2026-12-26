@@ -14,6 +14,7 @@ extern "C" {
 bool stackchan_stream_open(void);
 int stackchan_stream_push(const uint8_t *adpcm, int bytes);
 bool stackchan_stream_finish(void);
+bool stackchan_stream_stop(void);
 bool stackchan_stream_playing(void);
 const char *stackchan_stream_report(void);
 void stackchan_sound_heard(const int16_t *samples, int count);

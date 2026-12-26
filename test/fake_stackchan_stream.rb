@@ -9,9 +9,11 @@ module StackchanStream
     @taken = 0
     @drains = true
     @level = 0
+    @stops = 0
   end
 
   def self.played = @played
+  def self.stops = @stops
   def self.playing? = @playing
   def self.level = @level
   def self.level=(n)
@@ -24,7 +26,7 @@ module StackchanStream
 
   def self.release
     @held = false
-    stop if @finished
+    over if @finished
   end
 
   def self.stall
@@ -35,9 +37,16 @@ module StackchanStream
     @taken = @bytes.bytesize
   end
 
-  def self.stop
+  def self.over
     @played << @bytes if @playing
     @playing = false
+  end
+
+  def self.stop
+    return false unless @playing
+    @stops += 1
+    over
+    true
   end
 
   def self.open
@@ -61,7 +70,7 @@ module StackchanStream
   def self.finish
     return false unless @playing
     @finished = true
-    stop unless @held
+    over unless @held
     true
   end
 

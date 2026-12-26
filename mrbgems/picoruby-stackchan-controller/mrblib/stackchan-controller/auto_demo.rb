@@ -39,6 +39,8 @@ module StackChan
         @clock    = clock
         @talk     = nil
         @fix      = nil
+        @saying   = nil
+        @said     = nil
         reset
       end
 
@@ -108,6 +110,11 @@ module StackChan
         if @talk
           return ["auto thinking"] unless @talk.status == :DORMANT
           return heard(s)
+        end
+        if @saying
+          return ["auto talking"] unless @saying.status == :DORMANT
+          unread = said
+          return unread if unread
         end
         reacted = snap ? look(s, snap, arrived) : nil
         return reacted if reacted
@@ -208,8 +215,21 @@ module StackChan
         lines = []
         face = act(s)
         lines << face if face
-        lines << "speak=#{reply}" if reply
+        lines << say(s, reply) if reply
         lines
+      end
+
+      def say(s, reply)
+        @said = reply
+        @saying = Task.new { s.tell(reply) }
+        "auto say=#{reply}"
+      end
+
+      def said
+        spoken = @saying.value
+        @saying.close
+        @saying = nil
+        spoken == true ? nil : ["speak=#{@said}"]
       end
 
       def act(s)

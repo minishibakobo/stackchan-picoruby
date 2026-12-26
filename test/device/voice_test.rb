@@ -87,6 +87,15 @@ class VoiceTest < Picotest::Test
     assert_false @remote.sounding
   end
 
+  def test_a_stream_is_stopped_before_its_end
+    assert_false @remote.stream_stop
+    @remote.stream_open
+    @remote.stream_push("abc")
+    assert_true @remote.stream_stop
+    assert_false @remote.sounding
+    assert_true @remote.exposed.include?(:stream_stop)
+  end
+
   def test_voice_and_stream_report_in_one_line
     assert_equal ["<voice:idle,error:>\n"], @remote.voice
     assert_equal ["<stream:idle,late:0>\n"], @remote.stream

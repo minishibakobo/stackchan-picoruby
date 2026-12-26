@@ -1,6 +1,8 @@
 import SwiftUI
 
 struct AppAction: Identifiable {
+    static let speakerActions = ["play", "stop"]
+
     let name: String
     let label: String
     var id: String { name }
@@ -8,7 +10,7 @@ struct AppAction: Identifiable {
     static func parse(_ listing: String) -> [AppAction] {
         listing.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-            guard parts.count == 2, parts[0] != "connect", !parts[0].hasPrefix("auto_"), !parts[0].hasPrefix("react_") else { return nil }
+            guard parts.count == 2, parts[0] != "connect", !speakerActions.contains(parts[0]), !parts[0].hasPrefix("auto_"), !parts[0].hasPrefix("react_") else { return nil }
             return AppAction(name: parts[0], label: parts[1])
         }
     }
@@ -27,6 +29,8 @@ struct ContentView: View {
     @State private var speech: Task<Void, Never>?
     @State private var inFlight: Set<String> = []
     @State private var talking = 0
+    @State private var choosingMusic = false
+    @State private var playing = false
     @AppStorage(SpeechSynth.gainKey) private var voiceGain = SpeechSynth.defaultGain
 
     private var running: Bool { mode != nil }
@@ -54,6 +58,17 @@ struct ContentView: View {
                                     .font(.caption)
                                 Slider(value: $voiceGain, in: 0...1, step: 0.005)
                             }
+                        }
+                    }
+
+                    group("Speaker") {
+                        HStack {
+                            Button("Play a file…") { choosingMusic = true }
+                                .buttonStyle(.glass)
+                                .disabled(playing || running)
+                            Button("Stop") { stop() }
+                                .buttonStyle(.glass)
+                                .disabled(!playing && talking == 0)
                         }
                     }
 
@@ -87,6 +102,9 @@ struct ContentView: View {
                 ToolbarItem(placement: .bottomBar) { modeButton("auto", "Auto") }
                 ToolbarItem(placement: .bottomBar) { modeButton("react", "React") }
             }
+        }
+        .fileImporter(isPresented: $choosingMusic, allowedContentTypes: [.audio]) { choice in
+            if case .success(let url) = choice { play(url) }
         }
         .onAppear { boot() }
     }
@@ -177,6 +195,10 @@ struct ContentView: View {
                 while busy { try? await Task.sleep(for: .milliseconds(100)) }
             case "wait":
                 try? await Task.sleep(for: .seconds(Double(arg) ?? 0))
+            case "music":
+                play(URL.documentsDirectory.appendingPathComponent(arg))
+            case "stop":
+                stop()
             case "speak":
                 text = arg
                 speak()
@@ -282,6 +304,27 @@ struct ContentView: View {
         output = await callVM("\(name)_stop", "")
         UIApplication.shared.isIdleTimerDisabled = false
         mode = nil
+    }
+
+    private func play(_ url: URL) {
+        playing = true
+        output = "Playing \(url.lastPathComponent)…"
+        let gain = Float(voiceGain)
+        Task {
+            defer { playing = false }
+            do {
+                let sound = try await Task.detached { try SoundFile.muLaw(of: url, gain: gain) }.value
+                defer { try? FileManager.default.removeItem(at: sound) }
+                output = await callVM("play", "\(sound.path) \(url.deletingPathExtension().lastPathComponent)")
+            } catch {
+                output = "error: \(error.localizedDescription)"
+                record("done music \(output)")
+            }
+        }
+    }
+
+    private func stop() {
+        Task { _ = await callVM("stop", "") }
     }
 
     private func speak() {

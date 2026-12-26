@@ -40,6 +40,8 @@ App = StackChan.controller do |c|
     s.play(a[0], a[1])
   end
 
+  c.action(:stop) { |s, _a| s.stop ? "OK stop" : "nothing is playing" }
+
   c.action(:chat, flags: ["no-speak"]) do |s, a|
     reply = s.chat(a.text, speak: !a.flag?("no-speak"))
     reply ? "reply=#{reply}" : "reply=(none)"

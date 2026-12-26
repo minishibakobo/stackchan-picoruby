@@ -56,6 +56,8 @@ module StackChan
       @reply: String?
       @talk: untyped
       @fix: untyped
+      @saying: untyped
+      @said: String?
       @reading: String
       @next_chat: Integer
       @chose: bool
@@ -87,6 +89,8 @@ module StackChan
       def read: (String raw) -> Array[String]
       def fixed: (Session s) -> Array[String]
       def heard: (Session s) -> Array[String]
+      def say: (Session s, String reply) -> String
+      def said: () -> Array[String]?
       def one_line: (String text) -> String
       def react: (Session s, String prompt) -> Array[String]
       def biggest: (Array[face_box] faces) -> face_box

@@ -42,6 +42,7 @@ module StackChan
       @state: Hash[Symbol, String?]
       @voice_gain: untyped
       @streaming: bool
+      @stopped: bool
 
       attr_reader state: Hash[Symbol, String?]
       attr_accessor voice_gain: untyped
@@ -79,6 +80,7 @@ module StackChan
       def stream: (?String? text) { (Integer at) -> String? } -> nil
       def tell: (String text) -> bool
       def play: (String path, ?String? title) -> String
+      def stop: () -> untyped
       def say: (String text, ?gain: untyped, ?rate: untyped) -> String
       def chat: (String text, ?speak: bool) -> String?
       def remote: (Symbol | String msg, *untyped args) -> untyped

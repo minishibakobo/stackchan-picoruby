@@ -2,8 +2,8 @@ module StackChan
   class Robot
     class Remote
       BUILT_INS = [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
-                   :selftest, :touches, :stream_open, :stream_push, :stream_finish, :stream, :sounding,
-                   :servo_health, :amp_volume, :memory, :say, :voice]
+                   :selftest, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop,
+                   :stream, :sounding, :servo_health, :amp_volume, :memory, :say, :voice]
 
       TOUCH_QUEUE_CAP = 16
 
@@ -125,6 +125,10 @@ module StackChan
 
       def stream_finish
         StackchanStream.finish
+      end
+
+      def stream_stop
+        StackchanStream.stop
       end
 
       def stream

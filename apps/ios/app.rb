@@ -57,6 +57,15 @@ App = StackChan.controller do |c|
   c.action(:amp_volume_down, label: "Amp volume −") { |s, _a| "OK amp_volume=#{s.amp_volume(:down)}" }
   c.action(:amp_volume_up, label: "Amp volume +") { |s, _a| "OK amp_volume=#{s.amp_volume(:up)}" }
 
+  c.action(:play, label: "Play") do |s, a|
+    path, title = a.text.split(" ", 2)
+    next "play: a sound file and its title required" unless path && File.exist?(path)
+    s.stream(title) { |at| File.open(path, "rb") { |f| f.seek(at); f.read(StackChan::Controller::Session::STREAM_PART) } || "" }
+    "OK play=#{title}"
+  end
+
+  c.action(:stop, label: "Stop") { |s, _a| s.stop ? "OK stop" : "nothing is playing" }
+
   c.action(:chat, label: "Chat") do |s, a|
     reply = s.chat(a.text, speak: false)
     next "reply=(none)" unless reply

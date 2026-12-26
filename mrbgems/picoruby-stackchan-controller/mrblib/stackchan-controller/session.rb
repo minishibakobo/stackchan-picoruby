@@ -22,6 +22,7 @@ module StackChan
         @state          = { last_face: nil, last_say: nil, last_heard: nil, last_action: nil }
         @voice_gain     = nil
         @streaming      = false
+        @stopped        = false
       end
 
       def amp_volume(level = nil)
@@ -101,17 +102,19 @@ module StackChan
           @streaming = true
           begin
             when_speaker_is_free { @central.stream_open(text) }
+            @stopped = false
             coder = Adpcm.new
             at = 0
             room = 0
-            while (part = @engine.unlocked { yield at }) && !part.empty?
+            while !@stopped && (part = @engine.unlocked { yield at }) && !part.empty?
               data = @engine.unlocked { coder.encode(part) }
               room = wait_for_room(data.bytesize, room)
+              break if @stopped
               room = pushed(@central.stream_push(data))
               at += part.bytesize
               @engine.unlocked { sleep_ms STREAM_YIELD_MS }
             end
-            @central.stream_finish
+            @central.stream_finish unless @stopped
           ensure
             @streaming = false
           end
@@ -149,6 +152,13 @@ module StackChan
         stream(title) { |at| v.music(path, at, STREAM_PART) }
         record(:play)
         "OK play=#{title || path}"
+      end
+
+      def stop
+        @stopped = true
+        stopped = @engine.linked { @central.call_front(:stream_stop, []) }
+        record(:stop)
+        stopped
       end
 
       def chat(text, speak: true)
@@ -191,7 +201,7 @@ module StackChan
 
       def wait_for_room(bytes, room)
         return room if room >= bytes
-        while (room = pushed(@central.stream_push(""))) < bytes
+        while !@stopped && (room = pushed(@central.stream_push(""))) < bytes
           @engine.unlocked { sleep_ms STREAM_WAIT_MS }
         end
         room

@@ -127,6 +127,21 @@ class IosAppTest < Picotest::Test
     assert_equal [], @radio.rx_frames
   end
 
+  def test_play_streams_a_file_of_mu_law_under_its_title
+    sound = "/tmp/_ios_app_test_sound.ul"
+    clip = "\x7f\x20\x33" * 4_000
+    File.open(sound, "wb") { |f| f.write(clip) }
+    assert_equal ok("OK play=わたしの 曲"), @daemon.act("play", "#{sound} わたしの 曲")
+    assert_equal FakeRobotRadio.streamed(clip), StackchanStream.played
+    assert_equal ["<text:わたしの 曲>\n"], @radio.rx_frames
+  end
+
+  def test_stop_ends_what_plays
+    assert_equal ok("nothing is playing"), @daemon.act("stop", "")
+    StackchanStream.open
+    assert_equal ok("OK stop"), @daemon.act("stop", "")
+  end
+
   def test_auto_start_turns_the_torque_on_and_shows_neutral
     assert_equal ok("auto start"), @daemon.act("auto_start", "")
     assert_equal ["<torque:on>\n", "<F:0>\n"], @radio.rx_frames
@@ -147,16 +162,16 @@ class IosAppTest < Picotest::Test
     assert_equal ["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"], @lines
   end
 
-  def test_the_fifth_auto_step_asks_the_model_and_a_later_step_answers_a_speak_line
+  def test_the_fifth_auto_step_asks_the_model_and_a_later_step_has_the_robot_say_it
     @daemon.act("auto_start", "")
     FoundationModel::Session.choice = { "say" => "こんにちは！", "face" => "joy" }
     results = auto_steps(6)
     assert_equal "auto chat=来てくれた人にあいさつして", results[4][0]
-    assert_equal ["auto ai face=joy", "speak=こんにちは！"], results[5][0, 2]
+    assert_equal ["auto ai face=joy", "auto say=こんにちは！"], results[5][0, 2]
     assert_equal [["今の状況:\n- 今の表情: sad\n\n問いかけ: 来てくれた人にあいさつして", 10_000]], FoundationModel::Session.prompts
     shown = @radio.rx_frames.rindex("<F:1>\n")
     assert_equal "<F:2>\n", @radio.rx_frames[shown + 1]
-    assert_equal false, @radio.rx_frames.any? { |f| f.include?("こんにちは") }
+    assert_equal ["こんにちは！"], StackchanVoice.said
     assert_equal [], StackchanStream.played
   end
 
@@ -168,7 +183,7 @@ class IosAppTest < Picotest::Test
     assert_equal [["今の状況:\n- 今の表情: sad\n\n問いかけ: 頭をなでられたよ", 10_000]], FoundationModel::Session.prompts
   end
 
-  def test_an_auto_step_without_a_reply_prints_no_speak_line
+  def test_an_auto_step_without_a_reply_says_nothing
     @daemon.act("auto_start", "")
     FoundationModel::Session.error = FoundationModel::GenerationError.new("guardrail")
     saved = $stderr
@@ -179,7 +194,7 @@ class IosAppTest < Picotest::Test
       $stderr = saved
     end
     assert_equal "auto chat=来てくれた人にあいさつして", results[4][0]
-    assert_equal false, results[5].any? { |l| l.start_with?("speak=") || l.start_with?("auto ai face=") }
+    assert_equal false, results[5].any? { |l| l.start_with?("auto say=") || l.start_with?("auto ai face=") }
   end
 
   def test_react_start_and_stop_drive_the_front_camera
@@ -195,7 +210,7 @@ class IosAppTest < Picotest::Test
     asked, answered = auto_steps(2, "react_step")
     seen = "auto expression=neutral open:0 smile:0 brow:0 turn:0"
     assert_equal [seen, "auto chat=#{StackChan::Controller::AutoDemo::GREET_PROMPT}"], asked[0, 2]
-    assert_equal [seen, "auto ai face=smile", "speak=いらっしゃい！"], answered
+    assert_equal [seen, "auto ai face=smile", "auto say=いらっしゃい！"], answered
   end
 
   def test_text_shown_to_the_camera_is_corrected_by_the_model_then_becomes_the_prompt
@@ -249,7 +264,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
               "led_green\tLED green", "led_blue\tLED blue", "led_yellow\tLED yellow", "led_cyan\tLED cyan",
               "led_magenta\tLED magenta", "led_white\tLED white", "led_off\tLED off", "left\tLeft",
               "center\tCenter", "right\tRight", "up\tUp", "subtitle\tSubtitle", "selftest\tSelftest",
-              "amp_volume_down\tAmp volume −", "amp_volume_up\tAmp volume +", "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
+              "amp_volume_down\tAmp volume −", "amp_volume_up\tAmp volume +", "play\tPlay", "stop\tStop", "chat\tChat", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
               "react_start\tReact start", "react_step\tReact step", "react_stop\tReact stop"], @lines
   end
 
