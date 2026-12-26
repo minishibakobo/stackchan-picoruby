@@ -33,23 +33,31 @@ branches, not merged into those repositories' `main`:
 | picoruby-foundation-model | minishibakobo/picoruby-foundation-model | `main` (the Mac VM and the iOS VM) |
 | picoruby-vision | minishibakobo/picoruby-vision | `main` (the iOS VM only) |
 | spinel-mrbgem | minishibakobo/spinel-mrbgem | `claude/spinel-2026.12.22.1` (fe1ac1c, the commit picoruby-multicore pins) |
+| c-mrbgem | minishibakobo/c-mrbgem | `claude/xcode-clang` (e2127ba, `aot/c-mrbgem.pin`: main + dependency lists that Xcode's clang writes); it wraps kana-c-mini and Koyori-TTS Nano for the robot's voice |
 | spinel | matz/spinel | the 2026.12.22.1 release (955e161, spinel-mrbgem's `spinel.pin`) |
 
-On this Mac the trees are at those shas: the host picotest VM, the firmware
-under QEMU (`r2p2:qemu_check` PASS), the host AOT VM (`bench/aot_ab.rb` equal
-bytes), the Mac VM with `BLE_FAKE=1`, the iOS and watchOS Simulator batches
-and the iOS and watchOS device link checks (`ios:device:check`,
-`watchos:device:check`) all pass. The robot carries `main`'s firmware
-and app, and its report `acceptance/results/20261226-125221.md` is
-`verdict: pass`.
-`~/Applications/StackchanPico.app` holds `main`'s Mac VM (`pc:vm_build`,
-`pc:app_bundle`), and launchd runs the daemon and the sidecar on it; acceptance
-runs `pc:up` on the installed app and builds no VM. The iPhone 16e carries `main`'s
-iOS app: its batch `connect;joy;selftest` passes against the robot, and so does
-the Mac → iPhone → Mac hand-off, both run by hand and not in the report. The
-Apple Watch app is built and signed but not on the Watch. The CoreS3 is on `/dev/cu.usbmodem1101`; on the Mac
-port it used before, it left USB or stopped answering USB several times in one
-evening, and on this port it has not.
+The robot speaks Japanese by itself, plays sound streamed from the Mac, and
+moves its mouth and LEDs to both (README "Audio path").
+
+The robot carries the firmware and the app of 8e06f06, whose deploy part is in
+`acceptance/results/20261226-170452.md`; `acceptance:check` has not run on it.
+That firmware has no `stream_stop`, so `stackchan stop` and the iPhone's Stop
+do not end a sound on it. `r2p2:qemu_check` passes with `stream_stop`.
+
+Seen on the robot with 8e06f06: touch replies, `tell`, `say`, `play` of a 20 s
+melody, `chat` in the robot's voice, and faces sent while a sound plays. A
+heavily loaded Mac makes gaps in a stream (`remote stream` counts them).
+`stack_free` has gone from 3748 to 3636 bytes over a day of use; see #31.
+
+The Mac daemon and sidecar run from this checkout through
+`~/Applications/StackchanPico.app` and launchd. Run `pc:up` after a change of
+the controller.
+
+The iPhone 16e carries an app from before the streaming calls: its sound does
+not play on this firmware. The app of this tree builds and passes its Simulator
+batch, and so does the watchOS app; neither is on a device. The CoreS3 is on
+`/dev/cu.usbmodem1101`; on another Mac port it left USB several times in one
+evening.
 
 The iOS app is built with
 `bin/picorake ios:device:lib ios:gen ios:device:build` against
@@ -61,9 +69,14 @@ launches it only while the iPhone is unlocked.
 
 ## Next
 
-Run the iOS Simulator batch (`stackchan-apple-simulator`) again after a restart
-of this Mac: the app builds, but no app, Safari included, launches in its
-Simulators.
+1. Write the firmware and the app of this tree to the CoreS3 (it needs the
+   owner's go), then `play` a song and `stop` it half-way.
+2. Install the iOS app on the iPhone 16e. Check Speak, `Play a file…`, Stop,
+   Chat and Auto against the robot.
+3. Run `/stackchan-device-acceptance`.
+
+picoruby-multicore has no caller on the robot (only `bench/aot_ab.rb` uses
+`AW88298#play_ulaw`). It stays for calculations of the camera.
 
 `claude/spinel-2026.12.22.1` of spinel-mrbgem stays off its `main` until a
 spinel release holds matz/spinel#17692. With 2026.12.22.1 its two rubicure
@@ -108,8 +121,7 @@ power-cycle with the robot's power button brings it back.
 
 ## Other work
 
-None of it is started. The feature to build next is #51: the robot synthesizes its own Japanese speech, and the audio path
-from the Mac and the iPhone becomes a streaming remote speaker for music, with
-the LEDs and the face moving to it. PicoRuby speaks on a host and under QEMU
-in minishibakobo/c-mrbgem, so the first step is one sentence on the robot. The
-rest is in the issue tracker (`gh issue list`).
+The features to build next are the touch panel, a microphone that hears while
+the robot speaks, and the camera: #53, with the work packages in
+`docs/superpowers/plans/`. The touch panel needs no firmware write. The rest is
+in the issue tracker (`gh issue list`).

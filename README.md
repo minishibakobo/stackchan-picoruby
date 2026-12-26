@@ -501,6 +501,11 @@ Nano at 24 kHz. A text with a word the dictionary lacks is not spoken; `chat`
 then streams the reply in the controller's voice. `stackchan remote voice`
 answers what the last text took.
 
+The speech is made with Koyori-TTS Nano (Koyori). A firmware given to others
+carries the terms of the voice, its model and the dictionary with it: see
+"Terms" in c-mrbgem's `examples/koyori/README.md`. This repository holds none of
+them; the build fetches them.
+
 Both run on one FreeRTOS task on core 1, so the link, the face and the head go
 on meanwhile, and only one of them sounds at a time: the other is refused until
 the speaker is free. While either sounds, the mouth and the LEDs follow its
@@ -573,6 +578,9 @@ and build_configs each time.
 | [matz/spinel](https://github.com/matz/spinel) | Ruby-to-C compiler behind the AOT kernels | spinel-mrbgem's `spinel.pin` |
 | [minishibakobo/picoruby-multicore](https://github.com/minishibakobo/picoruby-multicore) | Runs a kernel on core 1 | `aot/multicore.pin` |
 | [minishibakobo/picoruby-msgpack](https://github.com/minishibakobo/picoruby-msgpack) | MessagePack between the VM and picoruby-multicore's worker | picoruby-multicore's `mrbgem.rake`, sha in `acceptance/lock.yml` |
+| [minishibakobo/c-mrbgem](https://github.com/minishibakobo/c-mrbgem) | Wraps the two C and C++ libraries of the robot's voice as a gem | `aot/c-mrbgem.pin`, sha in `acceptance/lock.yml` |
+| [kyoro/kana-c-mini](https://github.com/kyoro/kana-c-mini) | Japanese text to kana, for the robot's voice | `mrbgems/picoruby-stackchan-sound/engine/mrbgem.rake` |
+| [yossy79/Koyori-TTS-Nano](https://github.com/yossy79/Koyori-TTS-Nano) | Kana to speech, for the robot's voice | same mrbgem.rake |
 | [minishibakobo/picorake](https://github.com/minishibakobo/picorake) | The task runner that reads this repo's `Rakefile` | `build_config/picorake.rb` |
 
 The WS2812, Si12T, AW88298 and dRuby-over-BLE gems are mrbgems in this
