@@ -1,6 +1,6 @@
 ---
 name: stackchan-device-acceptance
-description: Run the pre-merge CoreS3 acceptance gate (acceptance:deploy, acceptance:app, acceptance:check, optional acceptance:darwin) pinned by acceptance/lock.yml and writing acceptance/results/<stamp>.{md,json}. Manual invocation only.
+description: Run the pre-merge CoreS3 acceptance gate (acceptance:deploy, acceptance:app, acceptance:check, and acceptance:darwin for changes that reach the iPhone link) pinned by acceptance/lock.yml and writing acceptance/results/<stamp>.{md,json}. Manual invocation only.
 argument-hint: "[deploy|app|check|darwin] [STAMP=...]"
 disable-model-invocation: true
 effort: medium
@@ -31,11 +31,14 @@ Prerequisites: CoreS3 connected on USB, Mac Bluetooth granted to `~/Applications
    ```
    Checks pins, boots under QEMU, and only on PASS uploads and resets. Follow with `acceptance:check`.
 4. **`acceptance:check`** (read-only verification from Mac; never writes flash):
-   Run once start to finish by the owner in a TTY terminal at the robot (or in a tmux session driven by Claude with the owner answering in chat), because head touch and physical observations (servo movement, subtitle integrity, audio gaps/distortion) require a person.
+   Claude runs it once, start to finish, in tmux session `stackchan-acceptance`, asks the owner the questions in chat, and types the answers in. Only head touch and judging by eye and ear (servo movement, subtitle integrity, audio gaps/distortion) need the owner, who is at the robot.
+   - Log with `tmux pipe-pane`, not `tee`: a pipe hides the `[y/n]` prompts.
+   - Before starting, tell the owner in chat that a `touch the back of the head` prompt comes a few minutes in with a 30 s window; watch the screen for it.
+   - Do not split the run, resume it part-way, or hold separate listening sessions: it proves that the whole tree works on the robot end to end.
    - Untouched head within 30 s is recorded as not touched and does not block `pass`.
    - Stops before touching the board if `acceptance/lock.yml` firmware pins, firmware inputs, or app inputs diverge from what the board runs.
    - `chat` runs last and requires a live reply from `pc/sidecar`.
-5. **`acceptance:darwin`** (optional — not required for merge verdict):
+5. **`acceptance:darwin`** (required when the change reaches the Mac/iPhone link layer in `CLAUDE.md`「検証の層」):
    Read `references/apple-device.md` in this skill directory before running. Requires an unlocked paired iPhone and a valid signing certificate (`DEVELOPMENT_TEAM=<team>`).
 6. **Commit & Verdict**: commit `acceptance/results/<stamp>.md` and `.json`. Pass `STAMP=<stamp>` to target a specific report. Merge only on `verdict: pass`.
 

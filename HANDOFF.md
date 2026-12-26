@@ -64,6 +64,10 @@ launches it only while the iPhone is unlocked.
 Pass `/stackchan-device-acceptance` on `deps/picoruby-4.1.0`: it flashes the
 branch's firmware once, with the CoreS3 on USB.
 
+Run the iOS Simulator batch (`stackchan-apple-simulator`) again after a restart
+of this Mac: the app builds, but no app, Safari included, launches in its
+Simulators.
+
 `claude/spinel-2026.12.22.1` of spinel-mrbgem stays off its `main` until a
 spinel release holds matz/spinel#17692. With 2026.12.22.1 its two rubicure
 `--dynamic` tests fail with a NameError on a module an `autoload` registered;

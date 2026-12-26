@@ -19,7 +19,7 @@ paths:
 
 ## Build・Upload・Storage規約
 
-- **`.rb`直接upload禁止**: 必ずhostで`picorbc` compileした`.mrb`を上げる（on-device compileはcodegen stack overflow）。
+- **`.rb`直接upload禁止**: 必ずhostの`mrbc`でcompileした`.mrb`を上げる（on-device compileはcodegen stack overflow）。
 - **`main_task.rb`とwipe順**: `/home/app.mrb`を無条件`load`し戻らないため`$shell.start`に到達しない（抜けるkeypressもCtrl-C復帰も無い）。`upload_appmrb`は先に`wipe_storage`を通す。`upload_mrb`（`DST=`）はwipeできないため、autostart中deviceへのhelper uploadはwipe→helper→app.mrbの順。
 - **clean build必須**: `clean_picoruby_build`依存を外さない。undefined symbolはsource treeをgrepし、無ければobject陳腐化。
 - **gem追加とshallow clone保護**: `build_config/esp32-stackchan.rb`にgemを足したら`r2p2:setup`が必要。`conf.gem`のgemは`build/repos/`に`--depth 1` cacheされ自動pullされない。ずれは`tools/check_deps_pushed.sh`が検出し戻れるcommit列（`git branch keep-<sha>`→`fetch --depth 1`→`checkout --detach`）を出す。`build/repos/`に`rm -rf`は使わない（PreToolUse hookでブロック）。

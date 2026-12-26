@@ -7,7 +7,7 @@ M5Stack CoreS3のStackChan AIデスクトップロボットをPicoRuby/R2P2-ESP3
 - **StackChan固有の隔離**: StackChanを知るのはこのrepoだけ（`build_config/`・`mrbgems/`・`apps/`）。`picoruby`・`R2P2-ESP32`・`R2P2-darwin`・driver gem・`spinel-mrbgem`は横断層であり、platform契約（build_config受け口、`APP_DIR`等のenv、HAL/portのheader）にconformする形でだけ関わる。横断層の修正はStackChan非依存の一般修正として対象repoに出す。
 - **核心**: BLE経由でサーボに絶対位置（normalized 0..100+方向key）を指定して期待通り動かすこと。Face/LED/blinkは装飾。
 - **ランタイム境界**: `Rakefile`はpicorake（`bin/picorake`、PicoRuby）で動く。CRubyで動くのは`tools/*.rb`・`lib/`・`acceptance/`・`test/picotest/harness.rb`・`spinel-mrbgem`・`test-host/`と、他人のtree（`vendor/`・picoruby）をbuildする`rake`のみ。`lib/build_paths.rb`は両方が読む。Mac常駐はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
-- **ホスト検証の原則**: BLE等のハードウェア実体は薄いadapterに隔離し、ロジックは素のclassに出してhostで回帰検出する。無いharnessやfakeは新設し、実機のみで確認する範囲をadapter数行に限定する。
+- **ホスト検証の原則**: BLE等のハードウェア実体は薄いadapterに隔離し、ロジックは素のclassに出してhostで回帰検出する。無いharnessやadapterのfakeは新設し、実機のみで確認する範囲をadapter数行に限定する。robotやMacの振る舞いを真似る偽物は作らない（acceptanceの判定は実機でしか確かめられず、真似た偽物は判定を書き写すだけになるため）。
 
 ## 主要コマンド
 
@@ -49,7 +49,7 @@ bin/picorake r2p2:qemu_check                 # 実機に触れずQEMUでboot・g
 
 - **この`CLAUDE.md`**: 全セッション共通かつコードから読めない規約・境界のみ。
 - **`.claude/rules/`**: 対象ディレクトリ編集時に自動ロードされる領域別の実測制約（PicoRuby VM差、CoreS3ハードウェア、BLEプロトコル、Apple apps、Mac/launchd、test harness、deploy/QEMU、hooks）。
-- **`HANDOFF.md`**: 次セッションへの現在地引き継ぎのみ（上書き運用、恒久知識は書かない）。
+- **`HANDOFF.md`**: 次セッションへの現在地引き継ぎのみ（上書き運用、恒久知識は書かない）。mergeの前に、merge後の状態で書き直して同じPRに入れる。
 - **Claudeのmemory**: sessionをまたぐfeedbackと嗜好だけ。技術仕様は書かない。
 - **spec/plan**: repoの`docs/superpowers/{specs,plans}/`に置いてcommitする。実行済planと実装が先へ進んだspecはObsidian vaultの`~/Library/Mobile Documents/iCloud~md~obsidian/Documents/ObsidianVault/02_dev_docs/stackchan-picoruby/{plans,specs}/`へ移してrepoから外す。
 - **review・調査・計測証拠**: 上記vaultの`review/`に置く（PR #427関連は隣の`picoruby-ble-esp32-port/`）。記事・WIPメモはesa（team `ksbrb`、カテゴリ`ｽﾀｯｸﾁｬﾝ`）。未着手タスクはGitHub issue。
