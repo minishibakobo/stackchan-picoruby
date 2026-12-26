@@ -1,6 +1,5 @@
 class DaemonWithBleTest < Picotest::Test
   class ScriptedCentral
-    attr_accessor :on_unsolicited
     attr_reader :log
 
     def initialize

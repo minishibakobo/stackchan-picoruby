@@ -1,5 +1,3 @@
-# Host picotest VM: upstream picoruby-test.rb.
-# Used by `rake picotest:build` through MRUBY_CONFIG=<this file>.
 MRuby::Build.new("host-picotest") do |conf|
   conf.toolchain :gcc
 
@@ -13,7 +11,6 @@ MRuby::Build.new("host-picotest") do |conf|
 
   conf.picoruby
 
-  # Link OpenSSL libraries for socket SSL support
   conf.linker.libraries << 'ssl'
   conf.linker.libraries << 'crypto'
 

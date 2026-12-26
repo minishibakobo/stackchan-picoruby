@@ -1,4 +1,4 @@
-# What Acceptance::Runner (acceptance/runner.rb) does to the machine: git, rake in the
+# What Acceptance::Runner (acceptance/runner.rb) does to the machine: git, bin/picorake in the
 # checkout, the stackchan CLI, the operator's y/n.
 require "fileutils"
 require "open3"
@@ -26,19 +26,19 @@ module Acceptance
 
     # Streams to the terminal and to one log per call; the caller gets the output
     # and the command's own exit status (no pipe in between).
-    def rake(dir, *tasks, env: {}, bundle: true, limit: nil)
-      return run_rake(dir, *tasks, env: env, bundle: bundle, limit: limit) unless DEVICE_TASKS.include?(tasks.first)
+    def rake(dir, *tasks, env: {}, limit: nil)
+      return run_rake(dir, *tasks, env: env, limit: limit) unless DEVICE_TASKS.include?(tasks.first)
       DeviceLock.synchronize("esp32") do
         key = DeviceLock.env_key("esp32")
-        run_rake(dir, *tasks, env: @device_env.call.merge(key => ENV[key]).merge(env), bundle: bundle, limit: limit)
+        run_rake(dir, *tasks, env: @device_env.call.merge(key => ENV[key]).merge(env), limit: limit)
       end
     end
 
-    def run_rake(dir, *tasks, env: {}, bundle: true, limit: nil)
+    def run_rake(dir, *tasks, env: {}, limit: nil)
       @n += 1
       log = File.join(@log_dir, format("%02d-%s.log", @n, tasks.first.tr(":", "_")))
-      cmd = bundle ? ["bundle", "exec", "rake", *tasks] : ["rake", *tasks]
-      puts "[acceptance] (#{dir}) #{cmd.join(' ')}  -> #{log}"
+      cmd = [File.join(dir, "bin", "picorake"), *tasks]
+      puts "[acceptance] (#{dir}) bin/picorake #{tasks.join(' ')}  -> #{log}"
       out = +""
       stopped = false
       ok = Bundler.with_unbundled_env do
@@ -64,7 +64,7 @@ module Acceptance
           watcher&.kill
           watcher&.join
         end
-        $?.success? && !stopped
+        $?.success? == true && !stopped
       end
       [ok, out, 0]
     end

@@ -1,6 +1,6 @@
 ---
 name: stackchan-device-acceptance
-description: Run the pre-merge CoreS3 acceptance gate (acceptance:deploy, acceptance:app, acceptance:check, optional acceptance:darwin) pinned by acceptance/lock.yml and writing acceptance/results/<stamp>.{md,json}. Manual invocation only.
+description: Run the pre-merge CoreS3 acceptance gate (acceptance:deploy, acceptance:app, acceptance:check, and acceptance:darwin for changes that reach the iPhone link) pinned by acceptance/lock.yml and writing acceptance/results/<stamp>.{md,json}. Manual invocation only.
 argument-hint: "[deploy|app|check|darwin] [STAMP=...]"
 disable-model-invocation: true
 effort: medium
@@ -9,31 +9,45 @@ effort: medium
 # Pre-Merge Device Acceptance Gate
 
 Required before merging any branch that changes firmware, gems, app, or the BLE link.
-Prerequisites: CoreS3 connected on USB, Mac Bluetooth granted to `~/Applications/StackchanPico.app`, ESP-IDF available (`ESP_IDF_EXPORT` if not `~/esp/esp-idf/export.sh`), no serial monitor open.
+Prerequisites: CoreS3 connected on USB, Mac Bluetooth granted to `~/Applications/StackchanPico.app`, ESP-IDF available (`ESP_IDF_EXPORT` if not `~/esp/esp-idf-v5.5.4/export.sh`), no serial monitor open.
 
 ## Step-by-Step Procedure
 
-1. **Check board & lock**: run `bundle exec rake r2p2:boards` and verify the CoreS3 serial is present and unlocked.
+1. **Check board & lock**: run `bin/picorake r2p2:boards` and verify the CoreS3 serial is present and unlocked.
 2. **`acceptance:deploy`** (firmware write — run ONCE per report when the pinned firmware is not yet on the board):
-   Delegate to a **haiku subagent (foreground)** so main context stays clean and `device_guard.sh` allows it:
-   ```sh
-   mkdir -p /tmp/stackchan-picoruby-debug
-   bundle exec rake acceptance:deploy 2>&1 | tee /tmp/stackchan-picoruby-debug/acceptance-deploy.log; echo "rake exit=${PIPESTATUS[0]}"
-   ```
-   Require the subagent to report `rake exit` and the `[acceptance] verdict:` line verbatim. This pins every tree, runs `r2p2:setup` and `r2p2:build_flash` (behind `r2p2:qemu_check`), sends the app, verifies flash identity, and boots.
+   Delegate to a **haiku subagent** so main context stays clean and `device_guard.sh` allows it. It sends each command as its own call, no pipe or `tee`:
+   1. `bin/picorake r2p2:boards`, `git status -sb`, and Read this file and `acceptance/lock.yml`, so the facts an auto-mode check asks for are already on screen.
+   2. In the background, once:
+      ```sh
+      bin/picorake acceptance:deploy > /tmp/stackchan-picoruby-debug/acceptance-deploy.log 2>&1
+      ```
+      An auto-mode pause is not a denial: follow its message and resend the same command once.
+   3. `grep` the log for `[acceptance]`, `PASS` and `FAIL`; read the tail only on failure.
+
+   Require the subagent to report the exit code and the `[acceptance] verdict:` line verbatim. This pins every tree, runs `r2p2:setup` and `r2p2:build_flash` (behind `r2p2:qemu_check`), sends the app, verifies flash identity, and boots.
 3. **`acceptance:app`** (when only the app changed — never touches firmware):
-   Delegate to a **haiku subagent (foreground)**:
+   Delegate to a **haiku subagent** the same way:
    ```sh
-   mkdir -p /tmp/stackchan-picoruby-debug
-   bundle exec rake acceptance:app 2>&1 | tee /tmp/stackchan-picoruby-debug/acceptance-app.log; echo "rake exit=${PIPESTATUS[0]}"
+   bin/picorake acceptance:app > /tmp/stackchan-picoruby-debug/acceptance-app.log 2>&1
    ```
    Checks pins, boots under QEMU, and only on PASS uploads and resets. Follow with `acceptance:check`.
 4. **`acceptance:check`** (read-only verification from Mac; never writes flash):
-   Run once start to finish by the owner in a TTY terminal at the robot (or in a tmux session driven by Claude with the owner answering in chat), because head touch and physical observations (servo movement, subtitle integrity, audio gaps/distortion) require a person.
+   Claude runs it once, start to finish, in tmux session `stackchan-acceptance`, watches the robot through the camera, and types the answers in. The owner does not have to stay or time anything.
+   - Ask the owner for one thing: turn the robot's face to the Mac. Check with one `snapshot`, and start with whatever is in view.
+   - Before starting, run both in the background, and stop both after the verdict:
+     ```sh
+     ~/dev/src/github.com/bash0C7/agent-camera/build/camera burst --count 3600 --interval-ms 500 --device-id <Mac camera id from "camera devices"> > <scratchpad>/burst.json
+     ffmpeg -nostdin -y -f avfoundation -i ":0" -t 1800 -ac 1 <scratchpad>/check-audio.wav > <scratchpad>/check-audio.log 2>&1
+     ```
+     Frames land in `/tmp/agent-camera/<date>/`; tile them with `ffmpeg` and read one sheet. Photos and sound can hold people: keep them under `/tmp`.
+   - Answer from evidence: servo and LED from the frames; subtitle from the frames, or by asking the owner when the screen is out of view; audio gaps by comparing the recording's spectrum with the same text from `say -o`. Distortion is the owner's ear: ask whether it sounded as usual.
+   - Head touch is optional: tell the owner they may touch the back of the head whenever `touch the back of the head` appears.
+   - Log with `tmux pipe-pane`: a pipe hides the `[y/n]` prompts.
+   - Do not split the run, resume it part-way, or hold separate listening sessions: it proves that the whole tree works on the robot end to end.
    - Untouched head within 30 s is recorded as not touched and does not block `pass`.
    - Stops before touching the board if `acceptance/lock.yml` firmware pins, firmware inputs, or app inputs diverge from what the board runs.
    - `chat` runs last and requires a live reply from `pc/sidecar`.
-5. **`acceptance:darwin`** (optional — not required for merge verdict):
+5. **`acceptance:darwin`** (required when the change reaches the Mac/iPhone link layer in `CLAUDE.md`「検証の層」):
    Read `references/apple-device.md` in this skill directory before running. Requires an unlocked paired iPhone and a valid signing certificate (`DEVELOPMENT_TEAM=<team>`).
 6. **Commit & Verdict**: commit `acceptance/results/<stamp>.md` and `.json`. Pass `STAMP=<stamp>` to target a specific report. Merge only on `verdict: pass`.
 

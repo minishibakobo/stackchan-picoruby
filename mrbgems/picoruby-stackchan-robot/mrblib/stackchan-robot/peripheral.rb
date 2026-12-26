@@ -27,7 +27,6 @@ module StackChan
         wiring = robot.wire(
           display: display, led: led, head: head, touch: touch, speaker: speaker
         )
-        @dispatcher = wiring.dispatcher
         @robot_handle = wiring.handle
         ticker = wiring.ticker
         remote = wiring.remote

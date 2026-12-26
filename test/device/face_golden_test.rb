@@ -10,7 +10,7 @@ class FaceGoldenTest < Picotest::Test
       golden_path = File.join(GOLDEN_DIR, "face_#{name}.dump")
       actual = self.class.compute_dump(face)
       unless File.exist?(golden_path)
-        raise "no golden at #{golden_path}; run `rake face:register_golden FACE=#{name}`"
+        raise "no golden at #{golden_path}; run `bin/picorake face:register_golden FACE=#{name}`"
       end
       expected = File.read(golden_path)
       assert_equal expected, actual

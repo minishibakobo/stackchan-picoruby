@@ -3,7 +3,6 @@ port   = (ARGV[1] || "8788").to_i
 logdir = ARGV[2] || "/tmp"
 stub   = ENV["STACKCHAN_SIDECAR_STUB"] == "1"
 require "drb"
-load "#{root}/pc/stackchan-pico/app/drb_eintr_retry.rb"
 load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/mind.rb"
 load "#{root}/pc/sidecar/service.rb"
 

@@ -14,7 +14,7 @@ paths:
 
 # picoruby's own RBS for the peripherals the device code names, so calls into
 # them resolve instead of reading Dynamic. These live under the gitignored
-# vendor/ checkout, so `rake vendor:setup` has to have run — which `rake test`
+# vendor/ checkout, so `bin/picorake vendor:setup` has to have run — which `bin/picorake test`
 # already requires, since the picotest VM is built from that same tree.
 #
 # Only the gems actually used, never the whole mrbgems tree: picoruby

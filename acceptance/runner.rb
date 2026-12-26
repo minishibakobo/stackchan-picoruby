@@ -3,18 +3,19 @@
 # sends the app; `upload_app` re-sends only the app. `check` reads the flash
 # back, boots, drives the robot over BLE from the Mac, times it, and asks the
 # operator what only eyes and ears can tell, as often as needed against that
-# one deploy. Everything touching the machine goes through `ops` (Rakefile's
-# Acceptance::Ops), so the order, the pins and the pass rules are host-tested.
+# one deploy. Everything touching the machine goes through `ops`
+# (Acceptance::Ops), so the order, the pins and the pass rules are host-tested.
 #
-# ops: git(dir, *args) / rake(dir, *tasks, env:, bundle:) -> [ok, output, seconds]
+# ops: git(dir, *args) / rake(dir, *tasks, env:, limit:) -> [ok, output, seconds]
 #      cli(root, *args, env:, stdin:) -> [ok, output, seconds, exitstatus]
 #      read(path) / exist?(path) / prompt(question) -> "y" | "n" | nil
 #      sleep(seconds) / notice(text) / now -> seconds / tty?
 #
-# A question nobody answers (no TTY) stays nil; `rake acceptance:answer` asks it
+# A question nobody answers (no TTY) stays nil; `bin/picorake acceptance:answer` asks it
 # afterwards, and the verdict stays "incomplete" until every answer is "y".
 require "json"
 require "digest"
+require_relative "../lib/build_paths"
 require_relative "../lib/flash_identity"
 
 module Acceptance
@@ -24,7 +25,6 @@ module Acceptance
   class Runner
 
     FAULTS = /Guru Meditation|stack overflow|LoadError|cannot load|NameError|task_wdt|abort\(\) was called/
-    STORAGE_OFFSET = "0x410000"
     FACES = %w[neutral smile joy surprised sad angry].freeze
     # 19 JIS X 0208 glyphs: Dispatcher::SUBTITLE_MAX_CHARS, all drawn by blit_glyph.
     SUBTITLE = "スタックチャン字幕の描画時間を測ります"
@@ -576,7 +576,7 @@ module Acceptance
 
     def rake_out(*tasks, env: {})
       ok, out, = run_rake(tasks, env)
-      raise Stop, "rake #{tasks.join(' ')} failed in #{@root}:\n#{out.to_s.lines.last(20).join}" unless ok
+      raise Stop, "picorake #{tasks.join(' ')} failed in #{@root}:\n#{out.to_s.lines.last(20).join}" unless ok
       out.to_s
     end
 

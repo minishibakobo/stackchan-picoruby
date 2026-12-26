@@ -1,10 +1,8 @@
 class FakeBleClient
-  attr_accessor :on_unsolicited
   attr_reader :last_detail_frame
 
   def initialize
     @last_detail_frame = nil
-    @on_unsolicited    = nil
     @connected         = false
   end
 

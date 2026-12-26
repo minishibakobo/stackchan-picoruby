@@ -104,7 +104,7 @@ class AcceptanceTest < Test::Unit::TestCase
       end
     end
 
-    def rake(dir, *tasks, env: {}, bundle: true, limit: nil)
+    def rake(dir, *tasks, env: {}, limit: nil)
       @calls << [:rake, dir, *tasks, env]
       @limits << [tasks.first, limit]
       hook = @on_rake[tasks.first]
@@ -1121,7 +1121,7 @@ class AcceptanceTest < Test::Unit::TestCase
   end
 
   def test_an_iphone_batch_stopped_by_the_limit_fails_the_step
-    def @ops.rake(dir, *tasks, env: {}, bundle: true, limit: nil)
+    def @ops.rake(dir, *tasks, env: {}, limit: nil)
       return super unless tasks.first == "ios:device:run"
       @calls << [:rake, dir, *tasks, env]
       [false, "[batch] Connected; dRuby pair bound\n[acceptance] stopped after 120 s\n", 0]

@@ -22,7 +22,7 @@ class CliAttachTest < Picotest::Test
   end
 
   def test_the_not_running_message_names_the_command_that_starts_the_backends
-    assert_true StackChan::Controller::CLI::NOT_RUNNING_MESSAGE.include?("rake pc:up")
+    assert_true StackChan::Controller::CLI::NOT_RUNNING_MESSAGE.include?("bin/picorake pc:up")
   end
 
   def test_attach_names_what_actually_failed_rather_than_only_a_stopped_daemon

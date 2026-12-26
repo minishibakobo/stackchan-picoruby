@@ -7,7 +7,6 @@ load "#{root}/mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol/fram
 load "#{root}/mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol/frame_parser.rb"
 load "#{root}/mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol/frame_text.rb"
 require "drb"
-load "#{root}/pc/stackchan-pico/app/drb_eintr_retry.rb"
 load "#{root}/mrbgems/picoruby-drb-ble/mrblib/drb-ble.rb"
 load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller.rb"
 load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/errors.rb"

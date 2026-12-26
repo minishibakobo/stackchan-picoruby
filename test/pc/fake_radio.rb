@@ -132,22 +132,12 @@ class FakeRobotServo
 end
 
 class FakeRobotSpeaker
-  class I2sSink
-    def write(_bytes)
-    end
-  end
-
   attr_reader :played
   attr_accessor :volume_db
 
   def initialize
     @played = []
-    @i2s = I2sSink.new
     @volume_db = 0
-  end
-
-  def i2s
-    @i2s
   end
 
   def play_ulaw(bytes)

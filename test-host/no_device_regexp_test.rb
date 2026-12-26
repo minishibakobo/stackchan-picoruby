@@ -19,13 +19,13 @@ class NoDeviceRegexpTest < Test::Unit::TestCase
 
   private
 
-  def rakefile
-    @rakefile ||= File.read(File.join(ROOT, 'Rakefile'))
+  def device_script
+    @device_script ||= File.read(File.join(ROOT, 'tools', 'device.rb'))
   end
 
   def device_gem_source_files
-    list = rakefile[/^DEVICE_GEM_DIRS\s*=\s*%w\[([^\]]*)\]/, 1]
-    assert_not_nil list, 'DEVICE_GEM_DIRS = %w[...] not found in Rakefile'
+    list = device_script[/^DEVICE_GEM_DIRS\s*=\s*%w\[([^\]]*)\]/, 1]
+    assert_not_nil list, 'DEVICE_GEM_DIRS = %w[...] not found in tools/device.rb'
     list.split.flat_map { |g| Dir[File.join(ROOT, "mrbgems/picoruby-#{g}/mrblib/**/*.rb")] }
   end
 

@@ -37,7 +37,7 @@ module StackChan
              out: ->(line) { puts line })
       @out = out
       link = Link.new(central: central, clock: clock, hold: @hold_ms, log: log)
-      @daemon = Daemon.new(link: link, central: central, voice: voice || @voice, port: port, host: host, sidecar_uri: nil,
+      @daemon = Daemon.new(link: link, central: central, voice: voice || @voice, port: port, host: host,
                            clock: clock, log: log, actions: @declared)
       @touch_handlers.each { |h| @daemon.on_touch(&h) }
       @reply_handlers.each { |h| @daemon.on_reply(&h) }

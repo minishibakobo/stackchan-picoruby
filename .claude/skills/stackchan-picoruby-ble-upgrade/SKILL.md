@@ -20,18 +20,18 @@ Use this procedure whenever moving `picoruby-ble` to a new lineage or rebasing t
 Upstream `picoruby-uart` (`require "irq"` / `include IRQ` inside `rescue`) and `picoruby-ble` (`require 'cyw43'` inside `rescue LoadError`) raise during `mrb_open` on ESP32 targets that lack those gems.
 - Raising inside `mrb_open` nests an extra VM frame (~2,896 B), shrinking the 8 KB `picoruby_task` boot headroom from ~2,072 B to ~248 B and triggering `stack overflow in task picoruby_task` boot loops even with no app loaded.
 - Keep the firmware `picoruby` line using `Kernel#extern` (returns `nil` for absent gems without raising).
-- Run `bundle exec rake r2p2:qemu_check` immediately after rebasing — startup stack overflow reproduces reliably under QEMU.
+- Run `bin/picorake r2p2:qemu_check` immediately after rebasing — startup stack overflow reproduces reliably under QEMU.
 
 ## 3. `PICORB_TASK_STACK_SIZE` Boundary
 
 - `PICORB_TASK_STACK_SIZE` (default 8 KB) is read from the environment by `vendor/R2P2-ESP32/components/picoruby-esp32/CMakeLists.txt`.
-- `Rakefile`'s `r2p2_build_env` intentionally does not pass it, and it is not part of the acceptance firmware digest. Changing it invalidates the 8 KB drawing/BLE stack invariants and requires a full firmware reflash plus a fresh acceptance report. (Task stack lives in internal RAM; mruby heap lives in PSRAM.)
+- `tools/device.rb`'s `r2p2_build_env` intentionally does not pass it, and it is not part of the acceptance firmware digest. Changing it invalidates the 8 KB drawing/BLE stack invariants and requires a full firmware reflash plus a fresh acceptance report. (Task stack lives in internal RAM; mruby heap lives in PSRAM.)
 
 ## 4. Verification Gate (Required Before Completion)
 
 Compile success is not completion. Verify in order:
-1. `bundle exec rake test` (host picotest + rigor)
-2. `bundle exec rake r2p2:qemu_check` (boot + gem load + app eval without stack overflow)
+1. `bin/picorake test` (host picotest + rigor)
+2. `bin/picorake r2p2:qemu_check` (boot + gem load + app eval without stack overflow)
 3. Flash via `/stackchan-device-firmware` (`build-flash` or `full-rebuild`), then pass on physical hardware:
    - `r2p2:ble_control_smoke`
    - `r2p2:ble_servo_smoke`

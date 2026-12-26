@@ -5,34 +5,34 @@ It runs on the host over `acceptance/ apps/ lib/ mrbgems/ pc/ test/ test-host/`.
 
 ## Why it is not in the Gemfile
 
-`rigortype` requires `prism >= 1.0`. This repo is pinned to `prism ~> 0.30`, the version
-picoruby vendors and the test harness, `lib/qemu_gate.rb` and the `test-host/` source checks parse against. Bundler cannot resolve
-both, so rigor gets its own gemset under `vendor/rigor-tool/` (gitignored) and never enters
-`Gemfile`. `rake rigor:setup` installs it; `RIGOR_VERSION` pins which one.
+This repo pins `prism` to the version picoruby vendors, which the test harness,
+`lib/qemu_gate.rb` and the `test-host/` source checks parse against. In the same Gemfile rigor
+would constrain that pin, so it gets its own gemset under `vendor/rigor-tool/` (gitignored) and never enters
+`Gemfile`. `bin/picorake rigor:setup` installs it; `RIGOR_VERSION` pins which one.
 
 Anything that shells out to rigor must drop the bundler environment first — `BUNDLE_GEMFILE`
 and `RUBYOPT=-rbundler/setup` survive into the child and make it resolve this repo's Gemfile
-against the tool gemset, which aborts with `Bundler::GemNotFound`. The Rakefile's `unbundled`
+against the tool gemset, which aborts with `Bundler::GemNotFound`. `tools/rigor.rb`'s `unbundled`
 helper does this.
 
 ## Tasks
 
 | Task | Does |
 |---|---|
-| `rake rigor:check` | Fail on any diagnostic not in `rigor.baseline.json`. `rake test` depends on it. Aborts first if any `signature_paths` entry resolves to nothing — `rigor diff` prints only the diff, so without that check a tree that skipped `rake vendor:setup` analyses every picoruby type as Dynamic and still reports 0 new. |
-| `rake rigor:all` | Print every current diagnostic, snapshot or not. |
-| `rake rigor:snapshot` | Rewrite `rigor.baseline.json` from the current diagnostics. |
-| `rake rigor:setup` | Install the tool gemset. Idempotent; the other tasks depend on it. |
-| `rake rigor:mcp` | Run rigor's MCP server over stdio. `.mcp.json` starts it as `rigor`, so a Claude Code session in this repo can call `rigor_type_of`, `rigor_check` and the other tools. The setup it runs first writes to stderr, so stdout carries only the protocol. |
+| `bin/picorake rigor:check` | Fail on any diagnostic not in `rigor.baseline.json`. `bin/picorake test` depends on it. Aborts first if any `signature_paths` entry resolves to nothing — `rigor diff` prints only the diff, so without that check a tree that skipped `bin/picorake vendor:setup` analyses every picoruby type as Dynamic and still reports 0 new. |
+| `bin/picorake rigor:all` | Print every current diagnostic, snapshot or not. |
+| `bin/picorake rigor:snapshot` | Rewrite `rigor.baseline.json` from the current diagnostics. |
+| `bin/picorake rigor:setup` | Install the tool gemset. Idempotent; the other tasks depend on it. |
+| `bin/picorake rigor:mcp` | Run rigor's MCP server over stdio. `.mcp.json` starts it as `rigor`, so a Claude Code session in this repo can call `rigor_type_of`, `rigor_check` and the other tools. The setup it runs first writes to stderr, so stdout carries only the protocol. |
 
-rigor needs Ruby 4.0, so `rake test` is gated only where that Ruby exists. `firmware.yml`
-builds inside `espressif/idf:v5.4.2`, whose apt Ruby is 3.2, and calls `rake picotest:run`
+rigor needs Ruby 4.0, so `bin/picorake test` is gated only where that Ruby exists. `firmware.yml`
+builds inside `espressif/idf:v5.4.2`, whose apt Ruby is 3.2, and calls `bin/picorake picotest:run`
 directly for that reason. No CI job runs rigor.
 
 ## The snapshot
 
 `rigor.baseline.json` freezes the current diagnostics so `rigor:check` reports only
-what is new. Regenerate it with `rake rigor:snapshot` **only** after reading what changed —
+what is new. Regenerate it with `bin/picorake rigor:snapshot` **only** after reading what changed —
 the point of the file is that a new diagnostic has to be looked at, not absorbed.
 
 rigor emits absolute paths for source diagnostics and matches `diff` on the raw string, so
@@ -45,11 +45,9 @@ has to be placed in one of them (or fixed) before it goes into the file.
 False positives of the pinned rigor, in these shapes:
 
 - **A method that returns only from inside its body reads as returning nil.** A `while true`
-  that leaves by `return` (`CLI#verb_touch`), or a closing `case` with no `else` over every value
-  the callee can give (`CLI#calibrate_full`).
+  that leaves by `return` (`CLI#verb_touch`).
 - **A checked value is not narrowed where it is read.** A Hash element read again after the
-  `nil?` check that raises on it (`Session#read_pos`), an element pushed under `if decoded`
-  (`FrameParser#feed`), or the first of a pair read after `return code if code` on the second
+  `nil?` check that raises on it (`Session#read_pos`), or the first of a pair read after `return code if code` on the second
   (`CLI#calibrate_full`'s `poses`).
 - **A variable captured by a Proc keeps its value at the Proc's definition** — whether the Proc
   mutates it (`calls += 1`, a fake clock built from `reads.shift`) or it is assigned after the
@@ -67,6 +65,8 @@ Not false positives:
   makes the inferred key `String?` (`CLI#parse_kw`).
 - `test/pc/send_builder_test.rb` passes `:rgb` to `SendBuilder#led` on purpose, to see it
   rejected; the RBS is right that it is outside the colour union.
+- `apps/ios/app.rb` passes a `Mind`, which has no `synthesize`, as the voice. The iPhone speaks the
+  reply itself and only calls `chat(speak: false)`, so nothing asks it to synthesize.
 - An info that the Gemfile carries gems with no RBS.
 
 ## Signatures
@@ -87,8 +87,8 @@ Two constraints on that list:
   `include IRQ`, declared over in `picoruby-irq`. Loading uart without irq leaves `UART` unbuilt
   and silently Dynamic.
 
-The picoruby paths live under the gitignored `vendor/` checkout, so `rake vendor:setup` must
-have run. That costs nothing: `rake test` already needs the same tree to build the picotest VM.
+The picoruby paths live under the gitignored `vendor/` checkout, so `bin/picorake vendor:setup` must
+have run. That costs nothing: `bin/picorake test` already needs the same tree to build the picotest VM.
 
 This repo's own gems carry hand-written `sig/` in the upstream picoruby layout
 (`mrbgems/picoruby-<gem>/sig/*.rbs`), also listed in `signature_paths`. They are hand-written

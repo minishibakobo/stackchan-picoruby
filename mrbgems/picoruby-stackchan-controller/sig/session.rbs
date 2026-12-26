@@ -43,7 +43,6 @@ module StackChan
       @uploading: bool
 
       attr_reader state: Hash[Symbol, String?]
-      attr_accessor fallback_audio: String?
       attr_accessor voice_gain: untyped
 
       def amp_volume: (?untyped level) -> untyped

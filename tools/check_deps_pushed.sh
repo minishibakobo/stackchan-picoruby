@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fails when something this build depends on exists only on this machine.
 #
-# The firmware pins its picoruby by sha, and picoruby pins ten more repositories
+# The firmware pins its picoruby by sha, and picoruby pins more repositories
 # the same way. A pointer is committed the moment a submodule moves, but the sha
 # only becomes fetchable when someone pushes a branch containing it — and
 # committing the pointer says nothing about whether that happened. A pin to an
@@ -186,7 +186,7 @@ value_of() { printf '%s' "$2" | sed -n "s/.*$1: *['\"]\([^'\"]*\)['\"].*/\1/p"; 
 
 if [ -f "$BUILD_CONFIG" ]; then
   # One of the gems lives in this repo and is fetched from a branch, so the
-  # firmware can be built from a different aw88298 than the one sitting here.
+  # firmware can be built from a different copy than the one sitting here.
   here=""; remote=""
   for r in $(github_remotes "$ROOT"); do
     git -C "$ROOT" fetch --quiet "$r" 2>/dev/null || true

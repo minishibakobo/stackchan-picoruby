@@ -1,8 +1,6 @@
 module DRbBle
   CHUNK = 180
 
-  class Incomplete < StandardError; end
-
   def self.chunks(data, size = CHUNK)
     out = []
     pos = 0
@@ -11,21 +9,6 @@ module DRbBle
       pos += size
     end
     out
-  end
-
-  class Reader
-    attr_reader :pos
-
-    def initialize(buf)
-      @buf = buf
-      @pos = 0
-    end
-
-    def read(n)
-      raise Incomplete if @pos + n > @buf.bytesize
-      @pos += n
-      @buf.byteslice(@pos - n, n)
-    end
   end
 
   class Writer

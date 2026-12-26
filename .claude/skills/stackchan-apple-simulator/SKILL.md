@@ -1,6 +1,6 @@
 ---
 name: stackchan-apple-simulator
-description: Cross-build the iOS or watchOS PicoRuby VM with rake, then build and run the app in Simulator with -StackchanBatch "actions;status" via Xcode MCP. Use after changing apps/ios, apps/watchos, picoruby-stackchan-controller, or darwin build_config.
+description: Cross-build the iOS or watchOS PicoRuby VM with bin/picorake, then build and run the app in Simulator with -StackchanBatch "actions;status" via Xcode MCP. Use after changing apps/ios, apps/watchos, picoruby-stackchan-controller, or darwin build_config.
 argument-hint: "<ios|watchos>"
 effort: medium
 ---
@@ -19,8 +19,7 @@ Verify that `apps/<platform>` (`ios` or `watchos`, from `$ARGUMENTS`) builds and
 1. **Build VM & generate Xcode project**:
    ```sh
    mkdir -p /tmp/stackchan-picoruby-debug
-   set -o pipefail
-   bundle exec rake <platform>:lib <platform>:gen 2>&1 | tee /tmp/stackchan-picoruby-debug/<platform>-sim-gen.log
+   bin/picorake <platform>:lib <platform>:gen > /tmp/stackchan-picoruby-debug/<platform>-sim-gen.log 2>&1
    ```
    - Produces Simulator `libmruby.a` under `apps/<platform>/Vendor` and `apps/ios/Stackchan.xcodeproj` or `apps/watchos/WatchStackchan.xcodeproj`.
    - Failure here is a VM/gem/`build_config`/`vendor/R2P2-darwin` failure, not an Xcode failure.
@@ -41,4 +40,4 @@ Console shows:
 2. `[batch] link=released …` (output of `status` — the first call that instantiates the BLE central inside the Darwin VM, catching missing language-extension gems such as `mruby-hash-ext`/`mruby-numeric-ext`/`mruby-method` that produce `[batch] vm_call:1: undefined method …`)
 3. `[batch] end`
 
-Do not run `rake ios:run` or `rake ios:all` (they block on `open -a Simulator`). Batches reaching a physical robot (`"connect;joy"`) belong to `/stackchan-device-acceptance` (`darwin`).
+Do not run `bin/picorake ios:run` or `bin/picorake ios:all` (they block on `open -a Simulator`). Batches reaching a physical robot (`"connect;joy"`) belong to `/stackchan-device-acceptance` (`darwin`).

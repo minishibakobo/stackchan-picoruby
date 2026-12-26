@@ -42,7 +42,6 @@ final class AutoSessionDelegate: NSObject, WKExtendedRuntimeSessionDelegate {
 
 struct ContentView: View {
     @State private var status: String = "Starting VM…"
-    @State private var connected: Bool = false
     @State private var busy: Bool = false
     @State private var actions: [AppAction] = []
     @State private var auto: Bool = false
@@ -103,8 +102,8 @@ struct ContentView: View {
         busy = true
         status = "Scanning…"
         VMExecutor.shared.call("connect", "") { result in
-            self.connected = result.contains("Connected; dRuby pair bound")
-            self.status = self.connected ? "connected" : self.lastLine(result)
+            let connected = result.contains("Connected; dRuby pair bound")
+            self.status = connected ? "connected" : self.lastLine(result)
             self.busy = false
         }
     }

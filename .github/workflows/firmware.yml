@@ -22,10 +22,9 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
-    # The version this firmware is actually built with; `git describe` in the
-    # esp-idf on the development machine says v5.4.2.
+    # The esp-idf version this firmware is built with.
     container:
-      image: espressif/idf:v5.4.2
+      image: espressif/idf:v5.5.4
       options: --init
     timeout-minutes: 90
     env:
@@ -46,43 +45,39 @@ jobs:
           apt-get install -y -qq ruby-full ruby-dev build-essential libssl-dev lsof
           ruby -v
 
-      - name: Install the gems the Rakefile needs
+      - name: Install the gems the tasks need
         run: |
           gem install bundler --no-document
           bundle install --jobs 4
 
       - name: Fetch the firmware tree at the ref the Rakefile pins
-        run: bundle exec rake vendor:r2p2_esp32:setup
+        run: bin/picorake vendor:r2p2_esp32:setup
 
       - name: Set the target and generate sdkconfig from the CoreS3 fragments
         env:
           ESP_IDF_EXPORT: /opt/esp/idf/export.sh
-        run: bundle exec rake r2p2:setup
+        run: bin/picorake r2p2:setup
 
       - name: Build the firmware
         env:
           ESP_IDF_EXPORT: /opt/esp/idf/export.sh
-        run: bundle exec rake r2p2:build
+        run: bin/picorake r2p2:build
 
       - name: Report what was produced
         run: |
           find vendor/R2P2-ESP32/build -maxdepth 1 -name '*.bin' -exec ls -l {} +
 
-      # A firmware build leaves the host picotest VM built for the wrong target,
-      # so it is rebuilt here rather than reused. picotest hands each suite to
+      # picotest hands each suite to
       # the VM as a separate process and keeps that process's stderr in
       # /tmp/<Suite>_error, so a crash says only "exited before emitting result
       # JSON" unless those files are read back out.
-      - name: Rebuild the host VM and run the PicoRuby suites
+      - name: Build the host VM and run the PicoRuby suites
         run: |
-          bundle exec rake picotest:build
-          vm=vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/build/host/bin/picoruby
-          echo "== does the VM run at all? =="
-          "$vm" -e 'puts "vm ok"'
-          # picotest:run, not test: `rake test` also runs rigor:check, and rigor
+          bin/picorake picotest:build
+          # picotest:run, not test: `bin/picorake test` also runs rigor:check, and rigor
           # needs Ruby 4.0 while this container has the 3.2 that apt ships. The
           # suites themselves are what this job is here to run.
-          bundle exec rake picotest:run || {
+          bin/picorake picotest:run || {
             status=$?
             for f in /tmp/*_error; do
               [ -s "$f" ] || continue
@@ -93,14 +88,13 @@ jobs:
           }
 
       - name: Run the CRuby host tests
-        run: bundle exec rake test:host
+        run: bin/picorake test:host
 
   qemu-gate:
     runs-on: ubuntu-latest
-    # The version this firmware is actually built with; `git describe` in the
-    # esp-idf on the development machine says v5.4.2.
+    # The esp-idf version this firmware is built with.
     container:
-      image: espressif/idf:v5.4.2
+      image: espressif/idf:v5.5.4
       options: --init
     timeout-minutes: 90
     env:
@@ -121,13 +115,13 @@ jobs:
           apt-get install -y -qq ruby-full ruby-dev build-essential libssl-dev lsof
           ruby -v
 
-      - name: Install the gems the Rakefile needs
+      - name: Install the gems the tasks need
         run: |
           gem install bundler --no-document
           bundle install --jobs 4
 
       - name: Fetch the firmware tree at the ref the Rakefile pins
-        run: bundle exec rake vendor:r2p2_esp32:setup
+        run: bin/picorake vendor:r2p2_esp32:setup
 
       - name: Install the QEMU boot gate's shared libraries
         run: apt-get install -y -qq libsdl2-2.0-0 libslirp0
@@ -136,8 +130,8 @@ jobs:
         env:
           ESP_IDF_EXPORT: /opt/esp/idf/export.sh
         run: |
-          bundle exec rake qemu:setup
-          bundle exec rake r2p2:qemu_check
+          bin/picorake qemu:setup
+          bin/picorake r2p2:qemu_check
 
       - name: Print the QEMU boot log on failure
         if: failure()

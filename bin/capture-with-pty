@@ -5,12 +5,12 @@
 # send Ctrl-] (group separator) and wait for the child to exit cleanly.
 #
 # The Claude Code Bash tool has no controlling TTY, so commands that require
-# one (idf.py monitor / rake r2p2:monitor / picocom, etc.) hang when invoked
+# one (idf.py monitor / bin/picorake r2p2:monitor / picocom, etc.) hang when invoked
 # directly. expect spawns under its own PTY and acts as a fake terminal so
 # the child runs to completion and clean-shuts on the Ctrl-] sentinel.
 #
 # Example:
-#   bin/capture-with-pty 30 /tmp/boot.log rake r2p2:monitor
+#   bin/capture-with-pty 30 /tmp/boot.log bin/picorake r2p2:monitor
 
 if {$argc < 3} {
     puts stderr "Usage: $argv0 SECONDS LOG_PATH CMD \[ARGS...\]"

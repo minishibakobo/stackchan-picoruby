@@ -6,25 +6,25 @@ M5Stack CoreS3のStackChan AIデスクトップロボットをPicoRuby/R2P2-ESP3
 
 - **StackChan固有の隔離**: StackChanを知るのはこのrepoだけ（`build_config/`・`mrbgems/`・`apps/`）。`picoruby`・`R2P2-ESP32`・`R2P2-darwin`・driver gem・`spinel-mrbgem`は横断層であり、platform契約（build_config受け口、`APP_DIR`等のenv、HAL/portのheader）にconformする形でだけ関わる。横断層の修正はStackChan非依存の一般修正として対象repoに出す。
 - **核心**: BLE経由でサーボに絶対位置（normalized 0..100+方向key）を指定して期待通り動かすこと。Face/LED/blinkは装飾。
-- **ランタイム境界**: CRubyで動くのは`Rakefile`・`lib/`・`acceptance/`・`test/picotest/harness.rb`・`spinel-mrbgem`・`test-host/`のみ。Mac常駐はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
-- **ホスト検証の原則**: BLE等のハードウェア実体は薄いadapterに隔離し、ロジックは素のclassに出してhostで回帰検出する。無いharnessやfakeは新設し、実機のみで確認する範囲をadapter数行に限定する。
+- **ランタイム境界**: `Rakefile`はpicorake（`bin/picorake`、PicoRuby）で動く。CRubyで動くのは`tools/*.rb`・`lib/`・`acceptance/`・`test/picotest/harness.rb`・`spinel-mrbgem`・`test-host/`と、他人のtree（`vendor/`・picoruby）をbuildする`rake`のみ。`lib/build_paths.rb`は両方が読む。Mac常駐はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
+- **ホスト検証の原則**: BLE等のハードウェア実体は薄いadapterに隔離し、ロジックは素のclassに出してhostで回帰検出する。無いharnessやadapterのfakeは新設し、実機のみで確認する範囲をadapter数行に限定する。robotやMacの振る舞いを真似る偽物は作らない（acceptanceの判定は実機でしか確かめられず、真似た偽物は判定を書き写すだけになるため）。
 
 ## 主要コマンド
 
 ```sh
-bundle exec rake test                        # rigor:check → picotest全suite (host VM)
-SUITE=pc FILTER=central bundle exec rake test
-bundle exec rake test:host                   # CRuby側テスト (test-host/)
-bundle exec rake picotest:build              # picoruby更新後のhost VM再build
-bundle exec rake r2p2:boards                 # CoreS3のUSB serial・port・lock確認 (port非open)
-bundle exec rake r2p2:qemu_check             # 実機に触れずQEMUでboot・gem load・app評価を検証
+bin/picorake test                            # rigor:check → picotest全suite (host VM)
+SUITE=pc FILTER=central bin/picorake test
+bin/picorake test:host                       # CRuby側テスト (test-host/)
+bin/picorake picotest:build                  # picoruby更新後のhost VM再build
+bin/picorake r2p2:boards                     # CoreS3のUSB serial・port・lock確認 (port非open)
+bin/picorake r2p2:qemu_check                 # 実機に触れずQEMUでboot・gem load・app評価を検証
 ```
 
 ## 実機・ビルド・シミュレータ運用
 
 - 実機に載せるfirmwareは信頼のおける1種類のみ。比較・確認のために別firmwareを焼かない。実機で落ちたら実機で試し直さず、boot logを証拠にQEMU（`r2p2:qemu_check`）かhostで再現して直す。
 - firmware・gem・app・BLE linkを変えるbranchは、`acceptance/lock.yml`にshaを書いて`/stackchan-device-acceptance`を通し、`acceptance/results/`が`verdict: pass`になるまでmergeしない。
-- 実機・firmware・Simulator操作はSkill経由で行う（main contextからの直接`rake r2p2:*`実機操作、生`cat /dev/cu.usbmodem*`、`idf.py flash`直叩き、`build/repos`の`rm -rf`、未push pinの`git push`は`.claude/settings.json`のPreToolUse hookがブロックする）。
+- 実機・firmware・Simulator操作はSkill経由で行う（main contextからの直接`bin/picorake r2p2:*`実機操作、生`cat /dev/cu.usbmodem*`、`idf.py flash`直叩き、`build/repos`の`rm -rf`、未push pinの`git push`は`.claude/settings.json`のPreToolUse hookがブロックする）。
 
 | 用途 | Skill | 起動 |
 |---|---|---|
@@ -41,16 +41,16 @@ bundle exec rake r2p2:qemu_check             # 実機に触れずQEMUでboot・g
 
 | 層 | 確かめること | 流す変更 | 検査と合否 |
 |---|---|---|---|
-| ロジック | 素のclass・DSL・VM上の実行 | すべて | `bundle exec rake test`と`rake test:host`が全件pass。Apple appは`stackchan-apple-simulator`の合格基準 |
-| Mac・iPhoneとロボットの通信 | Mac常駐とiPhone appが本物のBLEでロボットに命令を届け、応答を受け取る | `pc/`・`apps/mac`・`apps/ios`・controller gem・`build_config/darwin-*`・`vendor/R2P2-darwin`・repoの配置 | Macは`pc:vm_build`→`pc:app_bundle`→`pc:up`の後、`pc/stackchan-pico/bin/stackchan`の`status`が`ble_connected=true`、`face`が`OK face=`、`selftest`と`remote stack_free`がacceptanceと同じ基準（`acceptance/runner.rb`の`DETAIL`と`STACK_FLOOR`）を満たす。iPhoneは`rake acceptance:darwin`（ロック解除したiPhoneと有効な署名証明書が要る） |
-| 物理出力 | 液晶・スピーカー・サーボが実際に出す | firmware・robot側のgemとapp・BLE link・ハードウェア | `r2p2:qemu_check`の後に`/stackchan-device-acceptance`。最後の4つの質問には人が答える |
+| ロジック | 素のclass・DSL・VM上の実行 | すべて | `bin/picorake test`と`bin/picorake test:host`が全件pass。Apple appは`stackchan-apple-simulator`の合格基準 |
+| Mac・iPhoneとロボットの通信 | Mac常駐とiPhone appが本物のBLEでロボットに命令を届け、応答を受け取る | `pc/`・`apps/mac`・`apps/ios`・controller gem・`build_config/darwin-*`・`vendor/R2P2-darwin`・repoの配置 | Macは`pc:vm_build`→`pc:app_bundle`→`pc:up`の後、`pc/stackchan-pico/bin/stackchan`の`status`が`ble_connected=true`、`face`が`OK face=`、`selftest`と`remote stack_free`がacceptanceと同じ基準（`acceptance/runner.rb`の`DETAIL`と`STACK_FLOOR`）を満たす。iPhoneは`bin/picorake acceptance:darwin`（ロック解除したiPhoneと有効な署名証明書が要る） |
+| 物理出力 | 液晶・スピーカー・サーボが実際に出す | firmware・robot側のgemとapp・BLE link・ハードウェア | `r2p2:qemu_check`の後に`/stackchan-device-acceptance`。最後の4つの質問にはClaudeがカメラと録音で答え、音割れと画面に写らないものだけ人に聞く |
 
 ## ドキュメント・知識の配置
 
 - **この`CLAUDE.md`**: 全セッション共通かつコードから読めない規約・境界のみ。
 - **`.claude/rules/`**: 対象ディレクトリ編集時に自動ロードされる領域別の実測制約（PicoRuby VM差、CoreS3ハードウェア、BLEプロトコル、Apple apps、Mac/launchd、test harness、deploy/QEMU、hooks）。
-- **`HANDOFF.md`**: 次セッションへの現在地引き継ぎのみ（上書き運用、恒久知識は書かない）。
-- **Auto Memory（`MEMORY.md`）**: Claudeが自動管理するセッション横断のfeedback・嗜好インデックス（技術仕様は書かない）。
+- **`HANDOFF.md`**: 次セッションへの現在地引き継ぎのみ（上書き運用、恒久知識は書かない）。mergeの前に、merge後の状態で書き直して同じPRに入れる。
+- **Claudeのmemory**: sessionをまたぐfeedbackと嗜好だけ。技術仕様は書かない。
 - **spec/plan**: repoの`docs/superpowers/{specs,plans}/`に置いてcommitする。実行済planと実装が先へ進んだspecはObsidian vaultの`~/Library/Mobile Documents/iCloud~md~obsidian/Documents/ObsidianVault/02_dev_docs/stackchan-picoruby/{plans,specs}/`へ移してrepoから外す。
 - **review・調査・計測証拠**: 上記vaultの`review/`に置く（PR #427関連は隣の`picoruby-ble-esp32-port/`）。記事・WIPメモはesa（team `ksbrb`、カテゴリ`ｽﾀｯｸﾁｬﾝ`）。未着手タスクはGitHub issue。
 

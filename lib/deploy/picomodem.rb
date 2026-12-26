@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-# PicoModem file uploader for R2P2 (PicoRuby shell), called from the Rakefile.
+# PicoModem file uploader for R2P2 (PicoRuby shell), called from tools/device.rb.
 
 require "serialport"
 require_relative "../esp_port"
@@ -10,7 +10,6 @@ module Deploy
     # /home/app.mrb autostarts and never returns; retrying cannot help.
     class AutostartBlocked < StandardError; end
 
-    # Raised when the board is not enumerated on USB at all.
     class PortMissing < StandardError; end
 
     STX        = 0x02
@@ -31,8 +30,9 @@ module Deploy
     APP_AUTOSTART = "Loading app.mrb"
     SHELL_BANNER  = "Starting shell"
 
-    DEFAULT_BOOT_TIMEOUT = 25.0
-    DEFAULT_ATTEMPTS     = 3
+    BAUD         = 115_200
+    BOOT_TIMEOUT = 25.0
+    ATTEMPTS     = 3
 
     # The USB-Serial/JTAG CDC endpoint re-enumerates ~0.5-2 s after a reset,
     # so the handle that issued the reset must be reopened.
@@ -45,9 +45,7 @@ module Deploy
 
     module_function
 
-    def upload(src:, dst:, port:, baud: 115_200,
-               boot_timeout: DEFAULT_BOOT_TIMEOUT,
-               attempts: DEFAULT_ATTEMPTS, stdout: $stdout)
+    def upload(src:, dst:, port:, stdout: $stdout)
       content = File.binread(src)
       stdout.puts "[picomodem] src=#{src} dst=#{dst} port=#{port} size=#{content.bytesize}"
       assert_port_present(port)
@@ -59,13 +57,13 @@ module Deploy
         loop do
           attempt += 1
           serial&.close
-          serial, port = reset_and_reopen(port, baud, stdout)
-          await_shell(serial, boot_timeout, stdout)
+          serial, port = reset_and_reopen(port, stdout)
+          await_shell(serial, stdout)
 
           reason = offer_file_write(serial, payload, stdout, attempt)
           break if reason.nil?
 
-          if attempt >= attempts
+          if attempt >= ATTEMPTS
             raise "[picomodem] #{reason} — gave up after #{attempt} attempt(s)"
           end
           stdout.puts "[picomodem] attempt #{attempt} failed: #{reason}; resetting and retrying"
@@ -84,14 +82,14 @@ module Deploy
       hint = others.empty? ? "no /dev/cu.usbmodem* node exists at all" : "present instead: #{others.inspect}"
       raise PortMissing,
             "[picomodem] #{port} does not exist (#{hint}). The board is not enumerated on USB — " \
-            "run `bundle exec rake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
+            "run `bin/picorake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
     end
 
     # Pulses RTS, waits out re-enumeration, returns [serial, port] (the node
     # can come back under another name).
-    def reset_and_reopen(port, baud, stdout)
+    def reset_and_reopen(port, stdout)
       serial = EspPort.serial_of(EspPort.ioreg, port)
-      pulse = SerialPort.new(port, baud, 8, 1, SerialPort::NONE)
+      pulse = SerialPort.new(port, BAUD, 8, 1, SerialPort::NONE)
       begin
         pulse.dtr = 0
         pulse.rts = 1
@@ -107,7 +105,7 @@ module Deploy
         sleep 0.1
         if File.exist?(port)
           begin
-            return [SerialPort.new(port, baud, 8, 1, SerialPort::NONE), port]
+            return [SerialPort.new(port, BAUD, 8, 1, SerialPort::NONE), port]
           rescue Errno::ENOENT, Errno::EBUSY, Errno::EIO
             next
           end
@@ -117,21 +115,21 @@ module Deploy
       renamed = serial && EspPort.port_of(EspPort.ioreg, serial)
       if renamed && renamed != port
         stdout.puts "[picomodem] WARNING: #{port} never came back; USB serial #{serial} re-enumerated as #{renamed}"
-        return [SerialPort.new(renamed, baud, 8, 1, SerialPort::NONE), renamed]
+        return [SerialPort.new(renamed, BAUD, 8, 1, SerialPort::NONE), renamed]
       end
       raise PortMissing,
             "[picomodem] #{port} (USB serial #{serial || 'unknown'}) did not come back within #{REENUMERATE_TIMEOUT}s of reset. " \
-            "Run `bundle exec rake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
+            "Run `bin/picorake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
     end
 
     # Reads the boot log until the shell announces itself, answering the
     # editor's terminal queries throughout.
-    def await_shell(serial, boot_timeout, stdout)
-      stdout.puts "[picomodem] waiting up to #{boot_timeout}s for the shell banner"
+    def await_shell(serial, stdout)
+      stdout.puts "[picomodem] waiting up to #{BOOT_TIMEOUT}s for the shell banner"
       seen      = +""
       pending   = +""
       autostart = false
-      deadline  = now + boot_timeout
+      deadline  = now + BOOT_TIMEOUT
 
       while now < deadline
         chunk = read_available(serial, 0.1)
@@ -155,10 +153,10 @@ module Deploy
         raise AutostartBlocked,
               "[picomodem] /home/app.mrb started but never returned, so main_task.rb never " \
               "reaches `$shell.start` — the shell that answers Ctrl-B does not exist, and no " \
-              "amount of retrying will change that. Run `rake r2p2:wipe_storage` to drop the " \
+              "amount of retrying will change that. Run `bin/picorake r2p2:wipe_storage` to drop the " \
               "autostart payload, then retry the upload."
       end
-      raise "[picomodem] no shell banner and no boot log within #{boot_timeout}s of reset — " \
+      raise "[picomodem] no shell banner and no boot log within #{BOOT_TIMEOUT}s of reset — " \
             "the board is enumerated but silent. Check the USB cable and power."
     end
 

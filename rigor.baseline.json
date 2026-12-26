@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
   "success": false,
-  "error_count": 26,
+  "error_count": 25,
   "diagnostics": [
     {
-      "path": ".rigor.yml",
+      "path": ".rigor.dist.yml",
       "line": 1,
       "column": 1,
       "severity": "info",
@@ -13,8 +13,21 @@
       "message": "5 gem(s) in Gemfile.lock have no RBS available: drb, power_assert, rake, serialport, test-unit. Consider `rbs collection install` to fetch community RBS from `ruby/gem_rbs_collection`, ship `sig/` in the gem itself, or opt the gem into `dependencies.source_inference:` in `.rigor.yml`."
     },
     {
+      "path": "apps/ios/app.rb",
+      "line": 4,
+      "column": 11,
+      "severity": "error",
+      "rule": "call.argument-type-mismatch",
+      "source_family": "builtin",
+      "message": "argument type mismatch at parameter `obj' of `voice' on StackChan::Controller::Builder: expected StackChan::Controller::Session::_Voice, got StackChan::Controller::Mind",
+      "receiver_type": "StackChan::Controller::Builder",
+      "method_name": "voice",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-argument-type-mismatch"
+    },
+    {
       "path": "lib/deploy/picomodem.rb",
-      "line": 249,
+      "line": 247,
       "column": 36,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -26,7 +39,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 254,
+      "line": 252,
       "column": 13,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -38,7 +51,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 254,
+      "line": 252,
       "column": 30,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -50,7 +63,7 @@
     },
     {
       "path": "mrbgems/picoruby-drb-ble/test/drb_ble_test.rb",
-      "line": 132,
+      "line": 145,
       "column": 44,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -98,18 +111,6 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 190,
-      "column": 11,
-      "severity": "warning",
-      "rule": "def.return-type-mismatch",
-      "source_family": "builtin",
-      "message": "return-type mismatch on `calibrate_full': declared Integer, inferred 0 | 7 | nil",
-      "method_name": "calibrate_full",
-      "evidence_tier": "medium",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-def-return-type-mismatch"
-    },
-    {
-      "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
       "line": 208,
       "column": 47,
       "severity": "error",
@@ -135,7 +136,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/daemon.rb",
-      "line": 256,
+      "line": 255,
       "column": 34,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -171,18 +172,6 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol/frame_parser.rb",
-      "line": 9,
-      "column": 9,
-      "severity": "warning",
-      "rule": "def.return-type-mismatch",
-      "source_family": "builtin",
-      "message": "return-type mismatch on `feed': declared Array[Hash[String, String]], inferred Array[Hash[String, String]?]",
-      "method_name": "feed",
-      "evidence_tier": "medium",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-def-return-type-mismatch"
-    },
-    {
-      "path": "mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol/frame_parser.rb",
       "line": 36,
       "column": 12,
       "severity": "error",
@@ -206,17 +195,6 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
     {
-      "path": "test/device/ticker_test.rb",
-      "line": 183,
-      "column": 78,
-      "severity": "warning",
-      "rule": "flow.always-truthy-condition",
-      "source_family": "builtin",
-      "message": "condition is always falsey (the surrounding flow proves it folds to a constant)",
-      "evidence_tier": "medium",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-flow-always-truthy-condition"
-    },
-    {
       "path": "test/pc/send_builder_test.rb",
       "line": 26,
       "column": 78,
@@ -228,30 +206,6 @@
       "method_name": "led",
       "evidence_tier": "high",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-argument-type-mismatch"
-    },
-    {
-      "path": "test/pc/socket_read_retry_test.rb",
-      "line": 45,
-      "column": 51,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `message' is undefined on NilClass",
-      "method_name": "message",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
-    },
-    {
-      "path": "test/pc/socket_read_retry_test.rb",
-      "line": 56,
-      "column": 41,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `message' is undefined on NilClass",
-      "method_name": "message",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
     {
       "path": "test-host/app_requires_test.rb",
@@ -276,17 +230,6 @@
       "method_name": "values_at",
       "evidence_tier": "high",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
-    },
-    {
-      "path": "test-host/pc_lifecycle_test.rb",
-      "line": 102,
-      "column": 18,
-      "severity": "warning",
-      "rule": "flow.always-truthy-condition",
-      "source_family": "builtin",
-      "message": "condition is always truthy (the surrounding flow proves it folds to a constant)",
-      "evidence_tier": "medium",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-flow-always-truthy-condition"
     },
     {
       "path": "test-host/qemu_gate_test.rb",
@@ -386,7 +329,7 @@
     },
     {
       "path": "test-host/rakefile_qemu_vm_test.rb",
-      "line": 67,
+      "line": 69,
       "column": 26,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -398,7 +341,7 @@
     },
     {
       "path": "test-host/rakefile_qemu_vm_test.rb",
-      "line": 67,
+      "line": 69,
       "column": 63,
       "severity": "error",
       "rule": "call.possible-nil-receiver",

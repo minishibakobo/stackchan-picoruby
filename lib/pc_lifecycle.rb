@@ -29,7 +29,7 @@ class PcLifecycle
     FileUtils.mkdir_p(@c[:logdir])
     vm = File.join(@c[:vm_app], "Contents", "MacOS", "picoruby")
     unless File.exist?(vm)
-      raise Error, "#{vm} is missing — run `bundle exec rake pc:app_bundle` first. " \
+      raise Error, "#{vm} is missing — run `bin/picorake pc:app_bundle` first. " \
                    "The daemon has to run from the signed bundle or macOS denies it CoreBluetooth."
     end
 
