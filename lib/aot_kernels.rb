@@ -14,12 +14,14 @@ module AotKernels
 
   def spinel_mrbgem_dir(root) = File.join(aot_dir(root), "spinel-mrbgem")
 
+  def c_mrbgem_dir(root) = File.join(aot_dir(root), "c-mrbgem")
+
   def spinel(root) = File.join(aot_dir(root), "spinel", "bin", "spinel")
 
   def kernel(root) = File.join(aot_dir(root), "#{LIB}.rb")
 
   def env(root)
-    { "SPINEL" => spinel(root), "SPINEL_MRBGEM_DIR" => spinel_mrbgem_dir(root) }
+    { "SPINEL" => spinel(root), "SPINEL_MRBGEM_DIR" => spinel_mrbgem_dir(root), "C_MRBGEM_DIR" => c_mrbgem_dir(root) }
   end
 
   def build(root)

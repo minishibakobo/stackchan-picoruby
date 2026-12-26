@@ -19,6 +19,7 @@ firmware:
     spinel-mrbgem: fe1ac1cc51ca05327521c1c7545b6ad200474edf      # claude/spinel-2026.12.22.1 (the commit picoruby-multicore pins)
     spinel: 955e161b4b8b7ddd0b366c81505caae6a6588631             # 2026.12.22.1 (matz/spinel, spinel-mrbgem's spinel.pin)
     picoruby-multicore: d8e7ef597ce7ad1286d2afdc2f0dd5df285909d4 # claude/spinel-2026.12.22.1
+    c-mrbgem: e2127baf6dee6d5cde6e7e971ab4160b596ec50418daee7d4ab96dd83397a058 # claude/xcode-clang
   app: apps/robot/app.rb
   boot_markers:
     - "[application] boot"

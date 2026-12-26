@@ -3,7 +3,7 @@ module StackChan
     class Remote
       BUILT_INS = [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
                    :selftest, :touches, :audio_begin, :audio_chunk, :audio_play, :audio_done,
-                   :servo_health, :amp_volume, :memory]
+                   :servo_health, :amp_volume, :memory, :say, :voice]
 
       TOUCH_QUEUE_CAP = 16
 
@@ -15,11 +15,12 @@ module StackChan
 
       attr_reader :exposed
 
-      def initialize(dispatcher, remote_handlers: {}, speaker: nil, head: nil)
+      def initialize(dispatcher, remote_handlers: {}, speaker: nil, head: nil, voice: nil)
         @dispatcher   = dispatcher
         @exposed      = BUILT_INS + remote_handlers.keys
         @speaker      = speaker
         @head         = head
+        @voice        = voice
         @touch_queue  = []
         @audio_buf    = String.new
         @audio_text   = nil
@@ -130,6 +131,19 @@ module StackChan
         !@audio_pending && !playing?
       end
 
+      def say(s)
+        voice = @voice
+        return false if voice.nil? || @audio_pending || playing? || !voice.say(s)
+        text(s)
+        true
+      end
+
+      def voice
+        lines = Lines.new
+        lines.write(@voice ? "<voice:#{@voice.report}>\n" : "?\n")
+        lines
+      end
+
       def amp_volume(db = nil)
         speaker = @speaker
         return nil unless speaker
@@ -157,7 +171,7 @@ module StackChan
           player.close
           @player = nil
         end
-        if @audio_pending && !playing?
+        if @audio_pending && !playing? && !speaking?
           @audio_pending = false
           clip = @audio_buf
           shown = @audio_text
@@ -166,10 +180,14 @@ module StackChan
           text(shown) if shown
           @player = Task.new { speaker.play_ulaw(clip) } if speaker && clip.bytesize > 0
         end
-        playing?
+        playing? || speaking?
       end
 
       private
+
+      def speaking?
+        !@voice.nil? && @voice.busy?
+      end
 
       def playing?
         player = @player

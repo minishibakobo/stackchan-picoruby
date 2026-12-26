@@ -65,6 +65,7 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.gem gemdir: File.expand_path('../build/aot/gems/picoruby-stackchan_aot', __dir__)
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-protocol', __dir__)
   conf.gem core: 'picoruby-i2s'
+  conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-voice', __dir__)
   conf.gem core: 'picoruby-mbedtls'
   conf.gem core: 'picoruby-socket'
   conf.gem core: 'picoruby-network'

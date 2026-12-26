@@ -54,7 +54,8 @@ module StackChan
         display: display, led: led, stdout: stdout, head: head, speaker: speaker,
         faces: @faces, face_index: @face_index, frame_handlers: @frame_handlers
       )
-      remote = Remote.new(dispatcher, remote_handlers: @remote_handlers, speaker: speaker, head: head)
+      remote = Remote.new(dispatcher, remote_handlers: @remote_handlers, speaker: speaker, head: head,
+                          voice: speaker && Voice.new(speaker))
       ticker = Ticker.new(
         display: display, led: led, touch: touch, dispatcher: dispatcher, remote: remote,
         touch_handlers: @touch_handlers, periodic: @periodic
