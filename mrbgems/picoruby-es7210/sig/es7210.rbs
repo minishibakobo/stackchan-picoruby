@@ -1,0 +1,29 @@
+class ES7210
+  interface _Bus
+    def write: (Integer i2c_adrs_7, *(Integer | String | Array[Integer]) outputs) -> Integer
+    def read: (Integer i2c_adrs_7, Integer len, *(Integer | String | Array[Integer]) outputs) -> String
+  end
+
+  ADDR: Integer
+  REG_RESET: Integer
+  REG_MIC1_GAIN: Integer
+  REG_MIC2_GAIN: Integer
+  REG_ID1: Integer
+  REG_ID2: Integer
+  DEFAULT_GAIN: Integer
+  BEFORE_GAIN: Array[[Integer, Integer]]
+  AFTER_GAIN: Array[[Integer, Integer]]
+
+  @i2c: _Bus
+  @gain: Integer
+
+  def initialize: (_Bus i2c) -> void
+  def chip_id: () -> Integer
+  def start: () -> void
+  def stop: () -> void
+  def gain=: (Integer value) -> Integer
+
+  private
+
+  def write_all: (Array[[Integer, Integer]] pairs) -> void
+end
