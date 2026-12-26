@@ -18,7 +18,10 @@ paths:
 - **Pure Ruby driver gems**: `stackchan-led`・`si12t`・`aw88298`・`drb-ble`・`stackchan-robot`は`tools/device.rb`が`app.mrb` compile時にappの前へ連結する（先頭にappのtop-level `require`を置く）。
 - **AOT kernels（`aot/kernels/*.rb`）**: spinelでcompileしてfirmwareに入れる。kernelは`module StackchanAot`の`def self.` method。`ulaw_decode`は`picoruby-multicore`でcore 1、`glyph16`はcore 0からrobot gemの`Kernel#glyph16`経由で呼ぶ。VMはspinel-mrbgemが書くgem、core 1 workerは`picoruby-multicore`の`spec.kernel`が作る`multicore_kernels`表で、それぞれkernelとspinel runtimeの複製を持つため両core同時実行可能。spinel-mrbgemはmulticoreの`spinel/kernel.rb`が固定するcommitに揃える。手順と制約は`aot/README.md`。
 - **声（`mrbgems/picoruby-stackchan-voice`）**: 文→かな（kana-c-mini）→24 kHzのPCM（Koyori-TTS Nano）→I2Sを、core 1の専用FreeRTOS taskが最後まで行う。VMは`StackchanVoice.start`・`state`・`report`だけを呼ぶ。`engine/mrbgem.rake`が`aot/c-mrbgem.pin`のc-mrbgemで2つのlibraryをbuild時に取得して包み（buildする機械に`clang`が要る）、`engine/overlay`を上に重ねる。文の頭で1回だけ使う配列・かなの作業場・16 KBのtask stackはPSRAM、毎frame使う配列は内蔵RAMに置く。firmware全体は`-Os`なので、`stackchan_voice.cpp`の`#pragma GCC optimize`で合成だけ`-O3`にする。読み解析は1関数で4.5 KBのstackを使うため`picoruby_task`から呼ばない。libraryの重み・辞書・生成物はcommitしない。
-- **スピーカーのrate**: 声は24 kHz、μ-lawのclipは8 kHz。`AW88298#rate=`がI2Sを開き直してアンプのregisterを書き直す。I2SのDMAは空になると最後の音を繰り返すので、鳴らした後は必ずDMAの長さを超える無音を書く。
+- **stream（`mrbgems/picoruby-stackchan-voice/src/stackchan_stream.c`）**: PSRAMの32 KBのringにVMが書き、声と同じcore 1のtaskがADPCMを戻してI2Sへ書く。VMが描画で詰まっても音は途切れない。`test-host/stream_test.rb`がこのCをそのままcompileして動かす。
+- **音に合わせた動き（`SoundMotion`）**: taskが書いたPCMの大きさを、DMAに溜まる分だけ遅らせて`StackchanStream.level`（0〜100、最近の最大に対する比）に出し、`Ticker`が口とLEDを動かす。鳴り終わると元の顔と光に戻す。
+- **声の音量**: Koyoriは最大振幅で合成するので、`Voice::LOUDNESS`（千分率）でMacの`say`と同じくらいに絞る。
+- **スピーカーのrate**: 声は24 kHz、外から届くstreamは8 kHz。`AW88298#rate=`がI2Sを開き直してアンプのregisterを書き直す。I2SのDMAは空になると最後の音を繰り返すので、鳴らした後は必ずDMAの長さを超える無音を書く。
 - **Robot app（`apps/robot/app.rb`）**: `require`列と`StackChan.robot do |bot| … end.run` 1つだけのDSLファイル。`$`・トップレベル`@`・定数は置かない。
 - **Robot engine（`mrbgems/picoruby-stackchan-robot`）**: `Robot#run`は`serve(Boot, Peripheral)`で、`sleep_ms 5000`→boot→`sleep_ms 3000`→peripheral→`on_boot`→advertiseの順に進み戻らない（順序は`test/device/robot_run_test.rb`が固定）。class bodyでdevice定数（`ILI9342`/`I2C`/`BLE`等）を読まない。例外は`peripheral.rb`の`< BLE`のみで、host device suiteはこの1ファイルを読まない。
 

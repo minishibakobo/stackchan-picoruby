@@ -98,8 +98,8 @@ class MacAppTest < Picotest::Test
     assert_equal 10_000, App.hold_ms
   end
 
-  def test_the_app_declares_face_led_servo_torque_selftest_say_and_chat
+  def test_the_app_declares_face_led_servo_torque_selftest_say_tell_play_and_chat
     names = App.actions.map { |pair| pair[0] }
-    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :say, :chat], names
+    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :say, :tell, :play, :chat], names
   end
 end

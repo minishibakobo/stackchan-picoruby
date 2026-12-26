@@ -1,0 +1,19 @@
+module StackChan
+  class Controller
+    class Adpcm
+      STEPS: Array[Integer]
+      MOVES: Array[Integer]
+
+      @predicted: Integer
+      @index: Integer
+
+      def initialize: () -> void
+      def encode: (String ulaw) -> String
+
+      private
+
+      def sample: (Integer byte) -> Integer
+      def code: (Integer sample) -> Integer
+    end
+  end
+end

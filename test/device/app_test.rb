@@ -13,6 +13,10 @@ class AppTest < Picotest::Test
     end
   end
 
+  class AppSpeaker
+    attr_accessor :rate, :volume_db
+  end
+
   class AppSink
     attr_reader :writes
     def initialize; @writes = []; end
@@ -22,12 +26,14 @@ class AppTest < Picotest::Test
   GOLDEN_DIR = File.join(ENV["STACKCHAN_REPO_ROOT"].to_s, "spec", "golden")
 
   def setup
+    StackchanVoice.reset
+    StackchanStream.reset
     @display  = FakeDisplay.new
     @led      = FakeLed.new
     @touch    = AppTouch.new
     @stdout   = AppSink.new
     @wiring = RobotApp.robot.wire(
-      display: @display, led: @led, touch: @touch,
+      display: @display, led: @led, touch: @touch, speaker: AppSpeaker.new,
       stdout: @stdout
     )
   end
@@ -47,6 +53,12 @@ class AppTest < Picotest::Test
     assert_equal File.read(File.join(GOLDEN_DIR, "face_#{name}.dump")),
                  FaceGoldenHash.compute_dump(@wiring.dispatcher.current_face)
     assert_equal dump_of { |d| expected.redraw(d) }, FaceGoldenHash.canonical_dump(@display.calls)
+  end
+
+  def assert_face_drawn_first(name)
+    assert_equal FaceGoldenHash::FACE_CASES[name].mouth, @wiring.dispatcher.current_face.mouth
+    want = dump_of { |d| FaceGoldenHash::FACE_CASES[name].redraw(d) }
+    assert_true FaceGoldenHash.canonical_dump(@display.calls).start_with?(want)
   end
 
   def test_the_app_file_evaluates_to_a_robot
@@ -97,10 +109,29 @@ class AppTest < Picotest::Test
     assert_face_drawn(:closed)
   end
 
+  def test_each_touch_is_answered_by_the_robots_own_voice
+    now = 0
+    [0, 1, 2].each do |zone|
+      @touch.next_zone = zone
+      @wiring.ticker.tick(now += 1000)
+      StackchanVoice.state = StackchanVoice::DONE
+    end
+    assert_equal ["わっ、びっくりした。", "もう、おこるよ。", "そこはさみしいな。"], StackchanVoice.said
+  end
+
+  def test_a_touch_while_the_robot_speaks_is_still_shown
+    @touch.next_zone = 0
+    @wiring.ticker.tick(1000)
+    @touch.next_zone = 1
+    @wiring.ticker.tick(2000)
+    assert_equal 1, StackchanVoice.said.size
+    assert_equal [0, 1], @wiring.remote.touches
+  end
+
   def test_back_touch_draws_surprised_and_flashes_both_green
     @touch.next_zone = 0
     @wiring.ticker.tick(0)
-    assert_face_drawn(:surprised)
+    assert_face_drawn_first(:surprised)
     assert_equal [[:both, 0, 60, 0, 300]], flashes
     assert_equal [0], @wiring.remote.touches
   end
@@ -108,7 +139,7 @@ class AppTest < Picotest::Test
   def test_right_touch_draws_angry_and_flashes_right_red
     @touch.next_zone = 1
     @wiring.ticker.tick(0)
-    assert_face_drawn(:angry)
+    assert_face_drawn_first(:angry)
     assert_equal [[:right, 60, 0, 0, 300]], flashes
     assert_equal [1], @wiring.remote.touches
   end
@@ -116,7 +147,7 @@ class AppTest < Picotest::Test
   def test_left_touch_draws_sad_and_flashes_left_blue
     @touch.next_zone = 2
     @wiring.ticker.tick(0)
-    assert_face_drawn(:sad)
+    assert_face_drawn_first(:sad)
     assert_equal [[:left, 0, 0, 60, 300]], flashes
     assert_equal [2], @wiring.remote.touches
   end

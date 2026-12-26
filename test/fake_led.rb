@@ -15,6 +15,16 @@ class FakeLed
     self
   end
 
+  def glow(r, g, b)
+    @calls << [:glow, [r, g, b]]
+    self
+  end
+
+  def restore
+    @calls << [:restore, []]
+    self
+  end
+
   def tick(now_ms)
     @calls << [:tick, [now_ms]]
   end

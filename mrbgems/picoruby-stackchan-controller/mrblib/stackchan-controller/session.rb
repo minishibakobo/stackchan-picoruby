@@ -1,11 +1,13 @@
 module StackChan
   class Controller
     class Session
-      AUDIO_CHUNK         = 2048
-      AUDIO_POLL_MS       = 500
-      AUDIO_TAIL_MS       = 400
-      AUDIO_MARGIN_MS     = 600
-      AUDIO_YIELD_MS      = 10
+      STREAM_PART         = 4096
+      STREAM_YIELD_MS     = 10
+      STREAM_WAIT_MS      = 200
+      SOUND_POLL_MS       = 300
+      SPEAKER_LIMIT_MS    = 15_000
+      SOUND_LIMIT_MS      = 120_000
+      THINKING            = "ちょっと考え中みたい"
       AMP_STEP_DB         = 3
       AMP_MIN_DB          = -96
 
@@ -18,9 +20,8 @@ module StackChan
         @voice          = voice
         @log            = log
         @state          = { last_face: nil, last_say: nil, last_heard: nil, last_action: nil }
-        @fallback_audio = nil
         @voice_gain     = nil
-        @uploading      = false
+        @streaming      = false
       end
 
       def amp_volume(level = nil)
@@ -91,30 +92,30 @@ module StackChan
       end
 
       def speak_audio(ulaw, text = nil)
+        stream(text) { |at| ulaw.byteslice(at, STREAM_PART) }
+      end
+
+      def stream(text = nil)
         @engine.linked do
-          @engine.unlocked { sleep_ms AUDIO_YIELD_MS } while @uploading
-          n = ulaw.bytesize
-          @uploading = true
+          @engine.unlocked { sleep_ms STREAM_YIELD_MS } while @streaming
+          @streaming = true
           begin
-            @central.audio_begin(n)
-            i = 0
-            while i < n
-              @engine.unlocked { sleep_ms AUDIO_YIELD_MS } if i > 0
-              @central.audio_chunk(ulaw.byteslice(i, AUDIO_CHUNK))
-              i += AUDIO_CHUNK
+            when_speaker_is_free { @central.stream_open(text) }
+            coder = Adpcm.new
+            at = 0
+            room = 0
+            while (part = @engine.unlocked { yield at }) && !part.empty?
+              data = @engine.unlocked { coder.encode(part) }
+              room = wait_for_room(data.bytesize, room)
+              room = pushed(@central.stream_push(data))
+              at += part.bytesize
+              @engine.unlocked { sleep_ms STREAM_YIELD_MS }
             end
-            @central.audio_play(text)
+            @central.stream_finish
           ensure
-            @uploading = false
+            @streaming = false
           end
-          @engine.unlocked { sleep_ms((n / 8) + AUDIO_TAIL_MS + AUDIO_MARGIN_MS) }
-          limit = @central.audio_done_timeout_ms(n)
-          waited = 0
-          until @central.audio_done?
-            raise TimeoutError, "<audio_done> timeout" if waited >= limit
-            @engine.unlocked { sleep_ms AUDIO_POLL_MS }
-            waited += AUDIO_POLL_MS
-          end
+          wait_until_quiet
         end
         nil
       end
@@ -131,6 +132,25 @@ module StackChan
         end
       end
 
+      def tell(text)
+        @engine.linked do
+          when_speaker_is_free { @central.call_front(:say, [text]) }
+          wait_until_quiet
+          line = @central.call_front(:voice, [])[0].to_s
+          spoken = line.start_with?("<voice:done")
+          @log.call("tell #{line.chomp}") unless spoken
+          record(:tell, last_say: text) if spoken
+          spoken
+        end
+      end
+
+      def play(path, title = nil)
+        v = voice
+        stream(title) { |at| v.music(path, at, STREAM_PART) }
+        record(:play)
+        "OK play=#{title || path}"
+      end
+
       def chat(text, speak: true)
         v = voice
         @engine.linked do
@@ -139,9 +159,9 @@ module StackChan
           record(:chat, last_heard: text)
           if reply
             @engine.reply_handlers.each { |h| h.call(self, reply) }
-            say(reply) if speak
-          elsif speak && @fallback_audio
-            speak_audio(@fallback_audio)
+            tell(reply) || say(reply) if speak
+          elsif speak
+            tell(THINKING)
           end
           reply
         end
@@ -153,16 +173,42 @@ module StackChan
         lines
       end
 
-      def prime(phrase)
-        return nil unless @voice
-        @fallback_audio = @voice.synthesize(phrase)
-      end
-
       private
 
       def voice
         raise ArgumentError, "no voice: say and chat need synthesize and respond" unless @voice
         @voice
+      end
+
+      def when_speaker_is_free
+        waited = 0
+        until yield
+          raise DeviceError, "the speaker is in use" if waited >= SPEAKER_LIMIT_MS
+          @engine.unlocked { sleep_ms STREAM_WAIT_MS }
+          waited += STREAM_WAIT_MS
+        end
+      end
+
+      def wait_for_room(bytes, room)
+        return room if room >= bytes
+        while (room = pushed(@central.stream_push(""))) < bytes
+          @engine.unlocked { sleep_ms STREAM_WAIT_MS }
+        end
+        room
+      end
+
+      def pushed(room)
+        raise DeviceError, "the robot closed the stream" if room < 0
+        room
+      end
+
+      def wait_until_quiet
+        waited = 0
+        while @central.sounding?
+          raise TimeoutError, "sound did not end" if waited >= SOUND_LIMIT_MS
+          @engine.unlocked { sleep_ms SOUND_POLL_MS }
+          waited += SOUND_POLL_MS
+        end
       end
 
       def step(now, level)

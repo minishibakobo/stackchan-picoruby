@@ -132,16 +132,11 @@ class FakeRobotServo
 end
 
 class FakeRobotSpeaker
-  attr_reader :played
-  attr_accessor :volume_db
+  attr_accessor :volume_db, :rate
 
   def initialize
-    @played = []
     @volume_db = 0
-  end
-
-  def play_ulaw(bytes)
-    @played << bytes
+    @rate = 8000
   end
 end
 
@@ -152,7 +147,8 @@ end
 
 class LoggingRemote < StackChan::Robot::Remote
   def initialize(dispatcher, remote_handlers: {}, speaker: nil, head: nil, log:)
-    super(dispatcher, remote_handlers: remote_handlers, speaker: speaker, head: head)
+    super(dispatcher, remote_handlers: remote_handlers, speaker: speaker, head: head,
+                      voice: speaker && StackChan::Robot::Voice.new(speaker))
     @log = log
   end
 
@@ -175,6 +171,10 @@ class FakeRobotRadio < FakeRadio
     ] }]
   end
 
+  def self.streamed(*clips)
+    clips.map { |clip| StackChan::Controller::Adpcm.new.encode(clip) }
+  end
+
   attr_reader :rx_frames, :display, :led, :speaker, :remote, :dispatcher, :touches_calls
 
   def initialize(services: FakeRobotRadio.gatt_services, conn_handle: 1, target: :fake_target)
@@ -189,6 +189,9 @@ class FakeRobotRadio < FakeRadio
     @pitch   = FakeRobotServo.new(StackChan::Robot::Head::SERVO_PITCH_ZERO)
     @head    = StackChan::Robot::Head.new(@yaw, @pitch)
     @speaker = FakeRobotSpeaker.new
+    StackchanStream.reset
+    StackchanVoice.reset
+    StackchanVoice.result = StackchanVoice::DONE
     @dispatcher = RobotTables.dispatcher(display: @display, led: @led, stdout: NullSink.new,
                                           head: @head, speaker: @speaker)
     @remote = LoggingRemote.new(@dispatcher, speaker: @speaker, head: @head, log: @rx_frames)
@@ -226,7 +229,6 @@ class FakeRobotRadio < FakeRadio
       @touches_calls += 1 if value.include?("touches")
       return true if before_drx_write(value) == :drop
       reply = @responder.feed(value)
-      @remote.perform_audio_play
       DRbBle.chunks(reply, 20).each { |chunk| schedule_notification(DTX, chunk) }
       return true
     end

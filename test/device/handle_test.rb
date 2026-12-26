@@ -94,10 +94,11 @@ class HandleTest < Picotest::Test
     assert_equal "やあ", via_handle.calls.find { |c| c.first == :draw_text }.last[2]
   end
 
-  def test_say_ready_is_whether_a_speaker_is_present
-    assert_false @r.say_ready?
-    with = RobotTables.dispatcher(display: @display, led: @led, stdout: @stdout, speaker: Object.new)
-    assert_true with.robot_handle.say_ready?
+  def test_say_asks_the_front_to_speak
+    front = Object.new
+    front.define_singleton_method(:say) { |s| "said #{s}" }
+    @r.remote = front
+    assert_equal "said やあ", @r.say("やあ")
   end
 
   def test_blink_closes_the_current_face_eyes_now

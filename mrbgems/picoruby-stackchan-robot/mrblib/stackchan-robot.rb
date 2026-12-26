@@ -56,6 +56,7 @@ module StackChan
       )
       remote = Remote.new(dispatcher, remote_handlers: @remote_handlers, speaker: speaker, head: head,
                           voice: speaker && Voice.new(speaker))
+      dispatcher.robot_handle.remote = remote
       ticker = Ticker.new(
         display: display, led: led, touch: touch, dispatcher: dispatcher, remote: remote,
         touch_handlers: @touch_handlers, periodic: @periodic

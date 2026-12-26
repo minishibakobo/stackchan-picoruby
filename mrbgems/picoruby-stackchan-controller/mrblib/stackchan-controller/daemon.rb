@@ -3,7 +3,6 @@ module StackChan
     class Daemon
       TICK_MS = 250
       TOUCH_ZONE_NAMES = { 0 => :back, 1 => :right, 2 => :left }
-      FALLBACK_CHAT_PHRASE = "ちょっと考え中みたい"
       LISTEN_CAP = 16
       CONNECTED_LINE = "Connected; dRuby pair bound"
 
@@ -76,11 +75,6 @@ module StackChan
         DRb.start_service("druby://#{@host}:#{@port}", self)
         @server_task    = DRb.thread
         start_tick
-        begin
-          @session.prime(FALLBACK_CHAT_PHRASE)
-        rescue StandardError => e
-          log "fallback priming failed: #{e.class}: #{e.message}"
-        end
         log "listening on druby://#{@host}:#{@port}"
         self
       end

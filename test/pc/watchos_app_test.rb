@@ -118,7 +118,7 @@ class WatchosAppTest < Picotest::Test
     WatchosApp.__send__(:speak_audio, "7f7f")
     assert_equal ["OK speak_audio bytes=2"], @lines
     assert_equal [], @radio.rx_frames
-    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
+    assert_equal FakeRobotRadio.streamed("\x7f\x7f"), StackchanStream.played
   end
 
   def passing_bridge_lines

@@ -43,6 +43,25 @@ class StackchanLedTest < Picotest::Test
     assert_equal [1, 1, 1], px[StackchanLed::RIGHT_RANGE.first]
   end
 
+  def test_restore_puts_back_what_a_glow_covered
+    @led.animate_side(:left, 7, 8, 9, :solid)
+    @led.glow(1, 2, 3)
+    assert_equal [1, 2, 3], @py32.last_pixels[StackchanLed::LEFT_RANGE.first]
+    assert_equal [1, 2, 3], @py32.last_pixels[StackchanLed::RIGHT_RANGE.last]
+    @led.restore
+    assert_equal [7, 8, 9], @py32.last_pixels[StackchanLed::LEFT_RANGE.first]
+    assert_equal [0, 0, 0], @py32.last_pixels[StackchanLed::RIGHT_RANGE.last]
+  end
+
+  def test_restore_goes_on_with_a_blink
+    @led.animate_side(:both, 9, 9, 9, :blink)
+    @led.tick(0)
+    @led.glow(1, 2, 3)
+    @led.restore
+    @led.tick(100)
+    assert_equal [9, 9, 9], @py32.last_pixels[StackchanLed::LEFT_RANGE.first]
+  end
+
   def test_animate_side_off_blanks_the_half
     @led.animate_side(:left, 9, 9, 9, :solid)
     @led.animate_side(:left, 9, 9, 9, :off)

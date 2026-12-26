@@ -33,6 +33,10 @@ class TickerTest < Picotest::Test
     end
   end
 
+  class RateSpeaker
+    attr_accessor :rate
+  end
+
   def setup
     @display    = FakeDisplay.new
     @led        = FakeLed.new
@@ -49,6 +53,22 @@ class TickerTest < Picotest::Test
       remote: remote,
       touch_handlers: touch_handlers, periodic: periodic
     )
+  end
+
+  def test_the_led_animation_waits_while_a_sound_moves_the_lights
+    StackchanStream.reset
+    speaker = RateSpeaker.new
+    voice = StackChan::Robot::Voice.new(speaker)
+    remote = StackChan::Robot::Remote.new(@dispatcher, speaker: speaker, voice: voice)
+    t = ticker(remote: remote)
+    remote.stream_open
+    StackchanStream.level = 60
+    t.tick(1000)
+    assert_equal [], led_ticks
+    assert_equal 1, @led.calls.select { |c| c.first == :glow }.size
+    remote.stream_finish
+    t.tick(1100)
+    assert_equal [1100], led_ticks
   end
 
   def led_ticks

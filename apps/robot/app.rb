@@ -22,9 +22,9 @@ StackChan.robot do |bot|
   bot.face_index "0" => :neutral, "1" => :smile, "2" => :joy,
                  "3" => :surprised, "4" => :sad, "5" => :angry
 
-  bot.on_touch(:back)  { |r| r.face(:surprised); r.led(:both,  [0, 60, 0], flash: 300) }
-  bot.on_touch(:right) { |r| r.face(:angry);     r.led(:right, [60, 0, 0], flash: 300) }
-  bot.on_touch(:left)  { |r| r.face(:sad);       r.led(:left,  [0, 0, 60], flash: 300) }
+  bot.on_touch(:back)  { |r| r.face(:surprised); r.led(:both,  [0, 60, 0], flash: 300); r.say("わっ、びっくりした。") }
+  bot.on_touch(:right) { |r| r.face(:angry);     r.led(:right, [60, 0, 0], flash: 300); r.say("もう、おこるよ。") }
+  bot.on_touch(:left)  { |r| r.face(:sad);       r.led(:left,  [0, 0, 60], flash: 300); r.say("そこはさみしいな。") }
 
   bot.every(5000) { |r| r.blink(150) }
 

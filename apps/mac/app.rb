@@ -32,6 +32,14 @@ App = StackChan.controller do |c|
     s.say(a.text, gain: a.float("gain"), rate: a.int("rate"))
   end
 
+  c.action(:tell) do |s, a|
+    s.tell(a.text) ? "OK tell" : "NG tell: the robot cannot read it"
+  end
+
+  c.action(:play) do |s, a|
+    s.play(a[0], a[1])
+  end
+
   c.action(:chat, flags: ["no-speak"]) do |s, a|
     reply = s.chat(a.text, speak: !a.flag?("no-speak"))
     reply ? "reply=#{reply}" : "reply=(none)"

@@ -5,9 +5,6 @@ module StackChan
       POLLING_UNIT_MS           = 20
       ACK_TIMEOUT_MS            = 3_000
       SUBSCRIBE_SETTLE_MS       = 200
-      AUDIO_DONE_TIMEOUT_MIN_MS = 30_000
-      AUDIO_DONE_TIMEOUT_MAX_MS = 180_000
-      AUDIO_DONE_BASE_MS        = 3_300
       SUBSCRIBE_ENABLE          = "\x01\x00"
       DRB_URI                   = "drbble://stackchan"
 
@@ -89,36 +86,29 @@ module StackChan
         remote_call { remote.touches }
       end
 
-      def audio_begin(n)
+      def stream_open(text = nil)
         raise ConnectionError, "not connected" unless @connected
-        remote_call { remote.audio_begin(n) }
+        remote_call { remote.stream_open(text) }
       end
 
-      def audio_chunk(bytes)
+      def stream_push(bytes)
         raise ConnectionError, "not connected" unless @connected
-        remote_call { remote.audio_chunk(bytes) }
+        remote_call { remote.stream_push(bytes) }
       end
 
-      def audio_play(text = nil)
+      def stream_finish
         raise ConnectionError, "not connected" unless @connected
-        remote_call { remote.audio_play(text) }
+        remote_call { remote.stream_finish }
+      end
+
+      def sounding?
+        raise ConnectionError, "not connected" unless @connected
+        remote_call { remote.sounding }
       end
 
       def amp_volume(db)
         raise ConnectionError, "not connected" unless @connected
         remote_call { remote.amp_volume(db) }
-      end
-
-      def audio_done?
-        raise ConnectionError, "not connected" unless @connected
-        remote_call { remote.audio_done }
-      end
-
-      def audio_done_timeout_ms(n)
-        ms = AUDIO_DONE_BASE_MS + (n * 6 / 5)
-        return AUDIO_DONE_TIMEOUT_MIN_MS if ms < AUDIO_DONE_TIMEOUT_MIN_MS
-        return AUDIO_DONE_TIMEOUT_MAX_MS if ms > AUDIO_DONE_TIMEOUT_MAX_MS
-        ms
       end
 
       def drain

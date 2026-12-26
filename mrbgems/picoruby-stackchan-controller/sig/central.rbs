@@ -16,10 +16,10 @@ module StackChan
       interface _Front
         def command: (Hash[String, String] frame) -> Array[String]
         def touches: () -> Array[Integer]?
-        def audio_begin: (Integer n) -> untyped
-        def audio_chunk: (String? bytes) -> untyped
-        def audio_play: (?String? text) -> untyped
-        def audio_done: () -> bool
+        def stream_open: (?String? text) -> bool
+        def stream_push: (String bytes) -> Integer
+        def stream_finish: () -> bool
+        def sounding: () -> bool
         def amp_volume: (untyped db) -> untyped
       end
 
@@ -27,9 +27,6 @@ module StackChan
       POLLING_UNIT_MS: Integer
       ACK_TIMEOUT_MS: Integer
       SUBSCRIBE_SETTLE_MS: Integer
-      AUDIO_DONE_TIMEOUT_MIN_MS: Integer
-      AUDIO_DONE_TIMEOUT_MAX_MS: Integer
-      AUDIO_DONE_BASE_MS: Integer
       SUBSCRIBE_ENABLE: String
       DRB_URI: String
 
@@ -62,11 +59,10 @@ module StackChan
       def send: () { (SendBuilder) -> void } -> self
       def raw_send: (String frame) -> self
       def keepalive: () -> Array[Integer]?
-      def audio_begin: (Integer n) -> untyped
-      def audio_chunk: (String? bytes) -> untyped
-      def audio_play: (?String? text) -> untyped
-      def audio_done?: () -> bool
-      def audio_done_timeout_ms: (Integer n) -> Integer
+      def stream_open: (?String? text) -> bool
+      def stream_push: (String bytes) -> Integer
+      def stream_finish: () -> bool
+      def sounding?: () -> bool
       def amp_volume: (untyped db) -> untyped
       def drain: () -> void
       def remote: () -> _Front

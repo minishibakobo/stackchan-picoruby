@@ -5,21 +5,33 @@ module StackchanVoice
   UNREAD = 3
   FAILED = 4
 
-  @state = IDLE
-  @said = []
+  def self.reset
+    @state = IDLE
+    @said = []
+    @loudness = []
+    @result = WORKING
+  end
 
   def self.said = @said
+  def self.loudness = @loudness
   def self.state = @state
   def self.state=(s)
     @state = s
   end
 
-  def self.start(text)
+  def self.result=(s)
+    @result = s
+  end
+
+  def self.start(text, permille)
     return false if @state == WORKING
     @said << text
-    @state = WORKING
+    @loudness << permille
+    @state = @result
     true
   end
 
-  def self.report = "state:#{@state}"
+  def self.report = "#{%w[idle working done unread failed][@state]},error:"
+
+  reset
 end

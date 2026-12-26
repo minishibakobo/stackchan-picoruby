@@ -99,7 +99,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 118,
+      "line": 151,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",
@@ -111,7 +111,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 208,
+      "line": 241,
       "column": 47,
       "severity": "error",
       "rule": "call.argument-type-mismatch",
@@ -124,7 +124,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 250,
+      "line": 283,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",
@@ -136,7 +136,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/daemon.rb",
-      "line": 255,
+      "line": 249,
       "column": 34,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -160,7 +160,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/session.rb",
-      "line": 77,
+      "line": 78,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",
@@ -352,5 +352,16 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     }
   ],
+  "stats": {
+    "target_files": 141,
+    "rbs_classes_total": 1192,
+    "rbs_classes_project_sig": 52,
+    "rbs_classes_bundled": 1140,
+    "rbs_attribution_available": true,
+    "gem_walk_classes": 0,
+    "gem_walk_gems": 0,
+    "wall_seconds": 13.380925999954343,
+    "peak_rss_bytes": 250740736
+  },
   "fail_on": "error"
 }

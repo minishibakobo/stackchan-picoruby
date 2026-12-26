@@ -24,6 +24,10 @@ class SessionTest < Picotest::Test
       @audio
     end
 
+    def music(path, at, count)
+      path.byteslice(at, count).to_s
+    end
+
     def respond(_text, _state)
       @respond_calls += 1
       @token_sizes << [:respond, @token.size]
@@ -34,8 +38,8 @@ class SessionTest < Picotest::Test
   end
 
   class PlayLoggingRemote < LoggingRemote
-    def audio_play(text = nil)
-      @log << "audio_play"
+    def stream_open(text = nil)
+      @log << "stream_open"
       super
     end
   end
@@ -65,6 +69,8 @@ class SessionTest < Picotest::Test
     StackChan.controller do |c|
       c.action(:face) { |s, a| s.face(a[0].to_sym); "OK face=#{a[0]}" }
       c.action(:say) { |s, a| s.say(a[0]) }
+      c.action(:tell) { |s, a| s.tell(a[0]) }
+      c.action(:play) { |s, a| s.play(a[0], a[1]) }
       c.action(:chat, flags: ["no-speak"]) { |s, a| s.chat(a[0], speak: !a.flag?("no-speak")) }
     end.declared
   end
@@ -230,35 +236,86 @@ class SessionTest < Picotest::Test
     assert_equal :held, @link.state
   end
 
-  def test_say_hands_the_audio_over_druby_and_waits_out_the_playback
+  def test_say_streams_the_audio_and_waits_until_it_has_sounded
     face("neutral")
-    FakeClock.sleeps.clear
+    StackchanStream.hold
+    polls = 0
+    held = -> { polls += 1; StackchanStream.release if polls == 3 }
+    @radio.define_singleton_method(:before_drx_write) { |value| held.call if value.include?("sounding"); :continue }
     assert_equal "OK say bytes=400", say("hello")[:out]
-    assert_equal [400], @radio.speaker.played.map(&:bytesize)
-    assert_equal 1050, FakeClock.sleeps.last
+    assert_equal 3, polls
+    assert_equal FakeRobotRadio.streamed(AUDIO), StackchanStream.played
     assert_equal [[:synthesize, 1]], @voice.token_sizes
+  end
+
+  def test_a_sound_longer_than_the_ring_waits_for_room_and_loses_nothing
+    face("neutral")
+    StackchanStream.stall
+    asked = 0
+    @radio.define_singleton_method(:before_drx_write) do |value|
+      asked += 1 if value.include?("stream_push")
+      StackchanStream.drain if asked % 25 == 0
+      :continue
+    end
+    clip = "\x7f\x20" * 60_000
+    assert_equal "OK play=曲", @daemon.act(:play, [clip, "曲"])[:out]
+    assert_equal FakeRobotRadio.streamed(clip), StackchanStream.played
+  end
+
+  def test_a_speaker_that_stays_in_use_is_an_error
+    face("neutral")
+    StackchanStream.open
+    assert_equal({ status: :error, out: nil, message: "the speaker is in use" }, say("hello"))
+    assert_equal 1, token.size
+  end
+
+  def test_tell_has_the_robot_speak_by_itself
+    face("neutral")
+    assert_equal true, @daemon.act(:tell, ["やあ"])[:out]
+    assert_equal ["やあ"], StackchanVoice.said
+    assert_equal [], StackchanStream.played
+    assert_equal [], @voice.token_sizes
+  end
+
+  def test_a_reply_is_spoken_by_the_robot_itself
+    chat("hi", speak: true)
+    assert_equal ["hello"], StackchanVoice.said
+    assert_equal [], StackchanStream.played
+  end
+
+  def test_a_reply_the_robot_cannot_read_is_streamed_instead
+    build
+    StackchanVoice.result = StackchanVoice::UNREAD
+    chat("hi", speak: true)
+    assert_equal FakeRobotRadio.streamed(AUDIO), StackchanStream.played
+  end
+
+  def test_no_reply_is_told_as_thinking
+    build(voice: StubVoice.new(reply: nil))
+    chat("hi", speak: true)
+    assert_equal [StackChan::Controller::Session::THINKING], StackchanVoice.said
   end
 
   def test_say_hands_its_subtitle_to_the_robot_with_the_clip
     build(radio: PlayLoggingRadio)
     face("neutral")
     say("hello")
-    assert_equal ["<F:0>\n", "audio_play", "<text:hello>\n"], @radio.rx_frames
+    assert_equal ["<F:0>\n", "stream_open", "<text:hello>\n"], @radio.rx_frames
   end
 
   def test_speak_audio_with_a_subtitle_shows_it_when_the_clip_starts
     build(radio: PlayLoggingRadio)
     face("neutral")
     assert_equal "OK speak_audio bytes=2", @daemon.act(:speak_audio, "7f7f やっほー")[:out]
-    assert_equal ["<F:0>\n", "audio_play", "<text:やっほー>\n"], @radio.rx_frames
-    assert_equal ["\x7f\x7f"], @radio.speaker.played
+    assert_equal ["<F:0>\n", "stream_open", "<text:やっほー>\n"], @radio.rx_frames
+    assert_equal FakeRobotRadio.streamed("\x7f\x7f"), StackchanStream.played
   end
 
   def test_speak_audio_without_a_subtitle_shows_none
     build(radio: PlayLoggingRadio)
     face("neutral")
     @daemon.act(:speak_audio, "7f7f")
-    assert_equal ["<F:0>\n", "audio_play"], @radio.rx_frames
+    assert_equal ["<F:0>\n", "stream_open"], @radio.rx_frames
   end
 
   def test_a_handler_whose_link_is_replaced_while_it_waits_for_the_voice_stops_writing

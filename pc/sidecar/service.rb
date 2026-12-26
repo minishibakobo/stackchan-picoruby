@@ -12,6 +12,10 @@ module StackchanSidecar
       @mind.respond(prompt, ctx)
     end
 
+    def music(path, at, count)
+      Ulaw.encode_pcm(Wav.samples(path, at, count), DEFAULT_GAIN)
+    end
+
     def synthesize(text, gain = nil, rate = nil)
       Ulaw.encode_pcm(@say.pcm(text, rate), gain || DEFAULT_GAIN)
     rescue Say::Error, Wav::FormatError => e
@@ -93,6 +97,27 @@ module StackchanSidecar
                            "ch=#{fmt[:channels]} rate=#{fmt[:sample_rate]} bits=#{fmt[:bits]}"
       end
       data
+    end
+
+    def self.samples(path, at, count)
+      File.open(path, "rb") do |f|
+        head = f.read(12).to_s
+        raise FormatError, "not a WAVE file" unless head.byteslice(0, 4) == "RIFF" && head.byteslice(8, 4) == "WAVE"
+        pos = 12
+        while (chunk = f.read(8)) && chunk.bytesize == 8
+          size = u32le(chunk, 4)
+          pos += 8
+          if chunk.byteslice(0, 4) == "data"
+            left = size - at * 2
+            return "" if left <= 0
+            f.seek(pos + at * 2)
+            return f.read(left < count * 2 ? left : count * 2).to_s
+          end
+          pos += size + (size % 2)
+          f.seek(pos)
+        end
+        raise FormatError, "no data chunk"
+      end
     end
 
     def self.u16le(s, off)

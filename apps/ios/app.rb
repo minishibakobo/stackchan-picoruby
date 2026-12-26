@@ -59,7 +59,8 @@ App = StackChan.controller do |c|
 
   c.action(:chat, label: "Chat") do |s, a|
     reply = s.chat(a.text, speak: false)
-    reply ? "speak=#{reply}" : "reply=(none)"
+    next "reply=(none)" unless reply
+    s.tell(reply) ? "reply=#{reply}" : "speak=#{reply}"
   end
 
   c.action(:auto_start, label: "Auto start") { |s, _a| auto.start(s) }

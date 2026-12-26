@@ -10,6 +10,7 @@ module StackChan
         @touch          = touch
         @dispatcher     = dispatcher
         @remote         = remote
+        @motion         = SoundMotion.new(display: display, led: led, dispatcher: dispatcher, remote: remote)
         @touch_handlers = touch_handlers
         @periodic       = periodic
         @periodic_due   = []
@@ -29,7 +30,7 @@ module StackChan
         end
         if due?(@led_at, now_ms, LED_PERIOD_MS)
           @led_at = now_ms
-          @led.tick(now_ms)
+          @led.tick(now_ms) unless @motion.tick(now_ms)
         end
         reopen_eyes(now_ms)
         run_periodic(now_ms)

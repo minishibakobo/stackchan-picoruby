@@ -5,11 +5,10 @@ module StackChan
         def send: () { (SendBuilder) -> void } -> untyped
         def raw_send: (String frame) -> untyped
         def last_detail_frame: () -> String?
-        def audio_begin: (Integer n) -> untyped
-        def audio_chunk: (String? bytes) -> untyped
-        def audio_play: (?String? text) -> untyped
-        def audio_done?: () -> bool
-        def audio_done_timeout_ms: (Integer n) -> Integer
+        def stream_open: (?String? text) -> bool
+        def stream_push: (String bytes) -> Integer
+        def stream_finish: () -> bool
+        def sounding?: () -> bool
         def call_front: (Symbol msg, Array[untyped] args) -> untyped
         def amp_volume: (untyped db) -> untyped
       end
@@ -22,14 +21,17 @@ module StackChan
 
       interface _Voice
         def synthesize: (String text, ?untyped gain, ?untyped rate) -> String?
+        def music: (String path, Integer at, Integer count) -> String?
         def respond: (String text, Hash[Symbol, String?] heard) -> String?
       end
 
-      AUDIO_CHUNK: Integer
-      AUDIO_POLL_MS: Integer
-      AUDIO_TAIL_MS: Integer
-      AUDIO_MARGIN_MS: Integer
-      AUDIO_YIELD_MS: Integer
+      STREAM_PART: Integer
+      STREAM_YIELD_MS: Integer
+      STREAM_WAIT_MS: Integer
+      SOUND_POLL_MS: Integer
+      SPEAKER_LIMIT_MS: Integer
+      SOUND_LIMIT_MS: Integer
+      THINKING: String
       AMP_STEP_DB: Integer
       AMP_MIN_DB: Integer
 
@@ -38,9 +40,8 @@ module StackChan
       @voice: _Voice?
       @log: ^(String) -> void
       @state: Hash[Symbol, String?]
-      @fallback_audio: String?
       @voice_gain: untyped
-      @uploading: bool
+      @streaming: bool
 
       attr_reader state: Hash[Symbol, String?]
       attr_accessor voice_gain: untyped
@@ -75,14 +76,20 @@ module StackChan
       def read_pos: () -> Calibration::position
       def text: (String s, ?face: Symbol | Integer | nil) -> nil
       def speak_audio: (String ulaw, ?String? text) -> nil
+      def stream: (?String? text) { (Integer at) -> String? } -> nil
+      def tell: (String text) -> bool
+      def play: (String path, ?String? title) -> String
       def say: (String text, ?gain: untyped, ?rate: untyped) -> String
       def chat: (String text, ?speak: bool) -> String?
       def remote: (Symbol | String msg, *untyped args) -> untyped
-      def prime: (String phrase) -> String?
 
       private
 
       def voice: () -> _Voice
+      def when_speaker_is_free: () { () -> untyped } -> void
+      def wait_for_room: (Integer bytes, Integer room) -> Integer
+      def pushed: (Integer room) -> Integer
+      def wait_until_quiet: () -> void
       def step: (untyped now, Symbol level) -> untyped
       def record: (Symbol action, ?Hash[Symbol, String?] extras) -> void
     end

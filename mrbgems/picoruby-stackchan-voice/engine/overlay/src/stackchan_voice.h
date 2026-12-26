@@ -13,7 +13,7 @@ enum {
 #ifdef __cplusplus
 extern "C" {
 #endif
-bool stackchan_voice_start(const char *text);
+bool stackchan_voice_start(const char *text, int permille);
 int stackchan_voice_state(void);
 const char *stackchan_voice_report(void);
 #ifdef __cplusplus

@@ -30,6 +30,10 @@ class StackchanLed
       apply_immediately
     end
 
+    def restore
+      set(@r, @g, @b, @mode)
+    end
+
     def tick(now_ms)
       return unless dynamic?
       @phase_start_ms ||= now_ms
@@ -124,6 +128,17 @@ class StackchanLed
     end_ms = Machine.uptime_us / 1000 + duration_ms
     @flash_left_until = end_ms unless side == :right
     @flash_right_until = end_ms unless side == :left
+    self
+  end
+
+  def glow(r, g, b)
+    fill_range(LEFT_RANGE.first, RIGHT_RANGE.last, r, g, b)
+    show
+  end
+
+  def restore
+    left_animator.restore
+    right_animator.restore
     self
   end
 

@@ -48,6 +48,18 @@ class SidecarServiceTest < Picotest::Test
     assert_equal [["やあ", 220]], say.calls
   end
 
+  def test_music_reads_a_wav_file_part_by_part
+    path = "/tmp/stackchan-sidecar-music-test.wav"
+    pcm = [1000, -2000, 3000, -4000, 5000].pack("s<*")
+    File.open(path, "wb") do |f|
+      f.write("RIFF" + [0].pack("V") + "WAVE" + "fmt " + [16, 1, 1, 8000, 16000, 2, 16].pack("VvvVVvv") +
+              "FLLR" + [6].pack("V") + "\0" * 6 + "data" + [pcm.bytesize].pack("V") + pcm)
+    end
+    parts = [0, 2, 4, 6].map { |at| service.music(path, at, 2) }
+    want = StackchanSidecar::Ulaw.encode_pcm(pcm, StackchanSidecar::DEFAULT_GAIN)
+    assert_equal [want.byteslice(0, 2), want.byteslice(2, 2), want.byteslice(4, 1), ""], parts
+  end
+
   def test_synthesize_answers_nil_when_say_or_the_wav_fails
     [StackchanSidecar::Say::Error.new("say failed"),
      StackchanSidecar::Wav::FormatError.new("no data chunk")].each do |error|

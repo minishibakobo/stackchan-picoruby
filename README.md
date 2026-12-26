@@ -45,8 +45,9 @@ key-value vocabulary that the FrameParser in the
 `mrbgems/picoruby-stackchan-protocol` gem reads, and the reply is the lines
 the robot answers with.
 
-Audio is a sequence of dRuby calls: `audio_begin`, `audio_chunk` (2048 bytes
-each), `audio_play` with the clip's subtitle, then polling `audio_done`.
+Sound made on the controller is streamed with dRuby calls: `stream_open` with a
+subtitle, `stream_push` for each part, `stream_finish`, then polling `sounding`.
+`say` sends a text, and the robot synthesizes the speech itself.
 
 ## Code layout
 
@@ -359,6 +360,8 @@ pc/stackchan-pico/bin/stackchan led both red solid       # side: left|right|both
 pc/stackchan-pico/bin/stackchan servo --yaw-left 50 --pitch-up 30 --time 500
 pc/stackchan-pico/bin/stackchan torque on                # off lets you move the head by hand
 pc/stackchan-pico/bin/stackchan say "ぼくスタックチャンだよ"   # speaks + shows subtitle on LCD (first 19 chars)
+pc/stackchan-pico/bin/stackchan tell "今日は良い天気です。"  # the robot's own voice
+pc/stackchan-pico/bin/stackchan play song.mp3            # streams a sound file
 pc/stackchan-pico/bin/stackchan chat "おはよう"          # Apple Foundation Model reply + face + subtitle
 pc/stackchan-pico/bin/stackchan amp_volume -6            # robot amp volume in dB (0 to -96); down / up move 3 dB
 pc/stackchan-pico/bin/stackchan voice_gain 0.04          # sample gain for speech synthesized on the Mac (0 to 1)
@@ -472,18 +475,30 @@ pc/stackchan-pico/bin/stackchan calibrate --samples 5 --format ruby   # full 5-p
 
 ## Audio path
 
-macOS synthesizes speech with `say`, converts 8 kHz mono PCM to G.711 mu-law,
-and sends it to the robot as dRuby calls over BLE.
+Sound reaches the speaker in two ways.
 
-The PC side calls `audio_begin(N)` (N = mu-law byte count), sends the bytes with
-`audio_chunk` in 2048-byte calls, and calls `audio_play(text)`, which reserves the
-playback and returns. On its next link-loop tick the robot starts a task that
-plays the buffer, and the link loop keeps answering dRuby calls and moving the
-head while it plays. The robot draws `text`, the clip's subtitle, as that clip
-starts. A clip that arrives during playback plays after the
-current one; only the newest waiting clip is kept, with its subtitle. The PC waits `N / 8` ms plus 1 s, then
-asks `audio_done` every 500 ms until it answers true, for at most
-`3300 + N × 6 / 5` ms clamped to 30-180 s.
+**Streamed from outside.** `stackchan say` (macOS `say`), `stackchan play FILE`
+(any file `afconvert` reads) and the iPhone's Speak (AVSpeech) make 8 kHz mono
+mu-law on the controller. The controller turns each part of 4096 samples into
+2048 bytes of 4-bit IMA ADPCM and sends it with `stream_push`, which answers how
+many bytes the robot's 32 KB ring still has room for; the controller waits when
+a part does not fit. The robot starts to play once 4096 bytes (1 s) are there or
+the stream is finished, and goes on while more arrives, so a sound has no
+longest length. When the ring runs dry it plays silence, counts it in
+`late` and starts again at 2048 bytes. A sender that stays away for 5 s ends the
+sound. `stackchan remote stream` answers the counts of the last stream.
+
+**Made by the robot.** `stackchan tell TEXT`, the replies of `stackchan chat`
+and of the iPhone's Chat, and `r.say` in the robot app send or hold only the
+text. The robot reads it with kana-c-mini and synthesizes it with Koyori-TTS
+Nano at 24 kHz. A text with a word the dictionary lacks is not spoken; `chat`
+then streams the reply in the controller's voice. `stackchan remote voice`
+answers what the last text took.
+
+Both run on one FreeRTOS task on core 1, so the link, the face and the head go
+on meanwhile, and only one of them sounds at a time: the other is refused until
+the speaker is free. While either sounds, the mouth and the LEDs follow its
+loudness.
 
 The AW88298 Class-D amplifier requires its boost rail (SY7088, via AW9523) and
 its 1.8 V digital rail (AXP2101 ALDO1) powered at cold-boot. The I2S link uses

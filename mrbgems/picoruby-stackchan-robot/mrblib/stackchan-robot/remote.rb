@@ -2,7 +2,7 @@ module StackChan
   class Robot
     class Remote
       BUILT_INS = [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
-                   :selftest, :touches, :audio_begin, :audio_chunk, :audio_play, :audio_done,
+                   :selftest, :touches, :stream_open, :stream_push, :stream_finish, :stream, :sounding,
                    :servo_health, :amp_volume, :memory, :say, :voice]
 
       TOUCH_QUEUE_CAP = 16
@@ -22,10 +22,6 @@ module StackChan
         @head         = head
         @voice        = voice
         @touch_queue  = []
-        @audio_buf    = String.new
-        @audio_text   = nil
-        @audio_pending = false
-        @player       = nil
         names = remote_handlers.keys
         i = 0
         while i < names.size
@@ -109,33 +105,40 @@ module StackChan
         zones
       end
 
-      def audio_begin(n)
-        @audio_buf = String.new
-        @audio_text = nil
-        @audio_pending = false
-        true
-      end
-
-      def audio_chunk(bytes)
-        @audio_buf << bytes
-        @audio_buf.bytesize
-      end
-
-      def audio_play(text = nil)
-        @audio_text = text
-        @audio_pending = true
-        true
-      end
-
-      def audio_done
-        !@audio_pending && !playing?
-      end
-
-      def say(s)
+      def say(s, loudness = nil)
         voice = @voice
-        return false if voice.nil? || @audio_pending || playing? || !voice.say(s)
+        return false if voice.nil? || !voice.say(s, loudness)
         text(s)
         true
+      end
+
+      def stream_open(shown = nil)
+        voice = @voice
+        return false if voice.nil? || !voice.open_stream
+        text(shown) if shown
+        true
+      end
+
+      def stream_push(bytes)
+        StackchanStream.push(bytes)
+      end
+
+      def stream_finish
+        StackchanStream.finish
+      end
+
+      def stream
+        lines = Lines.new
+        lines.write(@voice ? "<stream:#{@voice.stream_report}>\n" : "?\n")
+        lines
+      end
+
+      def sound_level
+        @voice.level
+      end
+
+      def sounding
+        !@voice.nil? && @voice.busy?
       end
 
       def voice
@@ -165,34 +168,7 @@ module StackChan
         lines
       end
 
-      def perform_audio_play
-        player = @player
-        if player && player.status == :DORMANT
-          player.close
-          @player = nil
-        end
-        if @audio_pending && !playing? && !speaking?
-          @audio_pending = false
-          clip = @audio_buf
-          shown = @audio_text
-          @audio_text = nil
-          speaker = @speaker
-          text(shown) if shown
-          @player = Task.new { speaker.play_ulaw(clip) } if speaker && clip.bytesize > 0
-        end
-        playing? || speaking?
-      end
-
       private
-
-      def speaking?
-        !@voice.nil? && @voice.busy?
-      end
-
-      def playing?
-        player = @player
-        !player.nil? && player.status != :DORMANT
-      end
 
       def define_handler(name, handler)
         return if respond_to?(name, true)

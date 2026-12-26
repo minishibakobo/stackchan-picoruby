@@ -303,12 +303,12 @@ class ControllerDslTest < Picotest::Test
   def test_speak_audio_takes_hex
     assert_equal "OK speak_audio bytes=2", @app.__send__(:speak_audio, "7f7f")[:out]
     assert_equal [], @radio.rx_frames
-    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
+    assert_equal FakeRobotRadio.streamed("\x7f\x7f"), StackchanStream.played
   end
 
   def test_speak_audio_takes_raw_bytes
     assert_equal :ok, @app.act(:speak_audio, ["\x01 \xff"])[:status]
-    assert_equal [[0x01, 0x20, 0xff]], @radio.speaker.played.map(&:bytes)
+    assert_equal FakeRobotRadio.streamed("\x01 \xff"), StackchanStream.played
   end
 
   def settle
@@ -338,9 +338,9 @@ class ControllerDslTest < Picotest::Test
 
     def write_value_of_characteristic_without_response(conn_handle, handle, value)
       frames = rx_frames.size
-      @order << :begin if value.include?("audio_begin")
-      @order << :chunk if value.include?("audio_chunk")
-      @order << :play if value.include?("audio_play")
+      @order << :begin if value.include?("stream_open")
+      @order << :chunk if value.include?("stream_push")
+      @order << :play if value.include?("stream_finish")
       ok = super
       @order << :command if rx_frames.size > frames
       ok
@@ -349,7 +349,7 @@ class ControllerDslTest < Picotest::Test
 
   class DropOnChunkRadio < OrderRadio
     def before_drx_write(value)
-      return :continue if @dropped_once || !value.include?("audio_chunk")
+      return :continue if @dropped_once || !value.include?("stream_push")
       @dropped_once = true
       drop_link(event: true)
       :drop
@@ -357,7 +357,7 @@ class ControllerDslTest < Picotest::Test
   end
 
   def clip_hex(byte, chunks)
-    byte * (StackChan::Controller::Session::AUDIO_CHUNK * chunks)
+    byte * (StackChan::Controller::Session::STREAM_PART * chunks)
   end
 
   def wait_audio
@@ -374,7 +374,7 @@ class ControllerDslTest < Picotest::Test
     wait_audio
     @app.results("")
     assert_equal ["=1", "OK speak_audio bytes=2"], @lines
-    assert_equal [[0x7f, 0x7f]], @radio.speaker.played.map(&:bytes)
+    assert_equal FakeRobotRadio.streamed("\x7f\x7f"), StackchanStream.played
   end
 
   def test_play_audio_is_not_an_action
@@ -384,7 +384,7 @@ class ControllerDslTest < Picotest::Test
     assert_equal ["=2", "error: unknown action: play_audio"], @lines
   end
 
-  def test_a_command_from_another_task_goes_between_audio_chunks
+  def test_a_command_from_another_task_goes_between_stream_parts
     @app = wire(app, radio: OrderRadio.new)
     @app.__send__(:connect, "")
     session = @daemon.session
@@ -402,8 +402,9 @@ class ControllerDslTest < Picotest::Test
     @app.later("1 speak_audio #{clip_hex('7f', 2)}")
     @app.later("2 speak_audio #{clip_hex('01', 2)}")
     wait_audio
-    assert_equal [:begin, :chunk, :chunk, :play, :begin, :chunk, :chunk, :play], @radio.order.select { |o| o != :command }
-    assert_equal [0x7f, 0x01], @radio.speaker.played.map { |clip| clip.bytes.first }
+    order = @radio.order.select { |o| o == :begin || o == :play }
+    assert_equal [:begin, :play, :begin, :play], order
+    assert_equal FakeRobotRadio.streamed("\x7f" * 8192, "\x01" * 8192), StackchanStream.played
   end
 
   def test_a_clip_whose_link_drops_while_it_is_sent_does_not_hold_back_the_next_clip
@@ -411,9 +412,11 @@ class ControllerDslTest < Picotest::Test
     @app.__send__(:connect, "")
     @app.later("1 speak_audio #{clip_hex('7f', 2)}")
     wait_audio
+    StackchanStream.stop
+    StackchanStream.played.clear
     @app.later("2 speak_audio #{clip_hex('01', 2)}")
     wait_audio
-    assert_equal [0x01], @radio.speaker.played.map { |clip| clip.bytes.first }
+    assert_equal FakeRobotRadio.streamed("\x01" * 8192), StackchanStream.played
   end
 
   def test_later_prints_nothing_and_results_prints_the_finished_action_once
@@ -605,7 +608,7 @@ class ControllerDslTest < Picotest::Test
 
   def test_speak_audio_takes_raw_bytes_even_when_they_look_like_hex
     assert_equal "OK speak_audio bytes=4", @app.act(:speak_audio, ["7f7f"])[:out]
-    assert_equal [[0x37, 0x66, 0x37, 0x66]], @radio.speaker.played.map(&:bytes)
+    assert_equal FakeRobotRadio.streamed("7f7f"), StackchanStream.played
   end
 
   def test_speak_audio_from_the_bridge_that_is_not_hex_is_an_error

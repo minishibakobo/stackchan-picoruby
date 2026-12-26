@@ -98,14 +98,21 @@ class IosAppTest < Picotest::Test
     results
   end
 
-  def test_chat_answers_the_reply_as_a_speak_line_and_leaves_the_subtitle_to_the_speech
+  def test_chat_has_the_robot_speak_the_reply_itself
     FoundationModel::Session.choice = { "say" => "やっほー", "face" => "smile" }
-    assert_equal ok("speak=やっほー"), @daemon.act("chat", "元気？")
-    assert_equal ["<F:1>\n"], @radio.rx_frames
-    assert_equal [], @radio.speaker.played
+    assert_equal ok("reply=やっほー"), @daemon.act("chat", "元気？")
+    assert_equal ["<F:1>\n", "<text:やっほー>\n"], @radio.rx_frames
+    assert_equal ["やっほー"], StackchanVoice.said
+    assert_equal [], StackchanStream.played
     assert_equal [["元気？", 10_000]], FoundationModel::Session.prompts
     mind = StackChan::Controller::Mind
     assert_equal [mind::PERSONA + mind::BODY_NOTE], FoundationModel::Session.instructions
+  end
+
+  def test_a_reply_the_robot_cannot_read_becomes_a_speak_line
+    StackchanVoice.result = StackchanVoice::UNREAD
+    FoundationModel::Session.choice = { "say" => "検知", "face" => "smile" }
+    assert_equal ok("speak=検知"), @daemon.act("chat", "元気？")
   end
 
   def test_chat_without_a_reply_answers_reply_none
@@ -150,7 +157,7 @@ class IosAppTest < Picotest::Test
     shown = @radio.rx_frames.rindex("<F:1>\n")
     assert_equal "<F:2>\n", @radio.rx_frames[shown + 1]
     assert_equal false, @radio.rx_frames.any? { |f| f.include?("こんにちは") }
-    assert_equal [], @radio.speaker.played
+    assert_equal [], StackchanStream.played
   end
 
   def test_a_head_touch_becomes_the_next_prompt
@@ -261,7 +268,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
     IosApp.__send__(:speak_audio, "7f00ff")
     assert_equal ["OK speak_audio bytes=3"], @lines
     assert_equal [], @radio.rx_frames
-    assert_equal [[0x7f, 0x00, 0xff]], @radio.speaker.played.map(&:bytes)
+    assert_equal FakeRobotRadio.streamed("\x7f\x00\xff"), StackchanStream.played
   end
 
   def passing_bridge_lines

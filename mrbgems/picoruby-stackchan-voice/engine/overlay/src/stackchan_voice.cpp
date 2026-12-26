@@ -31,6 +31,7 @@ Desk *desk;
 koyori::Voice *voice;
 std::atomic<int> state{STACKCHAN_VOICE_IDLE};
 char problem[48];
+koyori::Controls controls;
 
 struct Timing {
   int64_t started, queued_until, in_write;
@@ -41,6 +42,7 @@ bool speak(const int16_t *samples, int count) {
   const int64_t before = stackchan_voice_port_now_us();
   if (!timing.samples) timing.first_ms = int((before - timing.started) / 1000);
   if (timing.queued_until && before > timing.queued_until) timing.late++;
+  stackchan_sound_heard(samples, count);
   if (!stackchan_voice_port_write(samples, count)) return false;
   timing.in_write += stackchan_voice_port_now_us() - before;
   timing.queued_until = std::max(timing.queued_until, before) + int64_t(count) * 1000000 / koyori::sampleRate;
@@ -51,8 +53,10 @@ bool speak(const int16_t *samples, int count) {
 bool rest() {
   static const int16_t silence[128] = {};
   timing.queued_until = 0;
-  for (int i = 0; i < silentBlocks; i++)
+  for (int i = 0; i < silentBlocks; i++) {
+    stackchan_sound_heard(silence, 128);
     if (!stackchan_voice_port_write(silence, 128)) return false;
+  }
   return true;
 }
 
@@ -75,7 +79,7 @@ int say() {
       limit -= pieceStep;
       bytes = kana_chunk(rest_of_text, limit);
     }
-    if (!voice->play(speak)) return fail(voice->error().c_str());
+    if (!voice->play(speak, controls)) return fail(voice->error().c_str());
     const int64_t before = stackchan_voice_port_now_us();
     if (!rest()) return fail("i2s");
     timing.in_write += stackchan_voice_port_now_us() - before;
@@ -89,6 +93,7 @@ void job() {
   problem[0] = 0;
   timing.started = stackchan_voice_port_now_us();
   const int result = say();
+  stackchan_sound_over();
   timing.spent_ms = int((stackchan_voice_port_now_us() - timing.started - timing.in_write) / 1000);
   stackchan_voice_port_memory(&timing.stack_free, &timing.internal_free, &timing.internal_least);
   state = result;
@@ -107,13 +112,14 @@ bool open() {
 }
 }
 
-bool stackchan_voice_start(const char *text) {
+bool stackchan_voice_start(const char *text, int permille) {
   if (state == STACKCHAN_VOICE_WORKING || strlen(text) >= textBytes) return false;
   if (!open()) {
     state = fail("memory");
     return false;
   }
   strcpy(desk->text, text);
+  controls.gain = permille / 1000.f;
   state = STACKCHAN_VOICE_WORKING;
   if (stackchan_voice_port_run(job)) return true;
   state = fail("task");
