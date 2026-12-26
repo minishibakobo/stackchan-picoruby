@@ -112,7 +112,7 @@ bool
 stackchan_camera_port_spawn(void (*job)(void))
 {
   camera_job = job;
-  return xTaskCreatePinnedToCoreWithCaps(camera_main, "camera", CAMERA_STACK_BYTES, NULL, tskIDLE_PRIORITY, NULL,
+  return xTaskCreatePinnedToCoreWithCaps(camera_main, "camera", CAMERA_STACK_BYTES, NULL, tskIDLE_PRIORITY + 1, NULL,
                                          CAMERA_CORE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
 }
 

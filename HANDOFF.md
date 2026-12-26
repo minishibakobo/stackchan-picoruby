@@ -51,6 +51,12 @@ QEMU lacks two instructions the echo canceller is made of (`recip0.s` and
 `EE.FFT.*`), so `r2p2:qemu_check` opens and closes it and never runs it. The first
 sound it cancels is on the robot; `stackchan remote hear_set aec 0` leaves it out.
 
+Opened by hand in QEMU, beyond what the gate runs: I2S accepts the full-duplex settings, the ear task
+keeps 4884 of its 6144 bytes with no sound to work on, and a camera whose sensor does not answer fails,
+stops and starts again without losing internal RAM. With I2S, the ear, the echo canceller and the camera
+task opened, `internal_least` is 166 KB; that is without BLE and without the camera's frames. By the
+disassembly, the canceller needs at most about 1.6 KB of the ear task's stack.
+
 The Mac daemon and sidecar run from this checkout through
 `~/Applications/StackchanPico.app` and launchd. Run `pc:up` after a change of
 the controller.
@@ -94,8 +100,8 @@ cause on the host or in QEMU.
 7. `hear_set barge 1`: the robot alone for ten minutes never cuts itself; a person
    cuts it within 0.6 s. `leak`, `over_echo` and `over_noise` move the threshold.
 8. `talk`, then a conversation with interruptions.
-9. Camera: `photo`, `look`, start and stop twenty times, a photo while the robot
-   speaks (`late:0`), then `watch`. If the head turns away from what moves, the sign
+9. Camera: `photo` (`remote camera` answers `init_ms` under 1000), `look`, start and stop twenty
+   times, a photo while the robot speaks (`late:0`), then `watch`. If the head turns away from what moves, the sign
    in `apps/robot/app.rb` changes (an app write).
 10. The iOS app on the iPhone 16e: Speak, `Play a file…`, Stop, Chat, Auto, Listen,
     Look, Watch.

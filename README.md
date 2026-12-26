@@ -332,6 +332,14 @@ does not treat MRUBY_CONFIG as a dependency of objects it has already built:
 with one build directory, whichever config ran last keeps what the other
 left, and every suite fails with `uninitialized constant Picotest`.
 
+Let [ccache](https://ccache.dev) keep the objects, so that a build from nothing reuses them. `CC` is for
+the host VMs, and `IDF_CCACHE_ENABLE`, ESP-IDF's own switch, for the firmware, picoruby and the QEMU gate.
+On Linux `CC="ccache gcc"`:
+
+```bash
+export CC="ccache clang" IDF_CCACHE_ENABLE=1
+```
+
 ### Optional
 
 `minishibakobo/rb-corebluetooth-mac` gives a Bash-callable BLE central for ad-hoc

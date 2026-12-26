@@ -1,7 +1,8 @@
 MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.toolchain('gcc')
 
-  conf.cc.command = "xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-gcc"
+  ccache = ENV['IDF_CCACHE_ENABLE'] == '1' ? 'ccache ' : ''
+  conf.cc.command = "#{ccache}xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-gcc"
   conf.linker.command = "xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-ld"
   conf.archiver.command = "xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-ar"
 

@@ -26,9 +26,9 @@ paths:
 - **音に合わせた動き（`SoundMotion`）**: 割り込みがDMAに入れたPCMの大きさを、DMAに溜まる分だけ遅らせて`StackchanStream.level`（0〜100、最近の最大に対する比）に出し、`Ticker`が口とLEDを動かす。鳴り終わると元の顔と光に戻す。
 - **声の音量**: Koyoriは最大振幅で合成するので、`Voice::LOUDNESS`（千分率）で絞る。
 - **I2S（`ports/esp32/stackchan_line.c`）**: 録音と再生を1回の`i2s_new_channel`で48 kHzで開き、閉じない。声（24 kHz）とstream（8 kHz）は`stackchan_voice_port_write`が48 kHzに直す。DMAのbufferは割り込みの中で埋め、再生のringが空なら無音を入れる。鳴らした音と録った音はbufferの番号で置き、番号が同じなら同じ時刻になる（`src/stackchan_duplex.c`）。`picoruby-i2s`は同じI2S_NUM_1を使うので、robotでは開かない。
-- **耳（`src/stackchan_ear.c`）**: core 1の専用taskが、録音から自分の声を消し（`aec/`のesp-sr）、話し声を判定し（`src/stackchan_barge.c`）、ADPCMでPSRAMに溜める。優先度は耳、声、カメラの順。I2Cに触るのはVMだけなので、ES7210の開始と停止はRuby（`Ear`）が行う。
+- **耳（`src/stackchan_ear.c`）**: core 1の専用taskが、録音から自分の声を消し（`aec/`のesp-sr）、話し声を判定し（`src/stackchan_barge.c`）、ADPCMでPSRAMに溜める。優先度は耳3、声2、カメラ1。I2Cに触るのはVMだけなので、ES7210の開始と停止はRuby（`Ear`）が行う。
 - **esp-srとFFT**: `aec/mrbgem.rake`が必要なobjectだけをsha256で固定して取得し、`libmruby.a`に入れる。この中の`recip0.s`とFFTのSIMD命令（`EE.FFT.*`）をQEMUは持たないため、QEMUで確かめるのは準備と片付け（`StackchanAec.rehearse`）までで、反響を消す計算は実機でしか動かない。
-- **カメラ（`mrbgems/picoruby-stackchan-camera`）**: 撮影の順番と縮小はgemのC、esp32-cameraの呼び出しは`idf/stackchan_camera`のIDF component。R2P2-ESP32は`R2P2_EXTRA_COMPONENT_DIRS`でこれを受け取る。設定は`build_config/camera.sdkconfig`、版は`acceptance/lock.yml`の`components`で照合する。sensorのresetはAW9523のP1_0。動きは縮小画像2枚を`StackchanAot.motion`で比べる。
+- **カメラ（`mrbgems/picoruby-stackchan-camera`）**: 撮影の順番と縮小はgemのC、esp32-cameraの呼び出しは`idf/stackchan_camera`のIDF component。R2P2-ESP32は`R2P2_EXTRA_COMPONENT_DIRS`でこれを受け取る。設定は`build_config/camera.sdkconfig`、版は`acceptance/lock.yml`の`components`で照合する。sensorのresetはAW9523のP1_0。taskの優先度は1にする。idleと同じ0では、I2Cの1回ごとに次のtick（10 ms）まで起きず、その間I2Cのlockを放さない。約250回の書き込みをESP32のQEMUで測ると、0で約3秒、VMのI2Cは最長2.3秒止まり、1で0.11秒と0.07秒。動きは縮小画像2枚を`StackchanAot.motion`で比べる。
 - **Robot app（`apps/robot/app.rb`）**: `require`列と`StackChan.robot do |bot| … end.run` 1つだけのDSLファイル。`$`・トップレベル`@`・定数は置かない。
 - **Robot engine（`mrbgems/picoruby-stackchan-robot`）**: `Robot#run`は`serve(Boot, Peripheral)`で、`sleep_ms 5000`→boot→`sleep_ms 3000`→peripheral→`on_boot`→advertiseの順に進み戻らない（順序は`test/device/robot_run_test.rb`が固定）。class bodyでdevice定数（`ILI9342`/`I2C`/`BLE`等）を読まない。例外は`peripheral.rb`の`< BLE`のみで、host device suiteはこの1ファイルを読まない。
 

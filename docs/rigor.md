@@ -76,6 +76,10 @@ Not false positives:
 also the mechanism by which a picoruby bump becomes a `rigor:check` diff — a renamed method or a
 changed return type shows up here rather than in a grep.
 
+`tools/rigor.rb` pins `rbs` at `RBS_VERSION` beside rigor, because rigor takes any version from 3.0
+up. From 4.3.0 `rbs` declares `Kernel#trap`, and so does picoruby-machine's `signal.rbs`; 88 classes
+then fail to build and read `Dynamic[top]`.
+
 Two constraints on that list:
 
 - **Never point it at the whole `mrbgems` tree.** picoruby reimplements parts of the stdlib, so
