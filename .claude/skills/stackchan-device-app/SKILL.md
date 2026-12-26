@@ -13,20 +13,18 @@ allowed-tools:
 # CoreS3 Robot App Workflow
 
 Execute the requested sub-workflow from `$ARGUMENTS` (default: `iterate`, default `SRC=apps/robot/app.rb`).
-Run `mkdir -p /tmp/stackchan-picoruby-debug` first and set `set -o pipefail` in every command piped to `tee` so `bin/picorake`'s real exit code is preserved.
+Run `mkdir -p /tmp/stackchan-picoruby-debug` first. Send each command as its own call with its output redirected to the log, judge by its exit code, then `grep` the log for the lines that matter.
 
 ## Sub-workflows
 
 ### `iterate` (default: upload → reset → boot capture → reset → panic check)
 1. Upload autostart payload:
    ```sh
-   set -o pipefail
-   bin/picorake r2p2:upload_appmrb SRC=${SRC:-apps/robot/app.rb} 2>&1 | tee /tmp/stackchan-picoruby-debug/upload-app.log
+   bin/picorake r2p2:upload_appmrb SRC=${SRC:-apps/robot/app.rb} > /tmp/stackchan-picoruby-debug/upload-app.log 2>&1
    ```
 2. Reset and wait for cold-boot + BLE advertising:
    ```sh
-   set -o pipefail
-   bin/picorake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset.log && sleep 15
+   bin/picorake r2p2:reset > /tmp/stackchan-picoruby-debug/reset.log 2>&1 && sleep 15
    ```
 3. Capture boot log via PTY (never raw `cat /dev/cu.usbmodem*`):
    ```sh
@@ -34,8 +32,7 @@ Run `mkdir -p /tmp/stackchan-picoruby-debug` first and set `set -o pipefail` in 
    ```
 4. Reset again (closing capture leaves the chip in ROM download mode, not advertising):
    ```sh
-   set -o pipefail
-   bin/picorake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset-post.log && sleep 15
+   bin/picorake r2p2:reset > /tmp/stackchan-picoruby-debug/reset-post.log 2>&1 && sleep 15
    ```
 5. Read `/tmp/stackchan-picoruby-debug/boot.log` and check for `[application] LCD cold-boot done (torque-OFF idle)`, `HCI WORKING — advertising`, `Guru Meditation Error`, `LoadError`, `NameError`, `Rebooting...`.
 
@@ -46,8 +43,7 @@ Run steps 1 and 2 of `iterate`.
 - Autostart payload (`/home/app.mrb`): step 1 of `iterate`.
 - Non-autostart helper (`DST=` set):
   ```sh
-  set -o pipefail
-  bin/picorake r2p2:upload_mrb SRC=${SRC} DST=${DST} 2>&1 | tee /tmp/stackchan-picoruby-debug/upload-helper.log
+  bin/picorake r2p2:upload_mrb SRC=${SRC} DST=${DST} > /tmp/stackchan-picoruby-debug/upload-helper.log 2>&1
   ```
   `upload_mrb` cannot wipe storage without destroying `/home/app.mrb`; on a board running autostart, run `wipe` → helper `upload` → autostart `upload` → `reset`.
 
@@ -56,8 +52,7 @@ Run `wipe`, then steps 1 and 2 of `iterate`. If still failing after two rounds, 
 
 ### `wipe`
 ```sh
-set -o pipefail
-bin/picorake r2p2:wipe_storage 2>&1 | tee /tmp/stackchan-picoruby-debug/wipe.log
+bin/picorake r2p2:wipe_storage > /tmp/stackchan-picoruby-debug/wipe.log 2>&1
 ```
 Pass marker: `Erase operation completed successfully`. No settle sleep required before upload.
 
@@ -67,8 +62,7 @@ Run step 2 of `iterate`.
 ### `ble-smoke`
 Never run a serial monitor concurrently (opening the port resets the board).
 ```sh
-set -o pipefail
-FACE=${FACE:-joy} bin/picorake r2p2:ble_control_smoke 2>&1 | tee /tmp/stackchan-picoruby-debug/ble-smoke-${FACE:-joy}.log
+FACE=${FACE:-joy} bin/picorake r2p2:ble_control_smoke > /tmp/stackchan-picoruby-debug/ble-smoke-${FACE:-joy}.log 2>&1
 ```
 Add `COLOR=`, `MODE=` or `SIDE=` only when the request names a value: an empty one overrides the default.
 Pass marker: `[smoke] PASS` (report line verbatim).

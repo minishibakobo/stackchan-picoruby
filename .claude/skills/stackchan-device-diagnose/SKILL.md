@@ -14,7 +14,7 @@ allowed-tools:
 # CoreS3 Diagnostics & Crash Analysis
 
 Execute the requested mode from `$ARGUMENTS` (default: `boot-verify`).
-Run `mkdir -p /tmp/stackchan-picoruby-debug` first and use `set -o pipefail` on every pipeline.
+Run `mkdir -p /tmp/stackchan-picoruby-debug` first. Send each command as its own call with its output redirected to the log, judge by its exit code, then `grep` the log for the lines that matter.
 
 ## Modes
 
@@ -33,15 +33,13 @@ bin/capture-with-pty 25 ${LOG:-/tmp/stackchan-picoruby-debug/boot.log} bin/picor
 ```
 Always follow capture with a reset so the chip is not left in ROM download mode (enumerated on USB without BLE advertising):
 ```sh
-set -o pipefail
-bin/picorake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset-after-capture.log && sleep 15
+bin/picorake r2p2:reset > /tmp/stackchan-picoruby-debug/reset-after-capture.log 2>&1 && sleep 15
 ```
 
 ### `boot-verify` (reset → capture → reset → marker & panic check)
 1. Reset:
    ```sh
-   set -o pipefail
-   bin/picorake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset.log && sleep 15
+   bin/picorake r2p2:reset > /tmp/stackchan-picoruby-debug/reset.log 2>&1 && sleep 15
    ```
 2. Run `capture` (includes post-capture reset).
 3. Inspect the log from the first anomaly onward for:
@@ -57,7 +55,7 @@ bin/picorake r2p2:reset 2>&1 | tee /tmp/stackchan-picoruby-debug/reset-after-cap
 3. Resolve symbols against the built ELF:
    ```sh
    source "${ESP_IDF_EXPORT:-$HOME/esp/esp-idf-v5.5.4/export.sh}" >/dev/null
-   xtensa-esp32s3-elf-addr2line -pfiaC -e vendor/R2P2-ESP32/build/R2P2-ESP32.elf <addresses> | tee /tmp/stackchan-picoruby-debug/crash-analyze.log
+   xtensa-esp32s3-elf-addr2line -pfiaC -e vendor/R2P2-ESP32/build/R2P2-ESP32.elf <addresses> > /tmp/stackchan-picoruby-debug/crash-analyze.log
    ```
 4. Tag each resolved frame as `mruby` / `NimBLE` / `esp-idf` / `FreeRTOS` / `app`.
 

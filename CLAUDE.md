@@ -43,7 +43,7 @@ bin/picorake r2p2:qemu_check                 # 実機に触れずQEMUでboot・g
 |---|---|---|---|
 | ロジック | 素のclass・DSL・VM上の実行 | すべて | `bin/picorake test`と`bin/picorake test:host`が全件pass。Apple appは`stackchan-apple-simulator`の合格基準 |
 | Mac・iPhoneとロボットの通信 | Mac常駐とiPhone appが本物のBLEでロボットに命令を届け、応答を受け取る | `pc/`・`apps/mac`・`apps/ios`・controller gem・`build_config/darwin-*`・`vendor/R2P2-darwin`・repoの配置 | Macは`pc:vm_build`→`pc:app_bundle`→`pc:up`の後、`pc/stackchan-pico/bin/stackchan`の`status`が`ble_connected=true`、`face`が`OK face=`、`selftest`と`remote stack_free`がacceptanceと同じ基準（`acceptance/runner.rb`の`DETAIL`と`STACK_FLOOR`）を満たす。iPhoneは`bin/picorake acceptance:darwin`（ロック解除したiPhoneと有効な署名証明書が要る） |
-| 物理出力 | 液晶・スピーカー・サーボが実際に出す | firmware・robot側のgemとapp・BLE link・ハードウェア | `r2p2:qemu_check`の後に`/stackchan-device-acceptance`。最後の4つの質問には人が答える |
+| 物理出力 | 液晶・スピーカー・サーボが実際に出す | firmware・robot側のgemとapp・BLE link・ハードウェア | `r2p2:qemu_check`の後に`/stackchan-device-acceptance`。最後の4つの質問にはClaudeがカメラと録音で答え、音割れと画面に写らないものだけ人に聞く |
 
 ## ドキュメント・知識の配置
 

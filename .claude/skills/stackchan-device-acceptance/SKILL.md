@@ -15,25 +15,34 @@ Prerequisites: CoreS3 connected on USB, Mac Bluetooth granted to `~/Applications
 
 1. **Check board & lock**: run `bin/picorake r2p2:boards` and verify the CoreS3 serial is present and unlocked.
 2. **`acceptance:deploy`** (firmware write — run ONCE per report when the pinned firmware is not yet on the board):
-   Delegate to a **haiku subagent (foreground)** so main context stays clean and `device_guard.sh` allows it:
-   ```sh
-   mkdir -p /tmp/stackchan-picoruby-debug
-   set -o pipefail
-   bin/picorake acceptance:deploy 2>&1 | tee /tmp/stackchan-picoruby-debug/acceptance-deploy.log; echo "picorake exit=$?"
-   ```
-   Require the subagent to report `picorake exit` and the `[acceptance] verdict:` line verbatim. This pins every tree, runs `r2p2:setup` and `r2p2:build_flash` (behind `r2p2:qemu_check`), sends the app, verifies flash identity, and boots.
+   Delegate to a **haiku subagent** so main context stays clean and `device_guard.sh` allows it. It sends each command as its own call, no pipe or `tee`:
+   1. `bin/picorake r2p2:boards`, `git status -sb`, and Read this file and `acceptance/lock.yml`, so the facts an auto-mode check asks for are already on screen.
+   2. In the background, once:
+      ```sh
+      bin/picorake acceptance:deploy > /tmp/stackchan-picoruby-debug/acceptance-deploy.log 2>&1
+      ```
+      An auto-mode pause is not a denial: follow its message and resend the same command once.
+   3. `grep` the log for `[acceptance]`, `PASS` and `FAIL`; read the tail only on failure.
+
+   Require the subagent to report the exit code and the `[acceptance] verdict:` line verbatim. This pins every tree, runs `r2p2:setup` and `r2p2:build_flash` (behind `r2p2:qemu_check`), sends the app, verifies flash identity, and boots.
 3. **`acceptance:app`** (when only the app changed — never touches firmware):
-   Delegate to a **haiku subagent (foreground)**:
+   Delegate to a **haiku subagent** the same way:
    ```sh
-   mkdir -p /tmp/stackchan-picoruby-debug
-   set -o pipefail
-   bin/picorake acceptance:app 2>&1 | tee /tmp/stackchan-picoruby-debug/acceptance-app.log; echo "picorake exit=$?"
+   bin/picorake acceptance:app > /tmp/stackchan-picoruby-debug/acceptance-app.log 2>&1
    ```
    Checks pins, boots under QEMU, and only on PASS uploads and resets. Follow with `acceptance:check`.
 4. **`acceptance:check`** (read-only verification from Mac; never writes flash):
-   Claude runs it once, start to finish, in tmux session `stackchan-acceptance`, asks the owner the questions in chat, and types the answers in. Only head touch and judging by eye and ear (servo movement, subtitle integrity, audio gaps/distortion) need the owner, who is at the robot.
-   - Log with `tmux pipe-pane`, not `tee`: a pipe hides the `[y/n]` prompts.
-   - Before starting, tell the owner in chat that a `touch the back of the head` prompt comes a few minutes in with a 30 s window; watch the screen for it.
+   Claude runs it once, start to finish, in tmux session `stackchan-acceptance`, watches the robot through the camera, and types the answers in. The owner does not have to stay or time anything.
+   - Ask the owner for one thing: turn the robot's face to the Mac. Check with one `snapshot`, and start with whatever is in view.
+   - Before starting, run both in the background, and stop both after the verdict:
+     ```sh
+     ~/dev/src/github.com/bash0C7/agent-camera/build/camera burst --count 3600 --interval-ms 500 --device-id <Mac camera id from "camera devices"> > <scratchpad>/burst.json
+     ffmpeg -nostdin -y -f avfoundation -i ":0" -t 1800 -ac 1 <scratchpad>/check-audio.wav > <scratchpad>/check-audio.log 2>&1
+     ```
+     Frames land in `/tmp/agent-camera/<date>/`; tile them with `ffmpeg` and read one sheet. Photos and sound can hold people: keep them under `/tmp`.
+   - Answer from evidence: servo and LED from the frames; subtitle from the frames, or by asking the owner when the screen is out of view; audio gaps by comparing the recording's spectrum with the same text from `say -o`. Distortion is the owner's ear: ask whether it sounded as usual.
+   - Head touch is optional: tell the owner they may touch the back of the head whenever `touch the back of the head` appears.
+   - Log with `tmux pipe-pane`: a pipe hides the `[y/n]` prompts.
    - Do not split the run, resume it part-way, or hold separate listening sessions: it proves that the whole tree works on the robot end to end.
    - Untouched head within 30 s is recorded as not touched and does not block `pass`.
    - Stops before touching the board if `acceptance/lock.yml` firmware pins, firmware inputs, or app inputs diverge from what the board runs.

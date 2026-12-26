@@ -41,9 +41,9 @@ On this Mac the trees are at those shas: the host picotest VM, the firmware
 under QEMU (`r2p2:qemu_check` PASS), the host AOT VM (`bench/aot_ab.rb` equal
 bytes), the Mac VM with `BLE_FAKE=1`, the iOS and watchOS Simulator batches
 and the iOS and watchOS device link checks (`ios:device:check`,
-`watchos:device:check`) all pass. The robot does not carry
-this branch's firmware. It carries `main`'s firmware, and
-its report `acceptance/results/20261219-122601.md` is `verdict: pass`.
+`watchos:device:check`) all pass. The robot carries this branch's firmware
+and app, and its report `acceptance/results/20261226-125221.md` is
+`verdict: pass`.
 `~/Applications/StackchanPico.app` holds this branch's Mac VM (`pc:vm_build`,
 `pc:app_bundle`), and launchd runs the daemon and the sidecar on it; acceptance
 runs `pc:up` on the installed app and builds no VM. The iPhone 16e carries `main`'s iOS app, and React speaks and draws its
@@ -60,9 +60,6 @@ sequence on the iPhone and logs it to `Documents/press.log`; `devicectl`
 launches it only while the iPhone is unlocked.
 
 ## Next
-
-Pass `/stackchan-device-acceptance` on `deps/picoruby-4.1.0`: it flashes the
-branch's firmware once, with the CoreS3 on USB.
 
 Run the iOS Simulator batch (`stackchan-apple-simulator`) again after a restart
 of this Mac: the app builds, but no app, Safari included, launches in its

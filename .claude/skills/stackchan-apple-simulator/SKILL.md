@@ -19,8 +19,7 @@ Verify that `apps/<platform>` (`ios` or `watchos`, from `$ARGUMENTS`) builds and
 1. **Build VM & generate Xcode project**:
    ```sh
    mkdir -p /tmp/stackchan-picoruby-debug
-   set -o pipefail
-   bin/picorake <platform>:lib <platform>:gen 2>&1 | tee /tmp/stackchan-picoruby-debug/<platform>-sim-gen.log
+   bin/picorake <platform>:lib <platform>:gen > /tmp/stackchan-picoruby-debug/<platform>-sim-gen.log 2>&1
    ```
    - Produces Simulator `libmruby.a` under `apps/<platform>/Vendor` and `apps/ios/Stackchan.xcodeproj` or `apps/watchos/WatchStackchan.xcodeproj`.
    - Failure here is a VM/gem/`build_config`/`vendor/R2P2-darwin` failure, not an Xcode failure.
