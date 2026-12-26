@@ -29,6 +29,7 @@ module StackChan
       TOUCH_ZONE_NAMES: Hash[Integer, Symbol]
       FALLBACK_CHAT_PHRASE: String
       LISTEN_CAP: Integer
+      CALLERS: Integer
       CONNECTED_LINE: String
 
       @link: Link
@@ -94,6 +95,7 @@ module StackChan
       def handler: (String what) { () -> void } -> void
       def guarded: (String what) { () -> void } -> void
       def start_tick: () -> _Job
+      def answer: (untyped server) -> _Job
       def log: (String msg) -> void
     end
   end

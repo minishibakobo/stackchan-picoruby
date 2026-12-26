@@ -94,6 +94,22 @@ class LinkTest < Picotest::Test
     assert_equal 1, @radio.connect_and_discover_calls
   end
 
+  def test_an_action_that_thinks_long_after_a_quiet_time_keeps_the_robot
+    @radio.release_after(15_000)
+    t0 = act_frame("<F:2>\n")
+    tick_until(t0 + 12_000)
+    assert_equal :quiet, @link.state
+    @link.act do
+      while FakeClock.now < t0 + 40_000
+        sleep_ms TICK_MS
+        @link.tick(expire: false)
+      end
+    end
+    assert_equal :held, @link.state
+    assert_equal 0, @link.status[:releases]
+    assert_equal 1, @radio.connect_and_discover_calls
+  end
+
   def test_a_keepalive_timeout_on_a_link_not_known_lost_goes_quiet_and_never_reconnects
     t0 = act_frame("<F:2>\n")
     @radio.drop_link(event: false)

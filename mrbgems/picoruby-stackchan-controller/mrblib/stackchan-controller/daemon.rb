@@ -4,6 +4,7 @@ module StackChan
       TICK_MS = 250
       TOUCH_ZONE_NAMES = { 0 => :back, 1 => :right, 2 => :left }
       LISTEN_CAP = 16
+      CALLERS = 2
       CONNECTED_LINE = "Connected; dRuby pair bound"
 
       attr_reader :session, :reply_handlers
@@ -73,7 +74,7 @@ module StackChan
           log "busy: #{e.message}"
         end
         DRb.start_service("druby://#{@host}:#{@port}", self)
-        @server_task    = DRb.thread
+        @server_task    = answer(DRb.primary_server)
         start_tick
         log "listening on druby://#{@host}:#{@port}"
         self
@@ -323,6 +324,16 @@ module StackChan
         @link.lost! if @ble.lost?
       rescue StandardError => e
         log "#{what} #{e.class}: #{e.message}"
+      end
+
+      def answer(server)
+        tasks = []
+        while tasks.size < CALLERS
+          tasks << Task.new(name: "caller #{tasks.size}") do
+            server.accept while server.alive?
+          end
+        end
+        tasks[0]
       end
 
       def start_tick

@@ -1,5 +1,5 @@
 {
-  "stamp": "20261226-161356",
+  "stamp": "20261226-170452",
   "lock": {
     "firmware": {
       "R2P2-ESP32": "b0fe93a01199501d78d546c9a8591a8e914248ff",
@@ -31,14 +31,14 @@
       }
     }
   },
-  "root": "4fe38bc3df426304b00b4740510473b2e44b199e",
+  "root": "8e06f067eb3819bd31b28cb81383b263eee5618a",
   "deploy": {
     "lock_digest": "08a727a36394404d28a4c1f5250a542e5dc139c43ffc508887d264423f65be53",
     "steps": [
       {
         "name": "pin trees",
         "ok": true,
-        "detail": "stackchan-picoruby 4fe38bc, R2P2-ESP32 b0fe93a, 4 cached gems, R2P2-darwin 772f682, picoruby 46078ae"
+        "detail": "stackchan-picoruby 8e06f06, R2P2-ESP32 b0fe93a, 4 cached gems, R2P2-darwin 772f682, picoruby 46078ae"
       },
       {
         "name": "pins hold before setup",
@@ -81,7 +81,7 @@
         "detail": "3 markers, no fault"
       }
     ],
-    "app_root": "4fe38bc3df426304b00b4740510473b2e44b199e"
+    "app_root": "8e06f067eb3819bd31b28cb81383b263eee5618a"
   },
   "check": {
     "steps": [],

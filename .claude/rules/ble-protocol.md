@@ -26,6 +26,7 @@ paths:
 - **位置detailの意味**: `<YL_actual:N,PU_actual:N>`（右向き`<YR_actual:N,PU_actual:N>`）は**受信時点の姿勢**（移動後ではない）。`unknown`=キャリブレーション要。移動後の値には`<read:pos>`（`<yaw_raw:N,pitch_raw:N>`）か次コマンドのdetailを使う。
 - **音**: 外で作った音は`stream_open(字幕)`→`stream_push(4 bitのADPCM 2048B)`を繰り返し→`stream_finish`→`sounding`を300 msごとにpoll（`Session#stream`）。`stream_push`は残りの空きbyte数を返し、入らない時は1 byteも入れず`-1`を返す（空文字を送れば空きだけ聞ける）。合間にほかの命令が入ってよい。`stream_open`と`say`は、声かstreamが鳴っている間は`false`を返し、送る側が空くまで待つ（`when_speaker_is_free`）。8 kHzのADPCMは毎秒4 KBで、`send_chunk`の間隔（180 Bを20 msごと）から決まる毎秒9 KBより小さく保つ。
 - **CLIとController engine**:
+  - Mac daemonは2つのtaskで接続を受ける（`Daemon::CALLERS`）。`say`・`tell`・`play`・`chat`が終わりを待つ間も、別のCLIの命令がlinkの空きに入る。
   - built-in actionは`connect`/`status`/`calibrate`/`speak_audio`/`amp_volume`/`voice_gain`（`Controller::BUILTINS`）。`remote`/`touch`はCLI専用verb（`CLI::BUILTIN_VERBS`）。
   - face名は`angry / joy / neutral / sad / smile / surprised`（`FrameCodec::FACE_INDICES`）。`closed`はBLE indexを持たず`<torque:off>`で出る。
   - exit code: `6`=calibration needed、`7`=verify fail、`8`=busy（別centralが握っているか到達不能、次actionでだけ再接続試行）。
@@ -36,7 +37,7 @@ paths:
 - **周期**: robot link loop 20ms（`LinkLoop::TICK_MS`）、touch/LED poll 50ms（`Ticker`）、Mac daemon 250ms（`Daemon::TICK_MS`）、iOS/watchOS 1s。
 - **Link状態機械（`Link`: `released → held → quiet` / `busy`）**:
   - robotはcentralのMTU交換完了（`0xB5`）から計測し、dRuby pairのCCCD writeとdRuby通信が`release_after`（15s）無ければ切断する。MTU交換しないcentralは通信まで見えない（Apple各OSは必ず交換）。
-  - controllerは最初のactionで接続し`held`、held中だけ1sごとに`touches`を呼ぶkeepalive、最終actionから`c.hold` msで`quiet`（keepalive停止しrobot解放を待つ）。切断packet（`[0x3E,0x01,0x05]`）をdrainで見たら`released`へ。link生存中のACK timeoutはlinkを捨てない。keepalive ACK timeoutで喪失未確認なら`quiet`へ。`touch listen` poll中はhold延長。
+  - controllerは最初のactionで接続し`held`、held中だけ1sごとに`touches`を呼ぶkeepalive、最終actionから`c.hold` msで`quiet`（keepalive停止しrobot解放を待つ）。`quiet`で始まったactionは`held`に戻してから走る（合成やAIの返事を待つ間もkeepaliveが続く）。切断packet（`[0x3E,0x01,0x05]`）をdrainで見たら`released`へ。link生存中のACK timeoutはlinkを捨てない。keepalive ACK timeoutで喪失未確認なら`quiet`へ。`touch listen` poll中はhold延長。
   - connectはdRuby TXのCCCDを要求し、discovery完了前に見つからなければ`ConnectionError`→`busy`（exit 8、`Central#resolve_handles`）。
 - **event drainとthread安全性**:
   - `pop`の結果に関わらず毎tick `_event_popped`を呼ぶ。`BLE#start`はoverrideしない。
