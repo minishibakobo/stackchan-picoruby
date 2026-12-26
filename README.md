@@ -517,8 +517,9 @@ answers what the last text took.
 
 The speech is made with Koyori-TTS Nano (Koyori). A firmware given to others
 carries the terms of the voice, its model and the dictionary with it: see
-"Terms" in c-mrbgem's `examples/koyori/README.md`. This repository holds none of
-them; the build fetches them.
+"Terms" in c-mrbgem's [`examples/koyori`](https://github.com/minishibakobo/c-mrbgem/blob/main/examples/koyori/README.md#terms)
+for the voice and its model, and in its [`examples/kana`](https://github.com/minishibakobo/c-mrbgem/blob/main/examples/kana/README.md#terms)
+for the dictionary. This repository holds none of them; the build fetches them.
 
 Both run on one FreeRTOS task on core 1, so the link, the face and the head go
 on meanwhile, and only one of them sounds at a time: the other is refused until
