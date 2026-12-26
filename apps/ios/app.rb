@@ -66,10 +66,28 @@ App = StackChan.controller do |c|
 
   c.action(:stop, label: "Stop") { |s, _a| s.stop ? "OK stop" : "nothing is playing" }
 
+  c.action(:tell, label: "Speak") { |s, a| s.tell(a.text) ? "OK tell" : "NG tell: the robot did not speak" }
+
   c.action(:chat, label: "Chat") do |s, a|
     reply = s.chat(a.text, speak: false)
-    next "reply=(none)" unless reply
-    s.tell(reply) ? "reply=#{reply}" : "speak=#{reply}"
+    s.tell(reply) if reply
+    "reply=#{reply || '(none)'}"
+  end
+
+  c.action(:look, label: "Look") do |s, _a|
+    reply = s.look(speak: false)
+    s.tell(reply) if reply
+    "reply=#{reply || '(none)'}"
+  end
+
+  c.action(:watch, label: "Watch") { |s, _a| s.watch(60) ? "OK watch=60" : "NG watch" }
+
+  c.action(:listen, label: "Listen") do |s, _a|
+    blocks = s.hear
+    next "nothing was said" unless blocks
+    path = "#{ENV['TMPDIR'] || '/tmp'}/stackchan-heard-#{Machine.board_millis}.wav"
+    File.open(path, "wb") { |f| f.write(StackChan::Controller::Hearing.wav(blocks)) }
+    "heard=#{path}"
   end
 
   c.action(:auto_start, label: "Auto start") { |s, _a| auto.start(s) }
@@ -82,6 +100,10 @@ App = StackChan.controller do |c|
   c.on_touch do |_s, zone|
     auto.touched(zone)
     react.touched(zone)
+  end
+  c.on_tap do |_s, _x, _y|
+    auto.tapped
+    react.tapped
   end
   c.on_reply { |s, _text| s.face(:smile) }
 end

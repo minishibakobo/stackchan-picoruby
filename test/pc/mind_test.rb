@@ -52,6 +52,39 @@ class MindTest < Picotest::Test
     assert_equal want, StackChan::Controller::Mind.situation(ctx)
   end
 
+  def test_situation_says_that_the_screen_was_tapped
+    assert_equal "今の状況:\n- さっき、画面の顔を指でつつかれた", StackChan::Controller::Mind.situation({ last_tap: "10,20" })
+  end
+
+  def test_see_counts_the_faces_and_reads_the_text_and_keeps_no_picture
+    Vision.reset
+    Vision.finds(faces: [{ x: 0.1 }, { x: 0.5 }], text: "Ruby\nKaigi")
+    assert_equal "人の顔が2つ見える。「Ruby Kaigi」という文字が見える", StackChan::Controller::Mind.new.see("jpeg bytes")
+    path, bytes = Vision.seen[0]
+    assert_equal "jpeg bytes", bytes
+    assert_false File.exist?(path)
+  end
+
+  def test_see_shortens_a_long_text
+    Vision.reset
+    Vision.finds(text: "あ" * 200)
+    assert_equal "「#{'あ' * 80}」という文字が見える", StackChan::Controller::Mind.new.see("j")
+  end
+
+  def test_see_is_nil_when_nothing_is_recognised_or_vision_fails
+    Vision.reset
+    assert_nil StackChan::Controller::Mind.new.see("j")
+    Vision.finds(error: Vision::Error.new("no"))
+    saved = $stderr
+    $stderr = Class.new { def write(*) = nil }.new
+    begin
+      assert_nil StackChan::Controller::Mind.new.see("j")
+    ensure
+      $stderr = saved
+    end
+    assert_false File.exist?(Vision.seen.last[0])
+  end
+
   def test_situation_is_empty_without_known_keys_or_a_hash
     assert_equal "", StackChan::Controller::Mind.situation({ last_action: "chat" })
     assert_equal "", StackChan::Controller::Mind.situation(nil)

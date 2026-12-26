@@ -288,7 +288,7 @@ namespace :pc do
   # ad-hoc signature binds to the binary's exact bytes: re-run after every
   # pc:vm_build.
   desc "(re)build the app bundle (STACKCHAN_PICORUBY_APP, default ~/Applications/StackchanPico.app) around the built VM so CoreBluetooth passes macOS TCC"
-  task :app_bundle do
+  task app_bundle: :transcriber do
     vm = File.join(R2P2_DARWIN_ROOT, "build", "host", "bin", "picoruby")
     raise "#{vm} not found — run `bin/picorake pc:vm_build` first" unless File.exist?(vm)
     app = PC_APP
@@ -298,6 +298,13 @@ namespace :pc do
     sh "cp", File.expand_path("pc/stackchan-pico/StackchanPico-Info.plist", __dir__), File.join(app, "Contents", "Info.plist")
     sh "codesign", "--force", "--deep", "-s", "-", "-r=designated => identifier \"com.bash0c7.stackchanpico\"", app
     puts "[pc:app_bundle] #{app} ready"
+  end
+
+  desc "build build/pc/transcribe, the sidecar's Japanese speech recogniser (Speech.framework, on this Mac)"
+  task :transcriber do
+    out = File.expand_path("build/pc/transcribe", __dir__)
+    sh "mkdir", "-p", File.dirname(out)
+    sh "/usr/bin/swiftc", "-O", "-o", out, File.expand_path("pc/sidecar/transcribe/main.swift", __dir__)
   end
 
   desc "(re)start the PC-side backends under launchd. STUB=1 / BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_SIDECAR_PORT= / STACKCHAN_LOGDIR= / NS="

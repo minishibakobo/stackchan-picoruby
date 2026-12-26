@@ -29,7 +29,7 @@ class DeviceGuardTest < Test::Unit::TestCase
       idf.py\ flash
       idf.py\ erase-flash
       esptool.py\ write_flash\ 0x0\ app.bin
-      esptool\ erase_region\ 0x410000\ 0x10000
+      esptool\ erase_region\ 0x910000\ 0x10000
     ].each do |cmd|
       res = run_guard(cmd, agent_id: "sub_1")
       assert_equal 2, res[:code], cmd

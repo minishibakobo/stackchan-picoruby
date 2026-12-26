@@ -22,7 +22,7 @@ MRuby::Build.new("host-aot") do |conf|
   conf.gem core: 'picoruby-bin-picoruby'
 
   conf.gem gemdir: "#{AOT_BUILD}/picoruby-multicore" do |spec|
-    spec.kernel "#{AOT_BUILD}/stackchan_aot.rb", %w[StackchanAot.ulaw_decode StackchanAot.glyph16]
+    spec.kernel "#{AOT_BUILD}/stackchan_aot.rb", %w[StackchanAot.ulaw_decode StackchanAot.glyph16 StackchanAot.motion]
   end
   conf.gem gemdir: "#{AOT_BUILD}/gems/picoruby-stackchan_aot"
 end

@@ -12,7 +12,8 @@ module StackChan
       DC_PIN        = 35
       DUMMY_RST_PIN = 1
       DUMMY_BL_PIN  = 2
-      SPEAKER_SAMPLE_RATE = 8000
+      MCLK_PIN      = 0
+      LINE_RATE     = 48_000
 
       def self.run
         puts ""
@@ -96,6 +97,8 @@ module StackChan
           puts "[boot] si12t init failed: #{e.class}: #{e.message}"
         end
 
+        screen = FT6336.new(i2c)
+
         head = nil
         begin
           servo_uart = UART.new(unit: :ESP32_UART1, txd_pin: 6, rxd_pin: 7, baudrate: 1_000_000)
@@ -111,15 +114,16 @@ module StackChan
 
         speaker = nil
         begin
-          speaker_i2s = I2S.new(sample_rate: SPEAKER_SAMPLE_RATE)
-          speaker = AW88298.new(i2c: i2c, i2s: speaker_i2s)
-          speaker.init_amp(SPEAKER_SAMPLE_RATE)
-          puts "[boot] speaker init OK (AW88298 @ 0x36 + I2S @ #{SPEAKER_SAMPLE_RATE}Hz)"
+          raise IOError, "I2S did not open" unless StackchanEar.open(MCLK_PIN)
+          speaker = AW88298.new(i2c: i2c, i2s: nil, rate: LINE_RATE)
+          speaker.init_amp(LINE_RATE)
+          puts "[boot] speaker init OK (AW88298 @ 0x36 + I2S @ #{LINE_RATE}Hz)"
         rescue => e
           puts "[boot] speaker init failed: #{e.class}: #{e.message}"
         end
 
-        { display: display, led: led, head: head, touch: touch, speaker: speaker }
+        { display: display, led: led, head: head, touch: touch, speaker: speaker, screen: screen, camera: i2c,
+          mic: speaker && ES7210.new(i2c) }
       end
     end
   end

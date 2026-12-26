@@ -173,6 +173,18 @@ class StackchanLedAnimatorTest < Picotest::Test
     assert_equal [lut[0], 0, 0], @py32.last_pixels[StackchanLed::LEFT_RANGE.first]
   end
 
+  def test_a_lamp_stays_lit_over_every_colour_until_it_is_taken_away
+    led = StackchanLed.new(@py32)
+    led.lamp(11, [40, 0, 0])
+    assert_equal [40, 0, 0], @py32.last_pixels[11]
+    led.animate_side(:both, 0, 0, 9, :solid)
+    assert_equal [[0, 0, 9], [40, 0, 0]], @py32.last_pixels[10, 2]
+    led.glow(5, 5, 5)
+    assert_equal [[5, 5, 5], [40, 0, 0]], @py32.last_pixels[10, 2]
+    led.lamp(11, nil)
+    assert_equal [5, 5, 5], @py32.last_pixels[11]
+  end
+
   def test_solid_applies_immediately_without_tick
     a = animator
     a.set(5, 6, 7, :solid)

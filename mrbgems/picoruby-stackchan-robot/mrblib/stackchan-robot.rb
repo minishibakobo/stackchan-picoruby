@@ -19,8 +19,8 @@ module StackChan
       end
     end
 
-    attr_reader :faces, :face_index, :boot_handlers, :touch_handlers,
-                :frame_handlers, :remote_handlers, :periodic
+    attr_reader :faces, :face_index, :boot_handlers, :touch_handlers, :tap_handlers, :motion_handlers,
+                :frame_handlers, :remote_handlers, :periodic, :ear_settings
     attr_accessor :release_after, :speaker_volume_db
 
     def initialize
@@ -28,6 +28,9 @@ module StackChan
       @face_index      = {}
       @boot_handlers   = []
       @touch_handlers  = {}
+      @tap_handlers    = []
+      @motion_handlers = []
+      @ear_settings    = {}
       @frame_handlers  = {}
       @remote_handlers = {}
       @periodic        = []
@@ -49,17 +52,22 @@ module StackChan
       end
     end
 
-    def wire(display:, led:, head: nil, touch: nil, speaker: nil, stdout: $stdout)
+    def wire(display:, led:, head: nil, touch: nil, speaker: nil, screen: nil, camera: nil, mic: nil, stdout: $stdout)
+      screen &&= Screen.new(screen, @tap_handlers)
       dispatcher = Dispatcher.new(
         display: display, led: led, stdout: stdout, head: head, speaker: speaker,
         faces: @faces, face_index: @face_index, frame_handlers: @frame_handlers
       )
+      camera &&= Camera.new(camera, dispatcher: dispatcher, handlers: @motion_handlers,
+                            badge: Badge.new(display: display, led: led, x: 308, colour: 0xF800, lamp: 11, rgb: [40, 0, 0]))
+      ear = mic && Ear.new(mic, settings: @ear_settings,
+                           badge: Badge.new(display: display, led: led, x: 290, colour: 0x001F, lamp: 0, rgb: [0, 0, 40]))
       remote = Remote.new(dispatcher, remote_handlers: @remote_handlers, speaker: speaker, head: head,
-                          voice: speaker && Voice.new(speaker))
+                          voice: speaker && Voice.new, screen: screen, camera: camera, ear: ear)
       dispatcher.robot_handle.remote = remote
       ticker = Ticker.new(
         display: display, led: led, touch: touch, dispatcher: dispatcher, remote: remote,
-        touch_handlers: @touch_handlers, periodic: @periodic
+        screen: screen, camera: camera, ear: ear, touch_handlers: @touch_handlers, periodic: @periodic
       )
       Wiring.new(dispatcher, ticker, remote)
     end
@@ -77,7 +85,8 @@ module StackChan
       peripheral = peripheral_class.new(
         self,
         display: devices[:display], led: devices[:led], head: devices[:head],
-        touch: devices[:touch], speaker: devices[:speaker]
+        touch: devices[:touch], speaker: devices[:speaker], screen: devices[:screen],
+        camera: devices[:camera], mic: devices[:mic]
       )
       run_on_boot(peripheral.robot_handle)
       peripheral.run

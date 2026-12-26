@@ -1,5 +1,6 @@
 class FakeLed
   attr_reader :calls
+  attr_accessor :broken
 
   def initialize
     @calls = []
@@ -17,6 +18,12 @@ class FakeLed
 
   def glow(r, g, b)
     @calls << [:glow, [r, g, b]]
+    self
+  end
+
+  def lamp(index, rgb)
+    raise IOError, "I2C write failed" if @broken
+    @calls << [:lamp, [index, rgb]]
     self
   end
 

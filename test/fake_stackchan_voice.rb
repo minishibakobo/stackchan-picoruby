@@ -2,8 +2,8 @@ module StackchanVoice
   IDLE = 0
   WORKING = 1
   DONE = 2
-  UNREAD = 3
-  FAILED = 4
+  FAILED = 3
+  CUT = 4
 
   def self.reset
     @state = IDLE
@@ -31,7 +31,7 @@ module StackchanVoice
     true
   end
 
-  def self.report = "#{%w[idle working done unread failed][@state]},error:"
+  def self.report = "#{%w[idle working done failed cut][@state]},error:"
 
   reset
 end

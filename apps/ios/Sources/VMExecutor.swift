@@ -15,6 +15,7 @@ final class VMExecutor {
     func start(bootSource: String, onResult: @escaping (String) -> Void) {
         queue.async {
             guard self.vm == nil else { return }
+            setenv("TMPDIR", NSTemporaryDirectory(), 1)
             guard let handle = bootSource.withCString({ vm_open($0) }) else {
                 NSLog("[Stackchan] vm_open returned NULL (app.rb failed to load)")
                 onResult("(VM failed to start — app.rb did not load)")

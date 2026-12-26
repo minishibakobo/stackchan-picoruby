@@ -8,21 +8,29 @@ module StackChan
       SPEAKER_LIMIT_MS    = 15_000
       SOUND_LIMIT_MS      = 120_000
       THINKING            = "ちょっと考え中みたい"
+      PHOTO_QUALITY       = 60
+      PHOTO_POLL_MS       = 200
+      PHOTO_LIMIT_MS      = 10_000
+      HEAR_PART           = 1980
+      HEAR_POLL_MS        = 250
+      LISTEN_LIMIT_MS     = 15_000
+      UTTERANCE_LIMIT_MS  = 16_000
+      CONVERSATION_END_MS = 20_000
+      NOTHING_SEEN        = "何が写っているかは見分けられなかった"
       AMP_STEP_DB         = 3
       AMP_MIN_DB          = -96
 
       attr_reader :state
-      attr_accessor :voice_gain
 
       def initialize(central:, engine:, voice: nil, log:)
         @central        = central
         @engine         = engine
         @voice          = voice
         @log            = log
-        @state          = { last_face: nil, last_say: nil, last_heard: nil, last_action: nil }
-        @voice_gain     = nil
+        @state          = { last_face: nil, last_say: nil, last_heard: nil, last_tap: nil, last_action: nil }
         @streaming      = false
         @stopped        = false
+        @hearing        = nil
       end
 
       def amp_volume(level = nil)
@@ -92,10 +100,6 @@ module StackChan
         nil
       end
 
-      def speak_audio(ulaw, text = nil)
-        stream(text) { |at| ulaw.byteslice(at, STREAM_PART) }
-      end
-
       def stream(text = nil)
         @engine.linked do
           @engine.unlocked { sleep_ms STREAM_YIELD_MS } while @streaming
@@ -119,20 +123,9 @@ module StackChan
             @streaming = false
           end
           wait_until_quiet
+          forget_own_sound(@central.call_front(:stream, [])[0].to_s) if @hearing
         end
         nil
-      end
-
-      def say(text, gain: nil, rate: nil)
-        v = voice
-        @engine.linked do
-          @log.call("[checkpoint] synth_start")
-          ulaw = @engine.unlocked { v.synthesize(text, gain || @voice_gain, rate) }
-          @log.call("[checkpoint] synth_done bytes=#{ulaw ? ulaw.bytesize : 0}")
-          speak_audio(ulaw, text) if ulaw
-          record(:say, last_say: text)
-          ulaw ? "OK say bytes=#{ulaw.bytesize}" : "NG say: synthesis failed or timed out"
-        end
       end
 
       def tell(text)
@@ -140,7 +133,8 @@ module StackChan
           when_speaker_is_free { @central.call_front(:say, [text]) }
           wait_until_quiet
           line = @central.call_front(:voice, [])[0].to_s
-          spoken = line.start_with?("<voice:done")
+          forget_own_sound(line)
+          spoken = line.start_with?("<voice:done") || line.start_with?("<voice:cut")
           @log.call("tell #{line.chomp}") unless spoken
           record(:tell, last_say: text) if spoken
           spoken
@@ -165,16 +159,73 @@ module StackChan
         v = voice
         @engine.linked do
           heard = @state.dup
+          @state[:last_tap] = nil
           reply = @engine.unlocked { v.respond(text, heard) }
           record(:chat, last_heard: text)
           if reply
             @engine.reply_handlers.each { |h| h.call(self, reply) }
-            tell(reply) || say(reply) if speak
+            tell(reply) if speak
           elsif speak
             tell(THINKING)
           end
           reply
         end
+      end
+
+      def hear
+        with_ear { next_utterance(LISTEN_LIMIT_MS) }
+      end
+
+      def listen
+        @engine.linked do
+          blocks = hear
+          text = blocks && transcribed(blocks)
+          record(:listen, last_heard: text) if text
+          text
+        end
+      end
+
+      def converse
+        return 0 if @hearing
+        with_ear do
+          turns = 0
+          while (blocks = next_utterance(CONVERSATION_END_MS))
+            text = transcribed(blocks)
+            next unless text
+            chat(text)
+            turns += 1
+          end
+          record(:talk)
+          turns
+        end
+      end
+
+      def photo(quality = PHOTO_QUALITY)
+        @engine.linked do
+          running = !@central.call_front(:camera, [])[0].to_s.start_with?("<camera:off")
+          raise DeviceError, "the robot has no camera" unless @central.call_front(:camera_shoot, [quality])
+          jpeg = developed(photo_size)
+          @central.call_front(:camera_stop, []) unless running
+          record(:photo)
+          jpeg
+        end
+      end
+
+      def look(speak: true)
+        v = voice
+        @engine.linked do
+          jpeg = photo
+          seen = @engine.unlocked { v.see(jpeg) } || NOTHING_SEEN
+          chat("（自分のカメラで前を見た。#{seen}）見えたものについて、ひとこと話して", speak: speak)
+        end
+      end
+
+      def watch(seconds)
+        done = @engine.linked do
+          seconds ? @central.call_front(:camera_start, [seconds]) : @central.call_front(:camera_stop, [])
+        end
+        record(:watch)
+        done
       end
 
       def remote(msg, *args)
@@ -186,8 +237,72 @@ module StackChan
       private
 
       def voice
-        raise ArgumentError, "no voice: say and chat need synthesize and respond" unless @voice
+        raise ArgumentError, "no voice: chat needs respond" unless @voice
         @voice
+      end
+
+      def with_ear
+        @engine.linked do
+          raise DeviceError, "the robot cannot listen" unless @central.call_front(:hear_open, [])
+          @hearing = Hearing.new
+          begin
+            yield
+          ensure
+            @hearing = nil
+            @central.call_front(:hear_stop, []) if @central.connected?
+          end
+        end
+      end
+
+      def next_utterance(limit_ms)
+        waited = 0
+        until @hearing.done?
+          return nil if waited >= limit_ms + (@hearing.begun? ? UTTERANCE_LIMIT_MS : 0)
+          @engine.unlocked { sleep_ms HEAR_POLL_MS }
+          waited += HEAR_POLL_MS
+          overhear
+        end
+        @hearing.take
+      end
+
+      def overhear
+        while (part = @central.call_front(:hear_read, [HEAR_PART])).bytesize > 0
+          @hearing.feed(part)
+          break if part.bytesize < HEAR_PART
+        end
+      end
+
+      def transcribed(blocks)
+        v = voice
+        text = @engine.unlocked { v.transcribe(blocks) }.to_s
+        @log.call("heard #{blocks.bytesize / Hearing::BLOCK} blocks: #{text}")
+        text.empty? ? nil : text
+      end
+
+      def forget_own_sound(line)
+        @hearing.forget if @hearing && !(line.start_with?("<voice:cut") || line.include?("cut:1"))
+      end
+
+      def photo_size
+        waited = 0
+        while (size = @central.call_front(:camera_size, [])) == 0
+          raise TimeoutError, "the photo did not end" if waited >= PHOTO_LIMIT_MS
+          @engine.unlocked { sleep_ms PHOTO_POLL_MS }
+          waited += PHOTO_POLL_MS
+        end
+        return size if size > 0
+        raise DeviceError, "no photo: #{@central.call_front(:camera, [])[0].to_s.chomp}"
+      end
+
+      def developed(size)
+        jpeg = ""
+        while jpeg.bytesize < size
+          part = @central.call_front(:camera_part, [jpeg.bytesize])
+          raise DeviceError, "no photo: it ended at #{jpeg.bytesize} of #{size} bytes" if part.empty?
+          jpeg << part
+          @engine.unlocked { sleep_ms STREAM_YIELD_MS }
+        end
+        jpeg
       end
 
       def when_speaker_is_free
@@ -208,8 +323,10 @@ module StackChan
       end
 
       def pushed(room)
-        raise DeviceError, "the robot closed the stream" if room < 0
-        room
+        return room if room >= 0
+        raise DeviceError, "the robot closed the stream" unless @central.call_front(:stream, [])[0].to_s.include?("cut:1")
+        @stopped = true
+        0
       end
 
       def wait_until_quiet
@@ -218,7 +335,9 @@ module StackChan
           raise TimeoutError, "sound did not end" if waited >= SOUND_LIMIT_MS
           @engine.unlocked { sleep_ms SOUND_POLL_MS }
           waited += SOUND_POLL_MS
+          overhear if @hearing
         end
+        overhear if @hearing
       end
 
       def step(now, level)

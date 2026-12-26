@@ -13,6 +13,7 @@ methods stay inside the kernel.
 |---|---|---|
 | `StackchanAot.ulaw_decode(String) -> String` | `Multicore.spawn(:ulaw_decode, chunk)` on core 1 | `AW88298#play_ulaw` |
 | `StackchanAot.glyph16(w, fg, bg, r0..r15) -> String` | `Kernel#glyph16` (robot gem), core 0 | `ILI9342#blit_glyph` (16-row glyphs) |
+| `StackchanAot.motion(prev, now, threshold) -> Integer` | robot gem, core 0 | `40x30` gray pictures of `StackchanCamera.thumbnail`; `amount * 65536 + x * 256 + y` |
 
 `ulaw_decode` runs on core 1 so the decode of one chunk overlaps the blocking
 I2S write of the previous one. Arguments and results cross to the worker as

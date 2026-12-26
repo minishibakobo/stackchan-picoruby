@@ -9,8 +9,6 @@
 #define VOICE_CORE        1
 #define VOICE_STACK_BYTES 16384
 
-int I2S_write(const uint8_t *pcm, uint32_t nbytes);
-
 static TaskHandle_t task = NULL;
 static void (*volatile next_job)(void) = NULL;
 
@@ -34,7 +32,7 @@ bool
 stackchan_voice_port_run(void (*job)(void))
 {
   if (task == NULL &&
-      xTaskCreatePinnedToCoreWithCaps(voice_main, "voice", VOICE_STACK_BYTES, NULL, tskIDLE_PRIORITY + 1, &task,
+      xTaskCreatePinnedToCoreWithCaps(voice_main, "voice", VOICE_STACK_BYTES, NULL, tskIDLE_PRIORITY + 2, &task,
                                       VOICE_CORE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) != pdPASS) {
     task = NULL;
     return false;
@@ -42,12 +40,6 @@ stackchan_voice_port_run(void (*job)(void))
   next_job = job;
   xTaskNotifyGive(task);
   return true;
-}
-
-bool
-stackchan_voice_port_write(const int16_t *samples, int count)
-{
-  return I2S_write((const uint8_t *)samples, (uint32_t)count * 2) == count * 4;
 }
 
 int64_t

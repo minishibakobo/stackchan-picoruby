@@ -66,6 +66,7 @@ targets:
         GENERATE_INFOPLIST_FILE: "YES"
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Connect to your Stack-chan robot over Bluetooth."
         INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription: "Connect to your Stack-chan robot over Bluetooth."
+        INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Stack-chan turns what its microphone hears into words on this iPhone."
         INFOPLIST_KEY_NSCameraUsageDescription: "Stack-chan looks for faces and text in front of it. Frames are never saved."
         TARGETED_DEVICE_FAMILY: "1,2"
         PRODUCT_BUNDLE_IDENTIFIER: com.bash0c7.picoruby.Stackchan

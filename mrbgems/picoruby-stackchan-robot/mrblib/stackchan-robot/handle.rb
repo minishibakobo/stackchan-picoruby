@@ -29,6 +29,10 @@ module StackChan
         @dispatcher.move_head(yaw_left, yaw_right, pitch_up, time, 0)
       end
 
+      def turn(by, time: 0)
+        @dispatcher.turn_head(by, time)
+      end
+
       def text(s)
         @dispatcher.draw_subtitle(s)
       end

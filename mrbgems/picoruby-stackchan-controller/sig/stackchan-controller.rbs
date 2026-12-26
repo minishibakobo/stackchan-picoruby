@@ -10,6 +10,7 @@ module StackChan
 
     @declared: Hash[Symbol, declared]
     @touch_handlers: Array[^(Session, Symbol?) -> void]
+    @tap_handlers: Array[^(Session, Integer, Integer) -> void]
     @reply_handlers: Array[^(Session, String) -> void]
     @periodic: Array[[Integer, ^(Session) -> void]]
     @hold_ms: Integer?
@@ -21,6 +22,7 @@ module StackChan
 
     attr_reader declared: Hash[Symbol, declared]
     attr_reader touch_handlers: Array[^(Session, Symbol?) -> void]
+    attr_reader tap_handlers: Array[^(Session, Integer, Integer) -> void]
     attr_reader reply_handlers: Array[^(Session, String) -> void]
     attr_reader periodic: Array[[Integer, ^(Session) -> void]]
     attr_accessor hold_ms: Integer?
@@ -57,9 +59,7 @@ module StackChan
     def connect: (?untyped arg) -> Daemon::act_result
     def status: (?untyped arg) -> Daemon::act_result
     def calibrate: (?untyped arg) -> Daemon::act_result
-    def speak_audio: (?untyped arg) -> Daemon::act_result
     def amp_volume: (?untyped arg) -> Daemon::act_result
-    def voice_gain: (?untyped arg) -> Daemon::act_result
 
     private
 

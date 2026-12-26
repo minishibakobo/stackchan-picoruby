@@ -207,6 +207,46 @@ class RobotDslTest < Picotest::Test
     assert_raise(ArgumentError) { StackChan.robot { |bot| bot.face :odd, bogus: 1 } }
   end
 
+  def tapped(robot, *taps)
+    panel = DslTouch.new
+    w = robot.wire(display: @display, led: @led, touch: @touch, screen: panel, stdout: @stdout)
+    now = 0
+    taps.each do |tap|
+      panel.next_zone = tap
+      w.ticker.tick(now)
+      now += 50
+    end
+    w
+  end
+
+  def test_on_tap_areas_are_tried_in_the_order_they_are_written
+    got = []
+    robot = StackChan.robot do |bot|
+      base_faces(bot)
+      bot.on_tap(x: 94..228, y: 80..106) { |_r, x, y| got << [:eyes, x, y] }
+      bot.on_tap(y: 0..50) { |_r, x, y| got << [:top, x, y] }
+      bot.on_tap { |_r, x, y| got << [:anywhere, x, y] }
+    end
+    w = tapped(robot, [100, 90], [300, 50], [100, 107])
+    assert_equal [[:eyes, 100, 90], [:top, 300, 50], [:anywhere, 100, 107]], got
+    assert_equal [[100, 90], [300, 50], [100, 107]], w.remote.touches
+  end
+
+  def test_remote_screen_reports_the_taps
+    robot = StackChan.robot { |bot| base_faces(bot) }
+    line = tapped(robot, [100, 90]).remote.screen[0]
+    assert_true line.start_with?("<screen:reads:1,fails:0,taps:1,x:100,y:90,slowest_us:")
+  end
+
+  def test_remote_screen_without_a_panel_is_unknown
+    assert_equal ["?\n"], wire(full_robot).remote.screen
+  end
+
+  def test_on_tap_with_an_area_that_is_no_range_raises
+    assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_tap(x: 5) { |_r| } } }
+    assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_tap(y: "0..5") { |_r| } } }
+  end
+
   def test_an_unknown_touch_zone_raises
     assert_raise(ArgumentError) do
       StackChan.robot { |bot| base_faces(bot); bot.on_touch(:front) { |_r| } }
@@ -306,6 +346,7 @@ class RobotDslTest < Picotest::Test
   def test_each_handler_kind_without_a_block_raises
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_boot } }
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_touch(:back) } }
+    assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_tap } }
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_frame("X") } }
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.remote(:wave) } }
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.every(100) } }

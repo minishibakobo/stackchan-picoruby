@@ -64,6 +64,7 @@ module StackChan
         when "remote"    then verb_remote(args)
         when "touch"     then verb_touch(args)
         when "play"      then verb_play(args)
+        when "photo"     then verb_photo(args)
         else                  report(@daemon.act(verb, args))
         end
       end
@@ -148,6 +149,16 @@ module StackChan
         end
       end
 
+      def verb_photo(args)
+        path = args[0]
+        unless path
+          out "photo FILE [QUALITY]"
+          return 1
+        end
+        args[0] = "#{Dir.pwd}/#{path}" unless path.start_with?("/")
+        report(@daemon.act("photo", args))
+      end
+
       def verb_touch(args)
         sub = args.shift
         unless sub == "listen"
@@ -164,8 +175,8 @@ module StackChan
         started = @clock.call
         while true
           event = @daemon.poll_touch
-          if event && event[:zone]
-            out "touch zone=#{event[:zone]} (#{event[:name]})"
+          if event && (event[:zone] || event[:tap])
+            out(event[:tap] ? "tap x=#{event[:tap][0]} y=#{event[:tap][1]}" : "touch zone=#{event[:zone]} (#{event[:name]})")
             seen += 1
             return 0 if count && seen >= count
           elsif event && event[:released]

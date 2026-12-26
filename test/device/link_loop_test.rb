@@ -48,10 +48,16 @@ class LinkLoopTest < Picotest::Test
   end
 
   class NullRemote
+    attr_reader :gone
+
     def sounding = false
+
+    def central_gone
+      @gone = true
+    end
   end
 
-  class SoundingRemote
+  class SoundingRemote < NullRemote
     attr_accessor :sounding
   end
 
@@ -158,6 +164,15 @@ class LinkLoopTest < Picotest::Test
     @now += 10_000_000
     link.tick
     assert_equal 1, @port.releases
+  end
+
+  def test_the_remote_hears_that_the_central_is_gone
+    remote = NullRemote.new
+    link = link_with(release_after: nil, remote: remote)
+    link.tick
+    assert_nil remote.gone
+    link.disconnected
+    assert_equal true, remote.gone
   end
 
   def test_the_next_central_is_released_again

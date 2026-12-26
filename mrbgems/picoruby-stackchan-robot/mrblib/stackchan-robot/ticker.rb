@@ -4,10 +4,13 @@ module StackChan
       TOUCH_PERIOD_MS = 50
       LED_PERIOD_MS   = 50
 
-      def initialize(display:, led:, touch:, dispatcher:, remote:, touch_handlers: {}, periodic: [])
+      def initialize(display:, led:, touch:, dispatcher:, remote:, screen: nil, camera: nil, ear: nil, touch_handlers: {}, periodic: [])
         @display        = display
         @led            = led
         @touch          = touch
+        @screen         = screen
+        @camera         = camera
+        @ear            = ear
         @dispatcher     = dispatcher
         @remote         = remote
         @motion         = SoundMotion.new(display: display, led: led, dispatcher: dispatcher, remote: remote)
@@ -27,6 +30,8 @@ module StackChan
         if due?(@touch_at, now_ms, TOUCH_PERIOD_MS)
           @touch_at = now_ms
           poll_touch
+          poll_screen
+          tick_senses
         end
         if due?(@led_at, now_ms, LED_PERIOD_MS)
           @led_at = now_ms
@@ -55,6 +60,24 @@ module StackChan
         @remote.push_touch(zone)
       rescue => e
         puts "[application] touch poll error: #{e.class}: #{e.message}"
+      end
+
+      def poll_screen
+        return unless @screen
+        tap = @screen.poll
+        return unless tap
+        handler = @screen.handler_for(tap)
+        handler.call(@robot_handle, tap[0], tap[1]) if handler
+        @remote.push_touch(tap)
+      rescue => e
+        puts "[application] tap error: #{e.class}: #{e.message}"
+      end
+
+      def tick_senses
+        @camera.tick(@now_ms) if @camera
+        @ear.tick(@now_ms) if @ear
+      rescue => e
+        puts "[application] senses error: #{e.class}: #{e.message}"
       end
 
       def reopen_eyes(now_ms)

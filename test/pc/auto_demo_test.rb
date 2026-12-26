@@ -289,14 +289,15 @@ class AutoDemoTest < Picotest::Test
     assert_equal "auto chat=ふたつめ", step[0]
   end
 
-  def test_a_reply_the_robot_cannot_read_becomes_a_speak_line_of_the_next_step
+  def test_a_reply_the_robot_failed_to_speak_is_told_once_and_gets_no_other_voice
     build(ai_every: 1, prompts: PROMPTS)
-    StackchanVoice.result = StackchanVoice::UNREAD
+    StackchanVoice.result = StackchanVoice::FAILED
     out(:auto_start)
     step
-    assert_equal "auto say=いいね", step[0]
-    assert_equal "speak=いいね", step[0]
+    step
+    assert_equal "auto say failed", step[0]
     assert_equal "auto chat=ふたつめ", step[0]
+    assert_equal [], StackchanStream.played
   end
 
   def test_start_clears_a_recorded_touch

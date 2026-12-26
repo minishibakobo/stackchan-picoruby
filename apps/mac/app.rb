@@ -28,12 +28,8 @@ App = StackChan.controller do |c|
     "OK selftest detail=#{s.selftest.inspect}"
   end
 
-  c.action(:say) do |s, a|
-    s.say(a.text, gain: a.float("gain"), rate: a.int("rate"))
-  end
-
   c.action(:tell) do |s, a|
-    s.tell(a.text) ? "OK tell" : "NG tell: the robot cannot read it"
+    s.tell(a.text) ? "OK tell" : "NG tell: the robot did not speak"
   end
 
   c.action(:play) do |s, a|
@@ -47,5 +43,30 @@ App = StackChan.controller do |c|
     reply ? "reply=#{reply}" : "reply=(none)"
   end
 
+  c.action(:photo) do |s, a|
+    next "photo: a file path required" unless a[0]
+    jpeg = a[1] ? s.photo(a[1].to_i) : s.photo
+    File.open(a[0], "wb") { |f| f.write(jpeg) }
+    "OK photo=#{a[0]} bytes=#{jpeg.bytesize}"
+  end
+
+  c.action(:look) do |s, _a|
+    reply = s.look
+    reply ? "reply=#{reply}" : "reply=(none)"
+  end
+
+  c.action(:watch) do |s, a|
+    seconds = a[0] == "off" ? nil : (a[0] || "60").to_i
+    s.watch(seconds) ? "OK watch=#{seconds || 'off'}" : "NG watch: #{seconds ? 'from 1 to 600 seconds' : 'the camera is off'}"
+  end
+
+  c.action(:listen) do |s, _a|
+    text = s.listen
+    "heard=#{text || '(nothing)'}"
+  end
+
+  c.action(:talk) { |s, _a| "OK talk=#{s.converse}" }
+
+  c.on_tap { |s, _x, _y| s.converse }
   c.on_reply { |s, _text| s.face(:smile) }
 end

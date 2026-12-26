@@ -22,7 +22,7 @@ branches, not merged into those repositories' `main`:
 
 | Tree | Repository | Branch the build takes |
 |---|---|---|
-| R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/stackchan-4.1.0` (the 0.5.0 release, picoruby at the branch below + the external build config, the stack high-water mark, the I2S link, the CoreS3 board files, the storage offset) |
+| R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/stackchan-4.1.0` (the 0.5.0 release, picoruby at the branch below + the external build config and component directories, the stack high-water mark, the I2S link, the CoreS3 board files, the storage offset) |
 | picoruby | bash0C7/picoruby | `claude/stackchan-4.1.0`, for the firmware and the Apple builds alike: the picoruby 4.1.0 release + a BLE peripheral that drops its link by the CONNECT handle and reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, picoruby-i2s, the DRb accept-loop fix, the `blink_led` guard |
 | R2P2-darwin | minishibakobo/R2P2-darwin | `claude/stackchan-4.1.0` (main + `SO_NOSIGPIPE` set at listen in hal-socket-darwin + `BLE_peripheral_disconnect` in hal-ble-darwin + hal-task-darwin + an arm64_32 recompile that leaves hal-ble-darwin's Swift build alone + only the `mruby-compiler/vendor/prism` include path); `vendor:r2p2_darwin:setup` hands it the picoruby branch above |
 | picoruby-ili9342 | minishibakobo/picoruby-ili9342 | `claude/latest-deps` |
@@ -37,25 +37,30 @@ branches, not merged into those repositories' `main`:
 | spinel | matz/spinel | the 2026.12.22.1 release (955e161, spinel-mrbgem's `spinel.pin`) |
 
 The robot speaks Japanese by itself, plays sound streamed from the Mac, and
-moves its mouth and LEDs to both (README "Audio path").
+moves its mouth and LEDs to both (README "Audio path"). `feat/senses`, on top of
+`feat/robot-speech` (PR #54), adds the touch panel, the camera and a microphone that
+hears while the robot speaks (README "Listening and seeing", #53). Its suites and host
+tests pass; none of it has run on the robot.
 
 The robot carries the firmware and the app of 8e06f06, whose deploy part is in
 `acceptance/results/20261226-170452.md`; `acceptance:check` has not run on it.
-That firmware has no `stream_stop`, so `stackchan stop` and the iPhone's Stop
-do not end a sound on it. `r2p2:qemu_check` passes with `stream_stop`.
+That firmware has no `stream_stop`, and it opens I2S for the speaker alone.
+`stack_free` has gone from 3748 to 3636 bytes over a day of use on it; see #31.
 
-Seen on the robot with 8e06f06: touch replies, `tell`, `say`, `play` of a 20 s
-melody, `chat` in the robot's voice, and faces sent while a sound plays. A
-heavily loaded Mac makes gaps in a stream (`remote stream` counts them).
-`stack_free` has gone from 3748 to 3636 bytes over a day of use; see #31.
+QEMU lacks two instructions the echo canceller is made of (`recip0.s` and
+`EE.FFT.*`), so `r2p2:qemu_check` opens and closes it and never runs it. The first
+sound it cancels is on the robot; `stackchan remote hear_set aec 0` leaves it out.
 
 The Mac daemon and sidecar run from this checkout through
 `~/Applications/StackchanPico.app` and launchd. Run `pc:up` after a change of
 the controller.
 
-The iPhone 16e carries an app from before the streaming calls: its sound does
-not play on this firmware. The app of this tree builds and passes its Simulator
-batch, and so does the watchOS app; neither is on a device. The CoreS3 is on
+The robot makes every voice; the Mac and the iPhone only send it sound files. The app
+on the iPhone 16e still makes its own voice for Speak, so the build of this tree has
+to be installed. Its Stop, Listen, Look and Watch need the new firmware. The watchOS
+app is not on a device. The robot's present firmware stays silent on a text with a
+word its 44K dictionary lacks; the new one has 228K words, leaves out what it cannot
+read and speaks the rest. The CoreS3 is on
 `/dev/cu.usbmodem1101`; on another Mac port it left USB several times in one
 evening.
 
@@ -69,14 +74,35 @@ launches it only while the iPhone is unlocked.
 
 ## Next
 
-1. Write the firmware and the app of this tree to the CoreS3 (it needs the
-   owner's go), then `play` a song and `stop` it half-way.
-2. Install the iOS app on the iPhone 16e. Check Speak, `Play a file…`, Stop,
-   Chat and Auto against the robot.
-3. Run `/stackchan-device-acceptance`.
+One firmware write takes all of this to the CoreS3 (it needs the owner's go). The
+order below adds one part at a time; stop at the first that fails and look for the
+cause on the host or in QEMU.
+
+1. `r2p2:qemu_check`, then `acceptance:deploy` (the app partition grows to 9 MB and
+   storage moves to `0x910000`, so the whole flash layout is written), then `pc:vm_build`, `pc:app_bundle`
+   and `pc:up`.
+2. Sound at 48 kHz: `tell` (also with 「検知」 and an emoji), `play`, `stop` half-way. `remote voice` and
+   `remote stream` answer `late:0`, `remote hear` answers `isr_core:1`, `starved:0`.
+3. GPIO0 carries MCLK: ten resets, one flash read-back, one power-cycle. If one does
+   not boot, `MCLK_PIN` in `boot.rb` goes to -1 (an app write).
+4. Touch panel: the four corners, both sides and the middle of the face, three times
+   each, with `touch listen`; `remote screen` answers `fails:0`.
+5. Microphone alone: `hear_set aec 0`, `hear_set barge 0`, `hear_open`, `hear_record`,
+   `hear_tape`. Then `hear_probe` ten times; its delay goes to `bot.hear delay:`.
+6. `hear_set aec 1` while the robot speaks: `aec_us_max` at most 16000, `late:0`,
+   `internal_least` at least 70000.
+7. `hear_set barge 1`: the robot alone for ten minutes never cuts itself; a person
+   cuts it within 0.6 s. `leak`, `over_echo` and `over_noise` move the threshold.
+8. `talk`, then a conversation with interruptions.
+9. Camera: `photo`, `look`, start and stop twenty times, a photo while the robot
+   speaks (`late:0`), then `watch`. If the head turns away from what moves, the sign
+   in `apps/robot/app.rb` changes (an app write).
+10. The iOS app on the iPhone 16e: Speak, `Play a file…`, Stop, Chat, Auto, Listen,
+    Look, Watch.
+11. `/stackchan-device-acceptance`.
 
 picoruby-multicore has no caller on the robot (only `bench/aot_ab.rb` uses
-`AW88298#play_ulaw`). It stays for calculations of the camera.
+`AW88298#play_ulaw`). The motion kernel is in both the VM and its table.
 
 `claude/spinel-2026.12.22.1` of spinel-mrbgem stays off its `main` until a
 spinel release holds matz/spinel#17692. With 2026.12.22.1 its two rubicure
@@ -121,7 +147,5 @@ power-cycle with the robot's power button brings it back.
 
 ## Other work
 
-The features to build next are the touch panel, a microphone that hears while
-the robot speaks, and the camera: #53, with the work packages in
-`docs/superpowers/plans/`. The touch panel needs no firmware write. The rest is
+What is not started is
 in the issue tracker (`gh issue list`).

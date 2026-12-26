@@ -15,7 +15,7 @@ module StackChan
 
       interface _Front
         def command: (Hash[String, String] frame) -> Array[String]
-        def touches: () -> Array[Integer]?
+        def touches: () -> Array[Link::touch]?
         def stream_open: (?String? text) -> bool
         def stream_push: (String bytes) -> Integer
         def stream_finish: () -> bool
@@ -58,7 +58,7 @@ module StackChan
       def connect: () -> self
       def send: () { (SendBuilder) -> void } -> self
       def raw_send: (String frame) -> self
-      def keepalive: () -> Array[Integer]?
+      def keepalive: () -> Array[Link::touch]?
       def stream_open: (?String? text) -> bool
       def stream_push: (String bytes) -> Integer
       def stream_finish: () -> bool

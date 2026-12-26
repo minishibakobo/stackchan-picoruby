@@ -16,7 +16,7 @@ paths:
 
 - `apps/mac/app.rb`は`App = StackChan.controller do |c| … end` 1つだけのDSLファイル（`c.action`がCLI verb、`c.hold`、`c.on_reply`）。
 - `pc/stackchan-pico`はlaunchdとprocessの接着のみ: `boot_daemon.rb`がcontroller gemと`apps/mac/app.rb`をsourceで`load`して`App.serve`、`boot_cli.rb`が`cli.rb`と`calibration.rb`のみ`load`してCLI起動、`bin/stackchan`、`StackchanPico-Info.plist`（launchd plistは`lib/launch_agent.rb`生成）、`fake_ble.rb`（`BLE_FAKE=1`）。
-- AIとTTSは`pc/sidecar`に隔離しdRuby橋渡し。sidecarはdaemonと同じapp bundleのVMで別processとしてlaunchd起動し、`picoruby-foundation-model`（`build_config/darwin-stackchan-pc.rb`でbranch fetch、shaは`acceptance/lock.yml`の`darwin.repos`）の`FoundationModel::Session`で返事を作り、`say`の8kHz WAVをμ-law化する。
+- AIは`pc/sidecar`に隔離しdRuby橋渡し。sidecarはdaemonと同じapp bundleのVMで別processとしてlaunchd起動し、`picoruby-foundation-model`（`build_config/darwin-stackchan-pc.rb`でbranch fetch、shaは`acceptance/lock.yml`の`darwin.repos`）の`FoundationModel::Session`で返事を作り、曲の8kHz WAVをμ-law化する。Macは声を作らない。
 - `hal-task-darwin`（`vendor/R2P2-darwin/mrbgems`、tickをVM threadにだけ配る）はMac config（`build_config/darwin-stackchan-pc.rb`）にだけ入れる。
 
 ## Build・依存の罠

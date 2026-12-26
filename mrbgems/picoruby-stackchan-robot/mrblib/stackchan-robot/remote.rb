@@ -3,7 +3,9 @@ module StackChan
     class Remote
       BUILT_INS = [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
                    :selftest, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop,
-                   :stream, :sounding, :servo_health, :amp_volume, :memory, :say, :voice]
+                   :stream, :sounding, :servo_health, :amp_volume, :memory, :say, :voice, :screen,
+                   :camera_start, :camera_stop, :camera_shoot, :camera_size, :camera_part, :camera,
+                   :hear_open, :hear_read, :hear_stop, :hear_set, :hear_probe, :hear_record, :hear_tape, :hear]
 
       TOUCH_QUEUE_CAP = 16
 
@@ -15,12 +17,15 @@ module StackChan
 
       attr_reader :exposed
 
-      def initialize(dispatcher, remote_handlers: {}, speaker: nil, head: nil, voice: nil)
+      def initialize(dispatcher, remote_handlers: {}, speaker: nil, head: nil, voice: nil, screen: nil, camera: nil, ear: nil)
         @dispatcher   = dispatcher
         @exposed      = BUILT_INS + remote_handlers.keys
         @speaker      = speaker
         @head         = head
         @voice        = voice
+        @screen       = screen
+        @camera       = camera
+        @ear          = ear
         @touch_queue  = []
         names = remote_handlers.keys
         i = 0
@@ -94,15 +99,99 @@ module StackChan
         command({ "selftest" => "run" })
       end
 
-      def push_touch(zone)
-        @touch_queue.push(zone)
+      def push_touch(touch)
+        @touch_queue.push(touch)
         @touch_queue.shift while @touch_queue.size > TOUCH_QUEUE_CAP
       end
 
       def touches
-        zones = @touch_queue
+        queued = @touch_queue
         @touch_queue = []
-        zones
+        queued
+      end
+
+      def screen
+        lines = Lines.new
+        lines.write(@screen ? "<screen:#{@screen.report}>\n" : "?\n")
+        lines
+      end
+
+      def camera_start(seconds = Camera::RUN_S)
+        camera = @camera
+        camera ? camera.start(seconds) : false
+      end
+
+      def camera_stop
+        camera = @camera
+        camera ? camera.stop : false
+      end
+
+      def camera_shoot(quality = Camera::QUALITY)
+        camera = @camera
+        camera ? camera.shoot(quality) : false
+      end
+
+      def camera_size
+        camera = @camera
+        camera ? camera.size : -1
+      end
+
+      def camera_part(at)
+        camera = @camera
+        camera ? camera.part(at) : ""
+      end
+
+      def camera
+        lines = Lines.new
+        lines.write(@camera ? "<camera:#{@camera.report}>\n" : "?\n")
+        lines
+      end
+
+      def hear_open
+        ear = @ear
+        ear ? ear.open : false
+      end
+
+      def hear_read(room = Ear::PART)
+        ear = @ear
+        ear ? ear.read(room) : ""
+      end
+
+      def hear_stop
+        ear = @ear
+        ear ? ear.stop : false
+      end
+
+      def hear_set(name, value)
+        ear = @ear
+        ear ? ear.set(name, value) : false
+      end
+
+      def hear_probe
+        ear = @ear
+        ear ? ear.probe : false
+      end
+
+      def hear_record(samples)
+        ear = @ear
+        ear ? ear.record(samples) : false
+      end
+
+      def hear_tape(at)
+        ear = @ear
+        ear ? ear.tape(at) : ""
+      end
+
+      def hear
+        lines = Lines.new
+        lines.write(@ear ? "<hear:#{@ear.report}>\n" : "?\n")
+        lines
+      end
+
+      def central_gone
+        hear_stop
+      rescue => e
+        puts "[application] the ear did not stop: #{e.class}: #{e.message}"
       end
 
       def say(s, loudness = nil)

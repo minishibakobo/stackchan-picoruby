@@ -74,3 +74,42 @@ rows = []
 flat = glyph_rb(16, rows, 0xFFFF, 0).flatten.pack("C*")
 raise "glyph16 differs" unless StackchanAot.glyph16(16, 0xFFFF, 0, *rows) == flat
 report("glyph 16x16", time_us(400) { glyph_rb(16, rows, 0xFFFF, 0) }, time_us(400) { StackchanAot.glyph16(16, 0xFFFF, 0, *rows) })
+
+def motion_rb(prev, now, threshold)
+  n = now.bytesize
+  return 0 if n == 0 || prev.bytesize != n
+  diffs = []
+  shift = 0
+  n.times { |i| shift += now.getbyte(i) - prev.getbyte(i) }
+  shift /= n
+  n.times { |i| diffs << i if (now.getbyte(i) - prev.getbyte(i) - shift).abs > threshold }
+  return 0 if diffs.empty?
+  amount = diffs.size
+  xs = 0
+  ys = 0
+  diffs.each do |i|
+    xs += i % 40
+    ys += i / 40
+  end
+  amount * 65536 + (xs / amount) * 256 + ys / amount
+end
+
+def picture(seed, lift)
+  s = "\0" * 1200
+  i = 0
+  while i < 1200
+    s.setbyte(i, (i * seed + lift) % 200)
+    i += 1
+  end
+  s
+end
+
+still = picture(37, 40)
+[[still, still], [still, picture(37, 60)], [still, picture(37, 20)], [still, picture(53, 40)],
+ [picture(53, 90), still], [still, "\0" * 1199], ["", ""]].each do |a, b|
+  [0, 25, 255].each do |t|
+    raise "motion differs" unless StackchanAot.motion(a, b, t) == motion_rb(a, b, t)
+  end
+end
+other = picture(53, 40)
+report("motion 40x30", time_us(200) { motion_rb(still, other, 25) }, time_us(400) { StackchanAot.motion(still, other, 25) })

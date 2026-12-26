@@ -33,6 +33,31 @@ module StackChan
         @robot.touch_handlers[index] = handler
       end
 
+      def on_tap(x: nil, y: nil, &handler)
+        require_block(:on_tap, handler)
+        unless (x.nil? || x.is_a?(Range)) && (y.nil? || y.is_a?(Range))
+          raise ArgumentError, "on_tap: x and y must be Ranges, got #{x.inspect} and #{y.inspect}"
+        end
+        @robot.tap_handlers << [x, y, handler]
+      end
+
+      def on_motion(&handler)
+        require_block(:on_motion, handler)
+        @robot.motion_handlers << handler
+      end
+
+      def hear(**settings)
+        names = settings.keys
+        i = 0
+        while i < names.size
+          unless Ear::SETTINGS.include?(names[i]) && settings[names[i]].is_a?(Integer)
+            raise ArgumentError, "hear: #{names[i].inspect} => #{settings[names[i]].inspect} is not a setting"
+          end
+          @robot.ear_settings[names[i]] = settings[names[i]]
+          i += 1
+        end
+      end
+
       def on_frame(key, &handler)
         require_block(:on_frame, handler)
         raise ArgumentError, "on_frame: key must be a String, got #{key.inspect}" unless key.is_a?(String)

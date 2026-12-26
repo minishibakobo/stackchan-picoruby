@@ -20,7 +20,7 @@ raise "#{model} no longer declares #{in_static_ram}" unless source.include?(in_s
 File.write(model, source.sub(in_static_ram, 'static float (*H)[96],(*T)[96],(*input)[18];'))
 
 dictionary = File.join(work, 'kana_dictionary.c')
-File.write(dictionary, KanaDictionary.source("#{kana}/dictionaries/kana-44k-tiny.krd"))
+File.write(dictionary, KanaDictionary.source("#{kana}/dictionaries/kana-228k.krd"))
 
 CMrbgem::Build.gem('stackchan_voice',
   headers: ["#{tree}/src/stackchan_voice.h"],

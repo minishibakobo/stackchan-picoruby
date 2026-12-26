@@ -40,7 +40,7 @@ Prerequisites: CoreS3 connected on USB, Mac Bluetooth granted to `~/Applications
      ffmpeg -nostdin -y -f avfoundation -i ":0" -t 1800 -ac 1 <scratchpad>/check-audio.wav > <scratchpad>/check-audio.log 2>&1
      ```
      Frames land in `/tmp/agent-camera/<date>/`; tile them with `ffmpeg` and read one sheet. Photos and sound can hold people: keep them under `/tmp`.
-   - Answer from evidence: servo and LED from the frames; subtitle from the frames, or by asking the owner when the screen is out of view; audio gaps by comparing the recording's spectrum with the same text from `say -o`. Distortion is the owner's ear: ask whether it sounded as usual.
+   - Answer from evidence: servo and LED from the frames; subtitle from the frames, or by asking the owner when the screen is out of view; audio gaps by comparing the recording's spectrum with an earlier recording of the same text. Distortion is the owner's ear: ask whether it sounded as usual.
    - Head touch is optional: tell the owner they may touch the back of the head whenever `touch the back of the head` appears.
    - Log with `tmux pipe-pane`: a pipe hides the `[y/n]` prompts.
    - Do not split the run, resume it part-way, or hold separate listening sessions: it proves that the whole tree works on the robot end to end.

@@ -3,6 +3,7 @@
 #include "koyori.cpp"
 #include "KoyoriVoice.h"
 #include "kana_c.h"
+#include "stackchan_spoken.h"
 #include "stackchan_voice.h"
 #include "stackchan_voice_port.h"
 
@@ -15,7 +16,7 @@ extern "C" const uint32_t kana_dictionary[];
 extern "C" const size_t kana_dictionary_bytes;
 
 namespace {
-constexpr unsigned readingFlags = KANA_SPOKEN | KANA_KEEP_ASCII | KANA_NUMBERS;
+constexpr unsigned readingFlags = KANA_SPOKEN | KANA_KEEP_ASCII | KANA_NUMBERS | KANA_GUESS_UNKNOWN;
 constexpr size_t textBytes = 1024, longestPiece = 120, shortestPiece = 45, pieceStep = 15;
 constexpr int silentBlocks = 14;
 
@@ -42,8 +43,7 @@ bool speak(const int16_t *samples, int count) {
   const int64_t before = stackchan_voice_port_now_us();
   if (!timing.samples) timing.first_ms = int((before - timing.started) / 1000);
   if (timing.queued_until && before > timing.queued_until) timing.late++;
-  stackchan_sound_heard(samples, count);
-  if (!stackchan_voice_port_write(samples, count)) return false;
+  if (!stackchan_voice_port_write(samples, count, koyori::sampleRate)) return false;
   timing.in_write += stackchan_voice_port_now_us() - before;
   timing.queued_until = std::max(timing.queued_until, before) + int64_t(count) * 1000000 / koyori::sampleRate;
   timing.samples += count;
@@ -54,13 +54,13 @@ bool rest() {
   static const int16_t silence[128] = {};
   timing.queued_until = 0;
   for (int i = 0; i < silentBlocks; i++) {
-    stackchan_sound_heard(silence, 128);
-    if (!stackchan_voice_port_write(silence, 128)) return false;
+    if (!stackchan_voice_port_write(silence, 128, koyori::sampleRate)) return false;
   }
   return true;
 }
 
 int fail(const char *why) {
+  if (stackchan_voice_port_was_cut()) return STACKCHAN_VOICE_CUT;
   snprintf(problem, sizeof problem, "%s", why);
   return STACKCHAN_VOICE_FAILED;
 }
@@ -69,21 +69,25 @@ int say() {
   const int status = kana_convert(&desk->reader, &desk->work, desk->text, desk->kana, sizeof desk->kana, readingFlags);
   timing.kana_ms = int((stackchan_voice_port_now_us() - timing.started) / 1000);
   if (status < 0) return fail("kana");
-  if (status != KANA_OK) return STACKCHAN_VOICE_UNREAD;
+  stackchan_spoken_only(desk->kana);
   const char *rest_of_text = desk->kana;
   while (*rest_of_text) {
     size_t limit = longestPiece;
     size_t bytes = kana_chunk(rest_of_text, limit);
-    while (!voice->prepare(std::string(rest_of_text, bytes))) {
-      if (limit <= shortestPiece) return fail(voice->error().c_str());
+    bool readable;
+    while (!(readable = voice->prepare(std::string(rest_of_text, bytes))) && limit > shortestPiece) {
       limit -= pieceStep;
       bytes = kana_chunk(rest_of_text, limit);
+    }
+    rest_of_text += bytes;
+    if (!readable) {
+      snprintf(problem, sizeof problem, "%s", voice->error().c_str());
+      continue;
     }
     if (!voice->play(speak, controls)) return fail(voice->error().c_str());
     const int64_t before = stackchan_voice_port_now_us();
     if (!rest()) return fail("i2s");
     timing.in_write += stackchan_voice_port_now_us() - before;
-    rest_of_text += bytes;
   }
   return STACKCHAN_VOICE_DONE;
 }
@@ -93,7 +97,7 @@ void job() {
   problem[0] = 0;
   timing.started = stackchan_voice_port_now_us();
   const int result = say();
-  stackchan_sound_over();
+  stackchan_voice_port_finish();
   timing.spent_ms = int((stackchan_voice_port_now_us() - timing.started - timing.in_write) / 1000);
   stackchan_voice_port_memory(&timing.stack_free, &timing.internal_free, &timing.internal_least);
   state = result;
@@ -129,7 +133,7 @@ bool stackchan_voice_start(const char *text, int permille) {
 int stackchan_voice_state(void) { return state; }
 
 const char *stackchan_voice_report(void) {
-  static const char *const names[] = {"idle", "working", "done", "unread", "failed"};
+  static const char *const names[] = {"idle", "working", "done", "failed", "cut"};
   static char line[256];
   const int now = state;
   if (now == STACKCHAN_VOICE_WORKING || now == STACKCHAN_VOICE_IDLE) return names[now];

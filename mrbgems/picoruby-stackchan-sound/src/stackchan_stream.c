@@ -9,9 +9,7 @@
 #define BLOCK_BYTES   (BLOCK_SAMPLES / 2)
 #define BLOCK_MS      16
 #define SILENT_BLOCKS 14
-#define LEVELS        16
-#define QUEUED_BLOCKS 11
-#define QUIET_PEAK    40
+#define STREAM_RATE   8000
 
 static const int16_t steps[89] = {
   7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
@@ -24,40 +22,7 @@ static const int8_t step_moves[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
 static uint8_t *ring;
 static uint32_t written, taken;
 static bool finished, stopped, playing;
-static int predicted, step_index, late, gone, played_blocks;
-
-static uint8_t levels[LEVELS];
-static uint32_t heard;
-static int loudest = QUIET_PEAK;
-static int level_now;
-
-void
-stackchan_sound_heard(const int16_t *samples, int count)
-{
-  int sum = 0;
-  for (int i = 0; i < count; i++) sum += abs(samples[i]);
-  const int mean = count ? sum / count : 0;
-  loudest -= loudest / 512;
-  if (loudest < QUIET_PEAK) loudest = QUIET_PEAK;
-  if (mean > loudest) loudest = mean;
-  levels[heard % LEVELS] = (uint8_t)(mean * 100 / loudest);
-  heard++;
-  __atomic_store_n(&level_now, heard > QUEUED_BLOCKS ? levels[(heard - 1 - QUEUED_BLOCKS) % LEVELS] : 0, __ATOMIC_RELEASE);
-}
-
-void
-stackchan_sound_over(void)
-{
-  heard = 0;
-  loudest = QUIET_PEAK;
-  __atomic_store_n(&level_now, 0, __ATOMIC_RELEASE);
-}
-
-int
-stackchan_sound_level(void)
-{
-  return __atomic_load_n(&level_now, __ATOMIC_ACQUIRE);
-}
+static int predicted, step_index, late, gone, played_blocks, cut;
 
 static int16_t
 decode(int code)
@@ -100,17 +65,15 @@ play_block(void)
     pcm[2 * i + 1] = decode(byte >> 4);
   }
   __atomic_store_n(&taken, taken + take, __ATOMIC_RELEASE);
-  stackchan_sound_heard(pcm, BLOCK_SAMPLES);
   played_blocks += take > 0;
-  return stackchan_voice_port_write(pcm, BLOCK_SAMPLES);
+  return stackchan_voice_port_write(pcm, BLOCK_SAMPLES, STREAM_RATE);
 }
 
 static bool
 play_silence(void)
 {
   static const int16_t silence[BLOCK_SAMPLES] = { 0 };
-  stackchan_sound_heard(silence, BLOCK_SAMPLES);
-  return stackchan_voice_port_write(silence, BLOCK_SAMPLES);
+  return stackchan_voice_port_write(silence, BLOCK_SAMPLES, STREAM_RATE);
 }
 
 static bool
@@ -149,7 +112,8 @@ play(void)
   }
   for (int i = 0; i < SILENT_BLOCKS && play_silence(); i++) {
   }
-  stackchan_sound_over();
+  cut = stackchan_voice_port_was_cut();
+  stackchan_voice_port_finish();
   __atomic_store_n(&playing, false, __ATOMIC_RELEASE);
 }
 
@@ -160,7 +124,7 @@ stackchan_stream_open(void)
   if (!ring) ring = stackchan_voice_port_alloc(STACKCHAN_STREAM_RING);
   if (!ring) return false;
   written = taken = 0;
-  predicted = step_index = late = gone = played_blocks = 0;
+  predicted = step_index = late = gone = played_blocks = cut = 0;
   finished = stopped = false;
   __atomic_store_n(&playing, true, __ATOMIC_RELEASE);
   if (stackchan_voice_port_run(play)) return true;
@@ -207,8 +171,8 @@ const char *
 stackchan_stream_report(void)
 {
   static char line[80];
-  snprintf(line, sizeof line, "%s,late:%d,gone:%d,played_ms:%d", stackchan_stream_playing() ? "playing" : "idle", late, gone,
-           played_blocks * BLOCK_MS);
+  snprintf(line, sizeof line, "%s,late:%d,gone:%d,played_ms:%d,cut:%d", stackchan_stream_playing() ? "playing" : "idle", late,
+           gone, played_blocks * BLOCK_MS, cut);
   return line;
 }
 

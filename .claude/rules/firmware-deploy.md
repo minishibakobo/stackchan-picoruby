@@ -13,7 +13,7 @@ paths:
 ## QEMU Boot Gate
 
 - firmware焼きtask（`r2p2:flash` / `build_flash` / `build_flash_appmrb`、それを呼ぶ`full_rebuild`・`acceptance:deploy`）と`acceptance:app`は先に`r2p2:qemu_check`を通す。
-- QEMUはUART console付きでappの`require`・bundle済みgem（`Peripheral < BLE`含む）・`run`を空にした`StackChan::Robot`によるDSL評価・声とstreamの状態を読むCの関数の呼び出しまでを検証し、`-icount shift=2,align=off,sleep=off -seed 1 -rtc clock=vm`で決定論的verdictを出す。FAILならflashせず、PASS後にclean buildしてからflashする。
+- QEMUはUART console付きでappの`require`・bundle済みgem（`Peripheral < BLE`含む）・`run`を空にした`StackChan::Robot`によるDSL評価・声・stream・耳・カメラの状態を読むCの関数の呼び出しと、反響を消すlibraryの準備と片付け（`StackchanAec.rehearse`）までを検証し、`-icount shift=2,align=off,sleep=off -seed 1 -rtc clock=vm`で決定論的verdictを出す。FAILならflashせず、PASS後にclean buildしてからflashする。
 - QEMUが検証しない範囲（cold-boot本体・I2C・LCD・サーボ・スピーカー・BLE無線）は`/stackchan-device-acceptance`が担う。
 - `bin/picorake qemu:setup`はQEMU `esp_develop_9.2.2_20250817`をsha256 pinで`build/qemu/`に展開する（macOSは`brew install libgcrypt glib pixman sdl2 libslirp`必須）。QEMU `9.0.0`はPSRAM不可。eFuse driveは`nvram.esp32s3.efuse`に`BLK_VERSION_MAJOR=1`（byte 64=`0x01`）が必要。buildとgateの`PICORB_VM`を一致させる。
 
@@ -31,6 +31,6 @@ paths:
 
 - **板の特定**: CoreS3のserialをgitignore済み`.stackchan-usb-serial`（または`STACKCHAN_USB_SERIAL=`）に置き、taskごとに`ioreg`でserialからportを引く（portは開かない）。全ESP32-S3が同名`USB JTAG/serial debug unit`で列挙され`usbmodemNNN`はlocationID依存のため、glob・製品名・port名保存で特定しない。不一致・不在時は推測せず止まる。確認は`bin/picorake r2p2:boards`。
 - **device lock**: serialを開くtaskは`~/.cache/r2p2-device-locks/esp32.lock`を取る（持ち主pid死亡時は奪取）。acceptanceはstepごとにlockを取り、子taskには`ESPPORT`とserialをenvで明示渡しする（`Bundler.with_unbundled_env`が起動時環境へ戻すため後付け`ENV`は届かない）。
-- **flash identityとboot判定**: `r2p2:flash_identity`がstorage offset（`0x410000`）と`App version`をflashからread-onlyで読む（板はresetする）。reset後のUSB再列挙速度次第でbootloader出力が欠けるため、boot logは`[application] boot`/`[boot] step:` markerとfault（行末の`(…Error)`・`(…Exception)`を含む）で判定する。別treeのfirmwareなら`/stackchan-device-firmware`で`full-rebuild`（実機上書きdeployは承認済み）。
+- **flash identityとboot判定**: `r2p2:flash_identity`がstorage offset（`0x910000`）と`App version`をflashからread-onlyで読む（板はresetする）。reset後のUSB再列挙速度次第でbootloader出力が欠けるため、boot logは`[application] boot`/`[boot] step:` markerとfault（行末の`(…Error)`・`(…Exception)`を含む）で判定する。別treeのfirmwareなら`/stackchan-device-firmware`で`full-rebuild`（実機上書きdeployは承認済み）。
 - **capture後のROM download mode残留**: `r2p2:capture_resilient`/`reset_and_capture`/`bin/capture-with-pty`は終了時にchipをROM download modeに残す（USB列挙されたままadvertisingだけ消える）。capture後にBLEを使うなら必ず`r2p2:reset`を撃って起動を待つ。
 - **monitor排他・PTY**: serial portを触るtaskは`ensure_no_concurrent_monitor`を呼ぶ。captureは`bin/capture-with-pty`のみ、生`cat`禁止（PreToolUse hookでブロック）。R2P2 `$>`はPOSIX風shell、Ruby式は`irb`内で実行。

@@ -1,9 +1,5 @@
 class MacAppTest < Picotest::Test
   class StubVoice
-    def synthesize(text, _gain = nil, _rate = nil)
-      "\x7f" * (text.to_s.length * 80)
-    end
-
     def respond(prompt, _state)
       "stub返答:#{prompt}"[0, 19]
     end
@@ -79,9 +75,10 @@ class MacAppTest < Picotest::Test
     assert_equal ["<selftest:run>\n"], @radio.rx_frames
   end
 
-  def test_say
-    assert_equal ok("OK say bytes=400"), act("say", "こんにちは")
+  def test_tell
+    assert_equal ok("OK tell"), act("tell", "こんにちは")
     assert_equal ["<text:こんにちは>\n"], @radio.rx_frames
+    assert_equal ["こんにちは"], StackchanVoice.said
   end
 
   def test_stop
@@ -104,8 +101,9 @@ class MacAppTest < Picotest::Test
     assert_equal 10_000, App.hold_ms
   end
 
-  def test_the_app_declares_face_led_servo_torque_selftest_say_tell_play_stop_and_chat
+  def test_the_app_declares_face_led_servo_torque_selftest_tell_play_stop_chat_photo_look_and_watch
     names = App.actions.map { |pair| pair[0] }
-    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :say, :tell, :play, :stop, :chat], names
+    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :tell, :play, :stop, :chat, :photo, :look,
+                  :watch, :listen, :talk], names
   end
 end

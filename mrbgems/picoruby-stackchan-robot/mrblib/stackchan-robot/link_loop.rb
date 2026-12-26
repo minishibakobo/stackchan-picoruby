@@ -32,6 +32,7 @@ module StackChan
       def disconnected
         @active_at = nil
         @drb.disconnected
+        @remote.central_gone
       end
 
       private

@@ -7,10 +7,10 @@ module StackChan
   end
 
   class Controller
-    BUILTINS = [:connect, :status, :calibrate, :speak_audio, :amp_volume, :voice_gain]
+    BUILTINS = [:connect, :status, :calibrate, :amp_volume]
     BUTTONS  = [:connect, :status]
 
-    attr_reader :declared, :touch_handlers, :reply_handlers, :periodic
+    attr_reader :declared, :touch_handlers, :tap_handlers, :reply_handlers, :periodic
     attr_accessor :hold_ms, :voice
 
     def self.listing(declared)
@@ -22,6 +22,7 @@ module StackChan
     def initialize
       @declared       = {}
       @touch_handlers = []
+      @tap_handlers   = []
       @reply_handlers = []
       @periodic       = []
       @hold_ms        = nil
@@ -40,6 +41,7 @@ module StackChan
       @daemon = Daemon.new(link: link, central: central, voice: voice || @voice, port: port, host: host,
                            clock: clock, log: log, actions: @declared)
       @touch_handlers.each { |h| @daemon.on_touch(&h) }
+      @tap_handlers.each { |h| @daemon.on_tap(&h) }
       @reply_handlers.each { |h| @daemon.on_reply(&h) }
       @periodic.each { |ms, h| @daemon.every(ms, &h) }
       @daemon

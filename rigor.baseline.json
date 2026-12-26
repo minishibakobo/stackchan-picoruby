@@ -99,7 +99,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 151,
+      "line": 162,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",
@@ -111,7 +111,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 241,
+      "line": 252,
       "column": 47,
       "severity": "error",
       "rule": "call.argument-type-mismatch",
@@ -124,7 +124,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 283,
+      "line": 294,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",
@@ -133,18 +133,6 @@
       "method_name": "parse_kw",
       "evidence_tier": "medium",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-def-return-type-mismatch"
-    },
-    {
-      "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/daemon.rb",
-      "line": 250,
-      "column": 34,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `>=' is undefined on NilClass",
-      "method_name": ">=",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/gatt.rb",
@@ -160,7 +148,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/session.rb",
-      "line": 79,
+      "line": 87,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",
@@ -184,7 +172,7 @@
     },
     {
       "path": "test/device/drb_channel_test.rb",
-      "line": 170,
+      "line": 172,
       "column": 61,
       "severity": "error",
       "rule": "call.possible-nil-receiver",

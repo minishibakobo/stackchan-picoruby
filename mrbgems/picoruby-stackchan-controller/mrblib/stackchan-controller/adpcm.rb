@@ -7,6 +7,40 @@ module StackChan
                4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500,
                20350, 22385, 24623, 27086, 29794, 32767]
       MOVES = [-1, -1, -1, -1, 2, 4, 6, 8]
+      HEARD_HEAD = 4
+
+      def self.decode(block)
+        predicted = block.getbyte(0) | (block.getbyte(1) << 8)
+        predicted -= 65536 if predicted > 32767
+        index = block.getbyte(2)
+        out = "\0" * ((block.bytesize - HEARD_HEAD) * 4)
+        at = 0
+        i = HEARD_HEAD
+        while i < block.bytesize
+          byte = block.getbyte(i)
+          half = 0
+          while half < 2
+            code = half == 0 ? byte & 15 : byte >> 4
+            step = STEPS[index]
+            change = step >> 3
+            change += step if code & 4 != 0
+            change += step >> 1 if code & 2 != 0
+            change += step >> 2 if code & 1 != 0
+            predicted += code & 8 == 0 ? change : -change
+            predicted = 32767 if predicted > 32767
+            predicted = -32768 if predicted < -32768
+            index += MOVES[code & 7]
+            index = 0 if index < 0
+            index = 88 if index > 88
+            out.setbyte(at, predicted & 255)
+            out.setbyte(at + 1, (predicted >> 8) & 255)
+            at += 2
+            half += 1
+          end
+          i += 1
+        end
+        out
+      end
 
       def initialize
         @predicted = 0

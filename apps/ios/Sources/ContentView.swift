@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct AppAction: Identifiable {
-    static let speakerActions = ["play", "stop"]
+    static let placedActions = ["tell", "play", "stop"]
 
     let name: String
     let label: String
@@ -10,7 +10,7 @@ struct AppAction: Identifiable {
     static func parse(_ listing: String) -> [AppAction] {
         listing.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-            guard parts.count == 2, parts[0] != "connect", !speakerActions.contains(parts[0]), !parts[0].hasPrefix("auto_"), !parts[0].hasPrefix("react_") else { return nil }
+            guard parts.count == 2, parts[0] != "connect", !placedActions.contains(parts[0]), !parts[0].hasPrefix("auto_"), !parts[0].hasPrefix("react_") else { return nil }
             return AppAction(name: parts[0], label: parts[1])
         }
     }
@@ -22,16 +22,13 @@ struct ContentView: View {
     @State private var busy: Bool = false
     @State private var connectFailed: Bool = false
     @State private var text: String = "ぼくスタックチャン、かわいいよ"
-    @State private var speaking: Bool = false
     @State private var actions: [AppAction] = []
     @State private var mode: String?
     @State private var modeTask: Task<Void, Never>?
-    @State private var speech: Task<Void, Never>?
     @State private var inFlight: Set<String> = []
-    @State private var talking = 0
     @State private var choosingMusic = false
     @State private var playing = false
-    @AppStorage(SpeechSynth.gainKey) private var voiceGain = SpeechSynth.defaultGain
+    @AppStorage("soundGain") private var soundGain = SoundFile.defaultGain
 
     private var running: Bool { mode != nil }
 
@@ -50,14 +47,9 @@ struct ContentView: View {
                         VStack(spacing: 8) {
                             TextField("Subtitle / Speak", text: $text)
                                 .textFieldStyle(.roundedBorder)
-                            Button("Speak") { speak() }
+                            Button("Speak") { send("tell", text) }
                                 .buttonStyle(.glass)
-                                .disabled(speaking || talking > 0 || !inFlight.isEmpty || running || text.isEmpty)
-                            HStack {
-                                Text("Voice gain \(voiceGain, specifier: "%.3f")")
-                                    .font(.caption)
-                                Slider(value: $voiceGain, in: 0...1, step: 0.005)
-                            }
+                                .disabled(!inFlight.isEmpty || running || text.isEmpty)
                         }
                     }
 
@@ -68,7 +60,12 @@ struct ContentView: View {
                                 .disabled(playing || running)
                             Button("Stop") { stop() }
                                 .buttonStyle(.glass)
-                                .disabled(!playing && talking == 0)
+                                .disabled(!playing)
+                        }
+                        HStack {
+                            Text("Sound gain \(soundGain, specifier: "%.3f")")
+                                .font(.caption)
+                            Slider(value: $soundGain, in: 0...1, step: 0.005)
                         }
                     }
 
@@ -199,9 +196,6 @@ struct ContentView: View {
                 play(URL.documentsDirectory.appendingPathComponent(arg))
             case "stop":
                 stop()
-            case "speak":
-                text = arg
-                speak()
             default:
                 text = arg
                 send(parts[0], arg)
@@ -232,53 +226,35 @@ struct ContentView: View {
         VMExecutor.shared.call(method, arg) { result in
             self.record("done \(method) \(result.split(separator: "\n").joined(separator: " | "))")
             self.output = result.isEmpty ? "(no output)" : result
-            let job = self.queueSpeech(result)
             Task {
-                await job?.value
+                await self.answerWhatWasHeard(result)
                 _ = self.inFlight.remove(method)
             }
         }
     }
 
-    @discardableResult
-    private func queueSpeech(_ result: String) -> Task<Void, Never>? {
-        guard result.split(separator: "\n").contains(where: { $0.hasPrefix("speak=") }) else { return nil }
-        let previous = speech
-        talking += 1
-        let job = Task {
-            await previous?.value
-            await speakLines(result)
-            talking -= 1
+    private func answerWhatWasHeard(_ result: String) async {
+        guard let line = result.split(separator: "\n").first(where: { $0.hasPrefix("heard=") }) else { return }
+        let sound = URL(fileURLWithPath: String(line.dropFirst("heard=".count)))
+        defer { try? FileManager.default.removeItem(at: sound) }
+        do {
+            let words = try await Transcriber.text(of: sound)
+            record("heard \(words)")
+            text = words
+            if words.isEmpty { output = "no words in what was said" } else { send("chat", words) }
+        } catch {
+            output = "error: \(error.localizedDescription)"
+            record(output)
         }
-        speech = job
-        return job
     }
 
     private func callVM(_ method: String, _ arg: String) async -> String {
-        record("call \(method) \(method == "speak_audio" ? "bytes=\(arg.prefix { $0 != " " }.count / 2)" : arg)")
+        record("call \(method) \(arg)")
         let result = await withCheckedContinuation { continuation in
             VMExecutor.shared.call(method, arg) { continuation.resume(returning: $0) }
         }
         record("done \(method) \(result.split(separator: "\n").joined(separator: " | "))")
         return result
-    }
-
-    private func synthesize(_ text: String) async -> String? {
-        await withCheckedContinuation { continuation in
-            SpeechSynth.shared.synthesize(text: text) { continuation.resume(returning: $0) }
-        }
-    }
-
-    private func speakLines(_ result: String) async {
-        for line in result.split(separator: "\n") where line.hasPrefix("speak=") {
-            let spoken = String(line.dropFirst("speak=".count))
-            if spoken.isEmpty { continue }
-            guard let hex = await synthesize(spoken) else {
-                output += "\nspeech synthesis failed"
-                continue
-            }
-            _ = await callVM("speak_audio", "\(hex) \(spoken)")
-        }
     }
 
     private func toggle(_ name: String) {
@@ -297,7 +273,6 @@ struct ContentView: View {
         while !Task.isCancelled {
             let result = await callVM("\(name)_step", "")
             output = result.isEmpty ? "(no output)" : result
-            queueSpeech(result)
             let failed = result.split(separator: "\n").contains { $0.hasPrefix("busy:") || $0.hasPrefix("error:") }
             try? await Task.sleep(for: .seconds(failed ? 3 : 1.5))
         }
@@ -309,7 +284,7 @@ struct ContentView: View {
     private func play(_ url: URL) {
         playing = true
         output = "Playing \(url.lastPathComponent)…"
-        let gain = Float(voiceGain)
+        let gain = Float(soundGain)
         Task {
             defer { playing = false }
             do {
@@ -325,15 +300,5 @@ struct ContentView: View {
 
     private func stop() {
         Task { _ = await callVM("stop", "") }
-    }
-
-    private func speak() {
-        speaking = true
-        output = "Speaking…"
-        let job = queueSpeech("speak=\(text)")
-        Task {
-            await job?.value
-            speaking = false
-        }
     }
 }

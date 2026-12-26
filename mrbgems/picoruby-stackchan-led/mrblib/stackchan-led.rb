@@ -82,6 +82,7 @@ class StackchanLed
       @buffer << [0, 0, 0]
       i += 1
     end
+    @lamps = {}
     @flash_left_until = nil
     @flash_right_until = nil
     @py32.set_direction(LED_DATA_PIN, true)
@@ -100,8 +101,13 @@ class StackchanLed
     self
   end
 
+  def lamp(index, rgb)
+    rgb ? @lamps[index] = rgb : @lamps.delete(index)
+    show
+  end
+
   def show
-    @py32.write_led_ram(@buffer)
+    @py32.write_led_ram(@lamps.empty? ? @buffer : with_lamps)
     @py32.refresh_leds
     self
   end
@@ -150,6 +156,17 @@ class StackchanLed
   end
 
   private
+
+  def with_lamps
+    pixels = @buffer.dup
+    lit = @lamps.keys
+    i = 0
+    while i < lit.size
+      pixels[lit[i]] = @lamps[lit[i]]
+      i += 1
+    end
+    pixels
+  end
 
   def left_animator
     @left_animator ||= Animator.new(self, pixel_range: LEFT_RANGE)

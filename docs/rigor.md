@@ -65,8 +65,8 @@ Not false positives:
   makes the inferred key `String?` (`CLI#parse_kw`).
 - `test/pc/send_builder_test.rb` passes `:rgb` to `SendBuilder#led` on purpose, to see it
   rejected; the RBS is right that it is outside the colour union.
-- `apps/ios/app.rb` passes a `Mind`, which has no `synthesize`, as the voice. The iPhone speaks the
-  reply itself and only calls `chat(speak: false)`, so nothing asks it to synthesize.
+- `apps/ios/app.rb` passes a `Mind`, which has no `music`, as the voice. The iPhone reads its sound
+  files itself, so nothing asks it for one.
 - An info that the Gemfile carries gems with no RBS.
 
 ## Signatures

@@ -4,7 +4,7 @@ require "rbconfig"
 
 module AotKernels
   LIB     = "stackchan_aot"
-  ENTRIES = %w[StackchanAot.ulaw_decode StackchanAot.glyph16].freeze
+  ENTRIES = %w[StackchanAot.ulaw_decode StackchanAot.glyph16 StackchanAot.motion].freeze
 
   class Error < StandardError; end
 

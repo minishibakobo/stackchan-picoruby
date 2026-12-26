@@ -23,8 +23,8 @@ class StreamTest < Test::Unit::TestCase
     end
   end
 
-  def play(adpcm, chunk:, every:, finish: true, stop_at: 0)
-    out, err, status = Open3.capture3(self.class.bin, chunk.to_s, every.to_s, finish ? '1' : '0', stop_at.to_s, stdin_data: adpcm, binmode: true)
+  def play(adpcm, chunk:, every:, finish: true, stop_at: 0, cut_at: 0)
+    out, err, status = Open3.capture3(self.class.bin, chunk.to_s, every.to_s, finish ? '1' : '0', stop_at.to_s, cut_at.to_s, stdin_data: adpcm, binmode: true)
     assert status.success?, err
     [out.unpack('s<*'), err]
   end
@@ -94,9 +94,15 @@ class StreamTest < Test::Unit::TestCase
     assert_operator pcm.size - 1 - pcm.rindex { |s| s != 0 }, :>=, 1440
   end
 
-  def test_the_level_follows_the_sound_and_ends_at_zero
-    quiet_then_loud = tone(16_000, 100) + tone(16_000, 2000)
-    _, err = play(StackChan::Controller::Adpcm.new.encode(ulaw(quiet_then_loud)), chunk: 2048, every: 5)
-    assert_match(/level_most:(9\d|100),level_last:0/, err)
+  def test_a_sound_someone_talked_over_ends_and_says_so
+    adpcm = StackChan::Controller::Adpcm.new.encode(ulaw(tone(80_000)))
+    pcm, err = play(adpcm, chunk: 2048, every: 5, cut_at: 300)
+    assert_match(/idle,late:0,gone:0,played_ms:\d+,cut:1,finishes:1/, err)
+    assert_operator pcm.size, :<=, 300 * 128
+  end
+
+  def test_the_output_is_told_once_that_the_sound_is_over
+    _, err = play(StackChan::Controller::Adpcm.new.encode(ulaw(tone(8_000))), chunk: 2048, every: 5)
+    assert_match(/cut:0,finishes:1/, err)
   end
 end

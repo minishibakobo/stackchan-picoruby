@@ -10,6 +10,12 @@ module StackchanStream
     @drains = true
     @level = 0
     @stops = 0
+    @cut = 0
+  end
+
+  def self.talk_over
+    @cut = 1
+    over
   end
 
   def self.played = @played
@@ -52,6 +58,7 @@ module StackchanStream
   def self.open
     return false if @playing
     @playing = true
+    @cut = 0
     @finished = false
     @bytes = ""
     @taken = 0
@@ -74,7 +81,7 @@ module StackchanStream
     true
   end
 
-  def self.report = "#{@playing ? 'playing' : 'idle'},late:0"
+  def self.report = "#{@playing ? 'playing' : 'idle'},late:0,cut:#{@cut}"
 
   reset
 end

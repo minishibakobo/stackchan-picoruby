@@ -33,9 +33,6 @@ class TickerTest < Picotest::Test
     end
   end
 
-  class RateSpeaker
-    attr_accessor :rate
-  end
 
   def setup
     @display    = FakeDisplay.new
@@ -47,18 +44,144 @@ class TickerTest < Picotest::Test
     @ticker = ticker
   end
 
-  def ticker(touch: @touch, dispatcher: @dispatcher, touch_handlers: RobotTables.touch_handlers, periodic: [], remote: @remote)
+  class FakePanel
+    attr_accessor :next_tap, :raise_next
+    attr_reader :polls
+
+    def initialize
+      @polls = 0
+      @next_tap = nil
+      @raise_next = false
+    end
+
+    def poll
+      @polls += 1
+      if @raise_next
+        @raise_next = false
+        raise IOError, "I2C read failed"
+      end
+      tap = @next_tap
+      @next_tap = nil
+      tap
+    end
+  end
+
+  def ticker(touch: @touch, dispatcher: @dispatcher, touch_handlers: RobotTables.touch_handlers, periodic: [], remote: @remote, screen: nil)
     StackChan::Robot::Ticker.new(
       display: @display, led: @led, touch: touch, dispatcher: dispatcher,
-      remote: remote,
+      remote: remote, screen: screen,
       touch_handlers: touch_handlers, periodic: periodic
     )
   end
 
+  def screen(panel, handlers = [], clock: -> { 0 })
+    StackChan::Robot::Screen.new(panel, handlers, clock: clock)
+  end
+
+  def test_the_screen_is_read_with_the_head_once_every_50ms
+    panel = FakePanel.new
+    t = ticker(screen: screen(panel))
+    t.tick(1000)
+    t.tick(1049)
+    assert_equal 1, panel.polls
+    t.tick(1050)
+    assert_equal 2, panel.polls
+    assert_equal 2, @touch.polls
+  end
+
+  def test_a_tap_runs_the_first_handler_whose_area_holds_it
+    panel = FakePanel.new
+    got = []
+    t = ticker(screen: screen(panel, [[10..20, 30..40, ->(_r, x, y) { got << [:small, x, y] }],
+                                      [nil, nil, ->(_r, x, y) { got << [:whole, x, y] }]]))
+    panel.next_tap = [20, 30]
+    t.tick(0)
+    panel.next_tap = [21, 30]
+    t.tick(50)
+    panel.next_tap = [20, 41]
+    t.tick(100)
+    assert_equal [[:small, 20, 30], [:whole, 21, 30], [:whole, 20, 41]], got
+  end
+
+  def test_a_tap_handler_receives_the_handle
+    panel = FakePanel.new
+    got = []
+    t = ticker(screen: screen(panel, [[nil, nil, ->(r, _x, _y) { got << r }]]))
+    panel.next_tap = [1, 2]
+    t.tick(0)
+    assert_equal [@dispatcher.robot_handle], got
+  end
+
+  def test_touches_keep_the_order_of_the_head_and_the_screen
+    panel = FakePanel.new
+    t = ticker(screen: screen(panel))
+    @touch.next_zone = 0
+    panel.next_tap = [10, 20]
+    t.tick(0)
+    @touch.next_zone = 2
+    t.tick(50)
+    assert_equal [0, [10, 20], 2], @remote.touches
+  end
+
+  def test_a_failing_screen_leaves_the_head_working_and_is_counted
+    panel = FakePanel.new
+    s = screen(panel)
+    t = ticker(screen: s)
+    panel.raise_next = true
+    @touch.next_zone = 1
+    t.tick(0)
+    assert_equal [1], @remote.touches
+    assert_true s.report.start_with?("reads:1,fails:1,taps:0")
+  end
+
+  def test_a_failing_head_leaves_the_screen_working
+    panel = FakePanel.new
+    t = ticker(screen: screen(panel))
+    @touch.raise_next = true
+    panel.next_tap = [5, 6]
+    t.tick(0)
+    assert_equal [[5, 6]], @remote.touches
+  end
+
+  def test_a_raising_tap_handler_is_logged_and_the_next_tap_still_arrives
+    panel = FakePanel.new
+    t = ticker(screen: screen(panel, [[0..5, nil, ->(_r, _x, _y) { raise IOError, "led" }]]))
+    panel.next_tap = [5, 6]
+    t.tick(0)
+    panel.next_tap = [6, 6]
+    t.tick(50)
+    assert_equal [[6, 6]], @remote.touches
+  end
+
+  def test_the_screen_reports_what_it_read_and_the_slowest_read
+    panel = FakePanel.new
+    times = [100, 940, 2000, 5100]
+    s = screen(panel, clock: -> { times.shift })
+    panel.next_tap = [7, 8]
+    s.poll
+    s.poll
+    assert_equal "reads:2,fails:0,taps:1,x:7,y:8,slowest_us:3100", s.report
+  end
+
+  def test_a_tap_is_answered_while_a_sound_plays
+    StackchanStream.reset
+    speaker = Object.new
+    voice = StackChan::Robot::Voice.new
+    remote = StackChan::Robot::Remote.new(@dispatcher, speaker: speaker, voice: voice)
+    panel = FakePanel.new
+    got = []
+    t = ticker(remote: remote, screen: screen(panel, [[nil, nil, ->(_r, x, y) { got << [x, y] }]]))
+    remote.stream_open
+    StackchanStream.level = 60
+    panel.next_tap = [3, 4]
+    t.tick(1000)
+    assert_equal [[3, 4]], got
+  end
+
   def test_the_led_animation_waits_while_a_sound_moves_the_lights
     StackchanStream.reset
-    speaker = RateSpeaker.new
-    voice = StackChan::Robot::Voice.new(speaker)
+    speaker = Object.new
+    voice = StackChan::Robot::Voice.new
     remote = StackChan::Robot::Remote.new(@dispatcher, speaker: speaker, voice: voice)
     t = ticker(remote: remote)
     remote.stream_open

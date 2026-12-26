@@ -1,0 +1,138 @@
+require 'test/unit'
+require 'open3'
+require 'tmpdir'
+require_relative '../mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/adpcm'
+
+class EarTest < Test::Unit::TestCase
+  ROOT = File.expand_path('..', __dir__)
+  GEM = File.join(ROOT, 'mrbgems/picoruby-stackchan-sound')
+  LINE = 1536
+  BLOCK = 132
+  Adpcm = StackChan::Controller::Adpcm
+
+  class << self
+    attr_reader :bin, :dir
+
+    def startup
+      @dir = Dir.mktmpdir
+      @bin = File.join(@dir, 'ear')
+      out, status = Open3.capture2e('cc', '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror', '-o', @bin,
+                                    File.join(ROOT, 'test-host/fixtures/ear_line.c'),
+                                    *%w[ear barge duplex].map { |name| File.join(GEM, "src/stackchan_#{name}.c") })
+      raise out unless status.success?
+    end
+
+    def shutdown = FileUtils.rm_rf(@dir)
+  end
+
+  def tape = File.join(self.class.dir, 'tape')
+
+  def listen(mic, reference: nil, reads: true, sounding: false, **settings)
+    reference ||= [0] * mic.size
+    out, err, status = Open3.capture3({ 'TAPE' => tape }, self.class.bin, 'listen', reads ? '1' : '0', sounding ? '1' : '0',
+                                      *settings.flat_map { |k, v| [k.to_s, v.to_s] },
+                                      stdin_data: mic.zip(reference).flatten.pack('s<*'), binmode: true)
+    assert status.success?, "#{status} #{err}"
+    [out.scan(/.{#{BLOCK}}/mn), err]
+  end
+
+  def tone(chunks, hz: 440, peak: 4000)
+    Array.new(chunks * LINE) { |i| (peak * Math.sin(i * 2 * Math::PI * hz / 48_000)).round }
+  end
+
+  def noise(chunks, peak: 4000)
+    random = Random.new(3)
+    held = 0
+    Array.new(chunks * LINE) { |i| i % 6 == 0 ? held = random.rand(-peak..peak) : held }
+  end
+
+  def pcm(block) = Adpcm.decode(block).unpack('s<*')
+  def rms(samples) = Math.sqrt(samples.sum { |s| s * s } / samples.size.to_f)
+
+  def fit(samples, hz, rate)
+    a = samples.each_with_index.sum { |s, i| s * Math.sin(2 * Math::PI * hz * i / rate) } * 2 / samples.size
+    b = samples.each_with_index.sum { |s, i| s * Math.cos(2 * Math::PI * hz * i / rate) } * 2 / samples.size
+    samples.each_with_index.map { |s, i| s - a * Math.sin(2 * Math::PI * hz * i / rate) - b * Math.cos(2 * Math::PI * hz * i / rate) }
+  end
+
+  def test_what_the_microphone_hears_comes_out_of_the_blocks
+    blocks, err = listen(tone(50, peak: 1000))
+    assert_equal 50, blocks.size
+    heard = blocks.flat_map { |b| pcm(b) }
+    assert_in_delta 1000 / Math.sqrt(2), rms(heard[2000..]), 25
+    assert_operator rms(fit(heard[2000, 8000], 440, 8000)), :<, 40
+    assert_match(/lost:0/, err)
+  end
+
+  def test_every_block_can_be_read_without_the_ones_before_it
+    blocks, = listen(tone(50))
+    joined = blocks.flat_map { |b| pcm(b) }
+    assert_equal joined[30 * 256, 256], pcm(blocks[30])
+  end
+
+  def test_blocks_nobody_reads_are_dropped_and_the_next_one_says_so
+    blocks, err = listen(tone(300), reads: false)
+    assert_equal 248, blocks.size
+    assert_match(/lost:52/, err)
+  end
+
+  def test_the_flags_tell_speech_and_the_robots_own_sound
+    blocks, = listen([0] * (30 * LINE) + tone(10), sounding: true)
+    flags = blocks.map { |b| b.getbyte(3) }
+    assert_equal [2], flags.first(30).uniq
+    assert_equal [3], flags[32, 8].uniq
+  end
+
+  def test_the_echo_goes_when_the_delay_is_right
+    wave = noise(60)
+    lag = 300
+    late = [0] * (lag * 3) + wave[0...-lag * 3]
+    mic = late.map { |s| s / 2 }
+    right, err = listen(mic, reference: wave, sounding: true, aec: 1, delay: lag + 32)
+    wrong, = listen(mic, reference: wave, sounding: true, aec: 1, delay: lag + 48)
+    plain, = listen(mic, reference: wave, sounding: true)
+    loud = ->(blocks) { rms(blocks.drop(10).flat_map { |b| pcm(b) }) }
+    assert_operator loud.(right), :<, loud.(plain) / 30
+    assert_operator loud.(wrong), :>, loud.(plain) / 3
+    assert_match(/aec:1/, err)
+    assert_match(/aec_runs:60/, err)
+  end
+
+  def test_the_tape_holds_the_microphone_then_the_reference
+    listen(tone(40), reference: tone(40, hz: 1000, peak: 2000))
+    samples = File.binread(tape).unpack('s<*')
+    assert_equal 32_000, samples.size
+    assert_in_delta 4000 / Math.sqrt(2), rms(samples[1000...16_000]), 60
+    assert_in_delta 2000 / Math.sqrt(2), rms(samples[17_000..]), 60
+  end
+
+  def test_someone_who_speaks_over_the_robot_cuts_it_only_when_asked_to
+    silence_then_voice = [0] * (40 * LINE) + tone(20)
+    robot = noise(60, peak: 1000)
+    _, off = listen(silence_then_voice, reference: robot, sounding: true)
+    _, on = listen(silence_then_voice, reference: robot, sounding: true, barge: 1)
+    assert_match(/ducks:0,cut_calls:0/, off)
+    assert_match(/ducks:[1-9]\d*,cut_calls:1/, on)
+  end
+
+  def test_the_probe_finds_the_delay_of_the_air
+    [0, 41, 333, 900].each do |lag|
+      out, status = Open3.capture2(self.class.bin, 'probe', (lag * 3).to_s)
+      assert status.success?, status.to_s
+      assert_in_delta lag, out[/delay:(\d+)/, 1].to_i, 1
+      assert_operator out[/probe:(\d+)/, 1].to_i, :>, 90
+    end
+  end
+
+  def test_the_probe_keeps_the_delay_when_it_hears_nothing_of_itself
+    out, = Open3.capture2(self.class.bin, 'probe', (3000 * 3).to_s)
+    assert_match(/delay:0,probe:\d,/, out)
+  end
+
+  def test_an_unknown_setting_or_a_value_out_of_range_is_refused
+    [%w[nothing 1], %w[delay 1024], %w[aec 2]].each do |pair|
+      _, _, status = Open3.capture3({ 'TAPE' => tape }, self.class.bin, 'listen', '1', '0', *pair, stdin_data: '')
+      assert_equal 4, status.exitstatus
+    end
+  end
+end
