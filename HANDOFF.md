@@ -129,8 +129,7 @@ Catch the overflowing call chain with the CPU halted: OpenOCD
 (`board/esp32s3-builtin.cfg`) and `xtensa-esp32s3-elf-gdb` against
 `vendor/R2P2-ESP32/build/R2P2-ESP32.elf` with hardware breakpoints on
 `vApplicationStackOverflowHook` and `panic_abort`, then `info threads` and
-`thread apply all bt` on the hit. `/tmp/stackchan-picoruby-debug/arm-overflow-watch.sh`
-on this Mac starts both. Attaching resets the board. The CoreS3's USB
+`thread apply all bt` on the hit. Attaching resets the board. The CoreS3's USB
 interface sometimes stops answering (the serial monitor waits to reconnect and
 OpenOCD fails with `libusb_get_string_descriptor_ascii() failed`); only a
 power-cycle with the robot's power button brings it back.

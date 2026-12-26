@@ -146,7 +146,8 @@ main(int argc, char **argv)
     printf("interval %d\n", slept_ms);
   } else if (!strcmp(scene, "photo")) {
     on();
-    printf("shoot %d again %d\n", stackchan_camera_shoot(60), stackchan_camera_shoot(70));
+    const bool first = stackchan_camera_shoot(60), again = stackchan_camera_shoot(70);
+    printf("shoot %d again %d\n", first, again);
     say("asked");
     run(1);
     say("taken");
@@ -184,7 +185,8 @@ main(int argc, char **argv)
     say("after");
     printf("interval %d\n", slept_ms);
   } else if (!strcmp(scene, "twice")) {
-    printf("start %d %d\n", stackchan_camera_start(200), stackchan_camera_start(500));
+    const bool first = stackchan_camera_start(200), again = stackchan_camera_start(500);
+    printf("start %d %d\n", first, again);
     say("asked");
     run(3);
     say("on");
