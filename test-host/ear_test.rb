@@ -18,7 +18,7 @@ class EarTest < Test::Unit::TestCase
       @bin = File.join(@dir, 'ear')
       out, status = Open3.capture2e('cc', '-std=gnu11', '-O2', '-Wall', '-Wextra', '-Werror', '-o', @bin,
                                     File.join(ROOT, 'test-host/fixtures/ear_line.c'),
-                                    *%w[ear barge duplex].map { |name| File.join(GEM, "src/stackchan_#{name}.c") })
+                                    *%w[ear adpcm barge duplex].map { |name| File.join(GEM, "src/stackchan_#{name}.c") })
       raise out unless status.success?
     end
 

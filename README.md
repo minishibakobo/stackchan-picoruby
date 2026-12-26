@@ -70,7 +70,7 @@ vendor/R2P2-darwin/   minishibakobo/R2P2-darwin. Apple platform: builds the Mac
 The firmware's gem list is `build_config/esp32-stackchan.rb`; the `r2p2:*`
 tasks hand it to R2P2-ESP32 as `R2P2_BUILD_CONFIG`, and R2P2-ESP32's own
 default config names no StackChan gem. Three hardware-driver mrbgems (LCD,
-PY32 I/O expander, servo) are separate `bash0C7/picoruby-*` repos that config
+PY32 I/O expander, servo) are separate `minishibakobo/picoruby-*` repos that config
 fetches straight from GitHub (`conf.gem github:`) — no local clone or
 vendoring needed for those. The BLE frame protocol gem
 (`mrbgems/picoruby-stackchan-protocol`), the AOT kernels and
@@ -82,29 +82,35 @@ The robot's behaviour is one DSL file; the engine gem does everything else:
 ```
 apps/robot/app.rb    The autostart payload: requires and one
                      `StackChan.robot do |bot| ... end.run` naming the faces,
-                     the face index, the head-touch reactions and the blink.
+                     the face index, the reactions to head touch, taps and
+                     motion, the blink, and the speaker and microphone settings.
 mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      init sequence, BLE peripheral, command dispatcher, face
-                     rendering, audio playback, tick loop, dRuby front),
+                     rendering, voice, ear, camera, tick loop, dRuby front),
                      picoruby-stackchan-led (WS2812 ring), picoruby-si12t
-                     (head touch), picoruby-aw88298 (amp + mu-law playback),
+                     (head touch), picoruby-ft6336 (touch panel), picoruby-es7210
+                     (microphone codec), picoruby-aw88298 (amp + mu-law playback),
+                     picoruby-stackchan-sound (I2S both ways, the voice, the
+                     stream, the echo canceller) and picoruby-stackchan-camera,
+                     both in C and part of the firmware,
                      picoruby-drb-ble (dRuby over BLE),
                      picoruby-stackchan-controller (the Mac-side engine:
                      `StackChan.controller` DSL, BLE central, link
                      hold/keepalive/reconnect, daemon, CLI, calibration,
                      send builder and error hierarchy, which the Mac loads
-                     as source). The device-side gems are prepended to the
-                     app by tools/device.rb before compiling app.mrb.
+                     as source). The device-side gems in Ruby are prepended to
+                     the app by tools/device.rb before compiling app.mrb.
 apps/mac/app.rb      The Mac's behaviour: one `StackChan.controller do |c|
                      ... end` naming the CLI's actions (face, led, servo,
-                     torque, selftest, tell, chat), the link hold time
-                     and the reply handler.
+                     torque, selftest, tell, play, stop, chat, photo, look, watch,
+                     listen, talk), the link hold time, and the tap and reply
+                     handlers.
 apps/ios/            The iPhone app: app.rb (one `StackChan.controller`) plus
                      the Swift shell and XcodeGen project.yml.
 apps/watchos/        The Apple Watch app, laid out the same way.
 aot/kernels/         Ruby compiled ahead of time (spinel, spinel-mrbgem) into the
-                     firmware: mu-law decode on core 1, glyph expansion on
-                     core 0. See aot/README.md.
+                     firmware: mu-law decode on core 1, glyph expansion and motion
+                     detection on core 0. See aot/README.md.
 build_config/        picoruby build configs: the firmware
                      (esp32-stackchan.rb), the host test VM, the Mac VM and
                      the iOS / watchOS VMs.
@@ -116,8 +122,9 @@ pc/stackchan-pico/         Launchd and process glue for the macOS side: the
 pc/sidecar/                The AI sidecar: a second process on the Mac
                            VM that the daemon calls over picoruby-drb for a
                            chat reply (Apple Foundation Models through
-                           picoruby-foundation-model) and for the samples of a
-                           sound file.
+                           picoruby-foundation-model), for the samples of a sound
+                           file, for what was heard as text, and for what a photo
+                           shows.
 
 test/                      Host tests (picotest on a host PicoRuby VM, reusing
                            vendor/R2P2-ESP32's own picoruby submodule).
@@ -603,7 +610,9 @@ screen. `remote screen` answers how many reads and touches there were.
 
 ## Development environment
 
-macOS only. The tasks assume macOS paths and the macOS
+macOS, for everything that reaches a robot, an iPhone or a Watch. The suites, the firmware
+build and the QEMU gate also run on Linux (`firmware.yml` has the packages; set
+`LC_ALL=C.UTF-8`). The device tasks assume macOS paths and the macOS
 [`serialport`](https://github.com/larskanis/ruby-serialport) gem. It needs
 Xcode with the Swift toolchain (for the `picoruby-ble` Darwin port used by
 `pc/stackchan-pico`'s BLE central), esp-idf v5.5.4 at `~/esp/esp-idf-v5.5.4`, Ruby

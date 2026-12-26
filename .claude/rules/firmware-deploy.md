@@ -21,6 +21,7 @@ paths:
 
 - **`.rb`直接upload禁止**: 必ずhostの`mrbc`でcompileした`.mrb`を上げる（on-device compileはcodegen stack overflow）。
 - **`main_task.rb`とwipe順**: `/home/app.mrb`を無条件`load`し戻らないため`$shell.start`に到達しない（抜けるkeypressもCtrl-C復帰も無い）。`upload_appmrb`は先に`wipe_storage`を通す。`upload_mrb`（`DST=`）はwipeできないため、autostart中deviceへのhelper uploadはwipe→helper→app.mrbの順。
+- **ccache**: `IDF_CCACHE_ENABLE=1`でESP-IDFとpicorubyの両方のcompileが再利用される。objectは毎回作り直すので、clean buildの規則と両立する。
 - **clean build必須**: `clean_picoruby_build`依存を外さない。undefined symbolはsource treeをgrepし、無ければobject陳腐化。
 - **gem追加とshallow clone保護**: `build_config/esp32-stackchan.rb`にgemを足したら`r2p2:setup`が必要。`conf.gem`のgemは`build/repos/`に`--depth 1` cacheされ自動pullされない。ずれは`tools/check_deps_pushed.sh`が検出し戻れるcommit列（`git branch keep-<sha>`→`fetch --depth 1`→`checkout --detach`）を出す。`build/repos/`に`rm -rf`は使わない（PreToolUse hookでブロック）。
 - **sdkconfig**: fragment編集時は`tools/device.rb`の`ensure_sdkconfig_fresh`が処理する。CoreS3は`sdkconfigs/cores3`（Quad PSRAM）。BLE-only buildはcoexを全`n`にしないと`coex_schm_lock`でpanicする。

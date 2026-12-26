@@ -25,4 +25,6 @@ paths:
 - **`picoruby-scservo`**: firmware buildがfetchする。build前は`SCSERVO_RB=`でcloneを指す。
 - **host VM build分離**: host VMは`vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/build/host-picotest`に建ち、R2P2-ESP32自身の`build/host`と分離している。全suiteが`uninitialized constant Picotest`になったらbuild名衝突を疑う。
 - **rigor型解析**: `bin/picorake test`が先に`rigor:check`を走らせ、`rigor.baseline.json`に無いdiagnosticが1つでもあれば失敗する。`bin/picorake vendor:setup`済みが前提（初回に`vendor/rigor-tool`へgemset展開）。詳細は`docs/rigor.md`。
+- **Linux（cloud session・CI）**: suite、rigor、firmware build、QEMU gateはLinuxでも動く。`LC_ALL=C.UTF-8`が無いと、日本語を含むsourceを読むCRuby側のtestが落ちる。必要なpackageは`.github/workflows/firmware.yml`。Swift・launchd・BLE・実機はMacだけ。
+- **メモリと並行の検査**: 部品に触らないCを変えたら、`cc`という名前で`gcc "$@" -fsanitize=address,undefined -fno-sanitize-recover=all`を呼ぶscriptをPATHの先頭に置き、`test-host/`のそのtestを流す。`-fsanitize=thread`は`duplex`で1件必ず出る（上書きされ得る読みを`claim`で確かめて捨てる作りのため）。
 - **CI**: `deps.yml`はpushごと、`firmware.yml`は週次+手動。`firmware.yml`対象を変えたら`gh workflow run firmware.yml`で起動する。

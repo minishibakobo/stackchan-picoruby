@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../include/stackchan_adpcm.h"
 #include "../include/stackchan_stream.h"
 #include "../engine/overlay/src/stackchan_voice_port.h"
 
@@ -11,35 +12,11 @@
 #define SILENT_BLOCKS 14
 #define STREAM_RATE   8000
 
-static const int16_t steps[89] = {
-  7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107, 118,
-  130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060,
-  1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132,
-  7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767
-};
-static const int8_t step_moves[8] = { -1, -1, -1, -1, 2, 4, 6, 8 };
-
 static uint8_t *ring;
 static uint32_t written, taken;
 static bool finished, stopped, playing;
-static int predicted, step_index, late, gone, played_blocks, cut;
-
-static int16_t
-decode(int code)
-{
-  const int step = steps[step_index];
-  int change = step >> 3;
-  if (code & 4) change += step;
-  if (code & 2) change += step >> 1;
-  if (code & 1) change += step >> 2;
-  predicted += code & 8 ? -change : change;
-  if (predicted > 32767) predicted = 32767;
-  if (predicted < -32768) predicted = -32768;
-  step_index += step_moves[code & 7];
-  if (step_index < 0) step_index = 0;
-  if (step_index > 88) step_index = 88;
-  return (int16_t)predicted;
-}
+static stackchan_adpcm_t adpcm;
+static int late, gone, played_blocks, cut;
 
 static uint32_t
 waiting(void)
@@ -61,8 +38,8 @@ play_block(void)
   const uint32_t take = have < BLOCK_BYTES ? have : BLOCK_BYTES;
   for (uint32_t i = 0; i < take; i++) {
     const uint8_t byte = ring[(taken + i) % STACKCHAN_STREAM_RING];
-    pcm[2 * i] = decode(byte & 15);
-    pcm[2 * i + 1] = decode(byte >> 4);
+    pcm[2 * i] = stackchan_adpcm_decode(&adpcm, byte & 15);
+    pcm[2 * i + 1] = stackchan_adpcm_decode(&adpcm, byte >> 4);
   }
   __atomic_store_n(&taken, taken + take, __ATOMIC_RELEASE);
   played_blocks += take > 0;
@@ -124,7 +101,8 @@ stackchan_stream_open(void)
   if (!ring) ring = stackchan_voice_port_alloc(STACKCHAN_STREAM_RING);
   if (!ring) return false;
   written = taken = 0;
-  predicted = step_index = late = gone = played_blocks = cut = 0;
+  adpcm = (stackchan_adpcm_t){ 0 };
+  late = gone = played_blocks = cut = 0;
   finished = stopped = false;
   __atomic_store_n(&playing, true, __ATOMIC_RELEASE);
   if (stackchan_voice_port_run(play)) return true;

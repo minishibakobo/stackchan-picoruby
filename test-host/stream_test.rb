@@ -14,7 +14,7 @@ class StreamTest < Test::Unit::TestCase
       @dir = Dir.mktmpdir
       @bin = File.join(@dir, 'stream')
       out, status = Open3.capture2e('cc', '-std=gnu99', '-Wall', '-Werror', '-o', @bin,
-                                    File.join(ROOT, 'test-host/fixtures/stream_player.c'), File.join(GEM, 'src/stackchan_stream.c'))
+                                    File.join(ROOT, 'test-host/fixtures/stream_player.c'), *%w[stream adpcm].map { |name| File.join(GEM, "src/stackchan_#{name}.c") })
       raise out unless status.success?
     end
 
