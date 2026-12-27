@@ -349,7 +349,7 @@ with one build directory, whichever config ran last keeps what the other
 left, and every suite fails with `uninitialized constant Picotest`.
 
 Every build of PicoRuby goes through `tools/picoruby_build.sh`. It runs the build on the CRuby
-that `build_config/picoruby-build.ruby` names, with ZJIT (`rbenv install 4.1.0`, with Rust installed, or
+that `.ruby-version` names, as everything else here does, and with ZJIT (`rbenv install`, with Rust installed, or
 `PICORUBY_BUILD_RUBY=` its `bin` directory). Where that Ruby is missing it says so on stderr and builds on
 the present one. Where [ccache](https://ccache.dev) is installed the objects of PicoRuby and ESP-IDF
 go through it, so a build from nothing reuses them.
@@ -641,8 +641,8 @@ build and the QEMU gate also run on Linux (`firmware.yml` has the packages; set
 `LC_ALL=C.UTF-8`). The device tasks assume macOS paths and the macOS
 [`serialport`](https://github.com/larskanis/ruby-serialport) gem. It needs
 Xcode with the Swift toolchain (for the `picoruby-ble` Darwin port used by
-`pc/stackchan-pico`'s BLE central), esp-idf v5.5.4 at `~/esp/esp-idf-v5.5.4`, Ruby
-4.0+ with Bundler, Ruby 4.1.0 for the PicoRuby builds, Lean through elan, and for the QEMU gate in front of every flash
+`pc/stackchan-pico`'s BLE central), esp-idf v5.5.4 at `~/esp/esp-idf-v5.5.4`, the Ruby
+of `.ruby-version` with Bundler, Lean through elan, and for the QEMU gate in front of every flash
 `brew install libgcrypt glib pixman sdl2 libslirp`. Building and controlling
 the device fetches its build trees on demand via `bin/picorake
 vendor:setup` (see "Code layout" above) rather than requiring hand-placed

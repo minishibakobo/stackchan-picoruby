@@ -6,7 +6,7 @@ M5Stack CoreS3のStackChan AIデスクトップロボットをPicoRuby/R2P2-ESP3
 
 - **StackChan固有の隔離**: StackChanを知るのはこのrepoだけ（`build_config/`・`mrbgems/`・`apps/`）。`picoruby`・`R2P2-ESP32`・`R2P2-darwin`・driver gem・`spinel-mrbgem`は横断層であり、platform契約（build_config受け口、`APP_DIR`等のenv、HAL/portのheader）にconformする形でだけ関わる。横断層の修正はStackChan非依存の一般修正として対象repoに出す。
 - **核心**: BLE経由でサーボに絶対位置（normalized 0..100+方向key）を指定して期待通り動かすこと。Face/LED/blinkは装飾。
-- **ランタイム境界**: `Rakefile`はpicorake（`bin/picorake`、PicoRuby）で動く。CRubyで動くのは`tools/*.rb`・`lib/`・`acceptance/`・`test/picotest/harness.rb`・`theorems/cases.rb`・`spinel-mrbgem`・`test-host/`と、他人のtree（`vendor/`・picoruby）をbuildする`rake`のみ。picorubyのbuildだけは`tools/picoruby_build.sh`を通し、`build_config/picoruby-build.ruby`のRuby（ZJIT）で動かす。`lib/build_paths.rb`は両方が読む。Mac常駐はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
+- **ランタイム境界**: `Rakefile`はpicorake（`bin/picorake`、PicoRuby）で動く。CRubyで動くのは`tools/*.rb`・`lib/`・`acceptance/`・`test/picotest/harness.rb`・`theorems/cases.rb`・`spinel-mrbgem`・`test-host/`と、他人のtree（`vendor/`・picoruby）をbuildする`rake`のみ。picorubyのbuildだけは`tools/picoruby_build.sh`を通し、ZJITを付けて動かす。CRubyの版は`.ruby-version`の1つだけ。`lib/build_paths.rb`は両方が読む。Mac常駐はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
 - **ホスト検証の原則**: BLE等のハードウェア実体は薄いadapterに隔離し、ロジックは素のclassに出してhostで回帰検出する。無いharnessやadapterのfakeは新設し、実機のみで確認する範囲をadapter数行に限定する。robotやMacの振る舞いを真似る偽物は作らない（acceptanceの判定は実機でしか確かめられず、真似た偽物は判定を書き写すだけになるため）。
 
 ## 主要コマンド

@@ -2,7 +2,7 @@ require "digest"
 require "open3"
 
 module FirmwareInputs
-  PATHS = %w[build_config/esp32-stackchan.rb build_config/picoruby-build.ruby aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin
+  PATHS = %w[build_config/esp32-stackchan.rb .ruby-version aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin
              lib/aot_kernels.rb lib/external_bss.rb tools/aot mrbgems/picoruby-stackchan_logic mrbgems/picoruby-stackchan-sound
              mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig build_config/memory.sdkconfig].freeze
 

@@ -8,7 +8,7 @@ It runs on the host over `acceptance/ apps/ lib/ mrbgems/ pc/ test/ test-host/`.
 This repo pins `prism` to the version picoruby vendors, which the test harness,
 `lib/qemu_gate.rb` and the `test-host/` source checks parse against. In the same Gemfile rigor
 would constrain that pin, so it gets its own gemset under `vendor/rigor-tool/` (gitignored) and never enters
-`Gemfile`. `bin/picorake rigor:setup` installs it; `RIGOR_VERSION` pins which one.
+`Gemfile`. `bin/picorake rigor:setup` installs it; `RIGOR_COMMIT` in `tools/rigor.rb` pins which one.
 
 Anything that shells out to rigor must drop the bundler environment first — `BUNDLE_GEMFILE`
 and `RUBYOPT=-rbundler/setup` survive into the child and make it resolve this repo's Gemfile
@@ -25,8 +25,8 @@ helper does this.
 | `bin/picorake rigor:setup` | Install the tool gemset. Idempotent; the other tasks depend on it. |
 | `bin/picorake rigor:mcp` | Run rigor's MCP server over stdio. `.mcp.json` starts it as `rigor`, so a Claude Code session in this repo can call `rigor_type_of`, `rigor_check` and the other tools. The setup it runs first writes to stderr, so stdout carries only the protocol. |
 
-rigor runs on Ruby 4.0 alone, so the tasks of this repo do too; only the PicoRuby builds take the Ruby of
-`build_config/picoruby-build.ruby`. `firmware.yml` installs both.
+rigor is taken from a commit: 0.5.1, the newest release, refuses Ruby 4.1, and the commit is tested on it. Go back
+to a release when one accepts the Ruby of `.ruby-version`. Another Ruby or another commit installs the gemset anew.
 
 ## The snapshot
 
@@ -52,6 +52,9 @@ False positives of the pinned rigor, in these shapes:
   mutates it (`calls += 1`, a fake clock built from `reads.shift`) or it is assigned after the
   Proc is built (`rx = nil; rx = receiver(pump: -> { rx.reset })`). The first shape folds a
   condition; the second reads the variable as nil.
+- **A test's assertion does not narrow a Prism node.** `assert_kind_of`, the `is_a?` on the node an
+  argument is read from again, or a check of the method's name says which node it is; rigor keeps
+  `Prism::Node`, which has no `name`, `value`, `parts` or `unescaped` (`test-host/`).
 
 Not false positives:
 

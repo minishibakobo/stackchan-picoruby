@@ -22,7 +22,7 @@ paths:
 
 - **`.rb`直接upload禁止**: 必ずhostの`mrbc`でcompileした`.mrb`を上げる（on-device compileはcodegen stack overflow）。
 - **`main_task.rb`とwipe順**: `/home/app.mrb`を無条件`load`し戻らないため`$shell.start`に到達しない（抜けるkeypressもCtrl-C復帰も無い）。`upload_appmrb`は先に`wipe_storage`を通す。`upload_mrb`（`DST=`）はwipeできないため、autostart中deviceへのhelper uploadはwipe→helper→app.mrbの順。
-- **picorubyのbuild**: `tools/picoruby_build.sh`を通す。`build_config/picoruby-build.ruby`のCRubyとZJIT、ccache（ESP-IDFにも効く）をここで決める。`rake`の`-m`（並列）は、firmwareのbuildでtask同士が待ち合って止まるので使わない。ZJITは`--zjit-call-threshold=1000`で使う。既定の30では、短いbuildはcompileの分だけ遅くなる。
+- **picorubyのbuild**: `tools/picoruby_build.sh`を通す。`.ruby-version`のCRubyとZJIT、ccache（ESP-IDFにも効く）をここで決める。外側の`bundle exec`が残す`BUNDLER_ORIG_*`はここで消す。残すと、lockの版に合わせて再起動したBundlerが元の`PATH`のRubyに戻り、別のRubyのgemを同じ置き場に入れる。`rake`の`-m`（並列）は、firmwareのbuildでtask同士が待ち合って止まるので使わない。ZJITは`--zjit-call-threshold=1000`で使う。既定の30では、短いbuildはcompileの分だけ遅くなる。
 - **clean build必須**: `rake`は`libmruby.a`をobjectの一覧から作り直すため、sourceが動いた後の古いobjectが残る。`clean_picoruby_build`依存を外さない。undefined symbolはsource treeをgrepし、無ければobject陳腐化。
 - **picomodemの同期**: hostは`Starting shell`、ACK `0x06`の順に、deviceが出すbyteだけを合図に進む（`lib/deploy/picomodem.rb`）。shellは端末に問い合わせている間の入力を捨てるので、静かになってから`Ctrl-B`を送る。reset後0.5〜2秒でCDCが出直すため、resetを送ったhandleは開き直す。
 - **gem追加とshallow clone保護**: `build_config/esp32-stackchan.rb`にgemを足したら`r2p2:setup`が必要。`conf.gem`のgemは`build/repos/`に`--depth 1` cacheされ自動pullされない。ずれは`tools/check_deps_pushed.sh`が検出し戻れるcommit列（`git branch keep-<sha>`→`fetch --depth 1`→`checkout --detach`）を出す。`build/repos/`に`rm -rf`は使わない（PreToolUse hookでブロック）。

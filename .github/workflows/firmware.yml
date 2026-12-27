@@ -33,21 +33,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Name the Ruby that builds PicoRuby
-        id: ruby
-        run: echo "version=$(cat build_config/picoruby-build.ruby)" >> "$GITHUB_OUTPUT"
-
       - uses: ruby/setup-ruby@v1
-        id: build_ruby
-        with:
-          ruby-version: ${{ steps.ruby.outputs.version }}
-
-      - run: echo "PICORUBY_BUILD_RUBY=${{ steps.build_ruby.outputs.ruby-prefix }}/bin" >> "$GITHUB_ENV"
-
-      # Everything but the PicoRuby builds; rigor runs on Ruby 4.0 alone.
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '4.0'
 
       # libssl-dev because linking the host mrbc ends in -lm -lssl -lcrypto, and
       # lsof because PcLifecycle#port_listening? shells out to it. The Espressif
@@ -96,21 +82,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Name the Ruby that builds PicoRuby
-        id: ruby
-        run: echo "version=$(cat build_config/picoruby-build.ruby)" >> "$GITHUB_OUTPUT"
-
       - uses: ruby/setup-ruby@v1
-        id: build_ruby
-        with:
-          ruby-version: ${{ steps.ruby.outputs.version }}
-
-      - run: echo "PICORUBY_BUILD_RUBY=${{ steps.build_ruby.outputs.ruby-prefix }}/bin" >> "$GITHUB_ENV"
-
-      # Everything but the PicoRuby builds; rigor runs on Ruby 4.0 alone.
-      - uses: ruby/setup-ruby@v1
-        with:
-          ruby-version: '4.0'
 
       # libssl-dev because linking the host mrbc ends in -lm -lssl -lcrypto, and
       # lsof because PcLifecycle#port_listening? shells out to it. The Espressif

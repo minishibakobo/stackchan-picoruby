@@ -1,15 +1,19 @@
 require "bundler/setup"
+require "fileutils"
 require "json"
+require "rbconfig"
 require "tempfile"
+require "tmpdir"
 require "yaml"
 require_relative "tasks"
 
 ROOT = File.expand_path("..", __dir__)
 
-RIGOR_VERSION  = ENV["RIGOR_VERSION"] || "0.5.1"
+RIGOR_REPO     = "https://github.com/rigortype/rigor.git"
+RIGOR_COMMIT   = "3e1953f852a05ec43cf743b80d040ae704d4c26e"
 RBS_VERSION    = "4.2.0"
 RIGOR_ROOT     = File.expand_path("vendor/rigor-tool", ROOT)
-RIGOR_CMD      = [File.join(RIGOR_ROOT, "bin", "rigor"), "_#{RIGOR_VERSION}_"]
+RIGOR_CMD      = [File.join(RIGOR_ROOT, "bin", "rigor")]
 RIGOR_ENV      = { "GEM_HOME" => RIGOR_ROOT, "GEM_PATH" => RIGOR_ROOT }
 RIGOR_SNAPSHOT = File.expand_path("rigor.baseline.json", ROOT)
 
@@ -21,15 +25,22 @@ def rigor_relativize(path) = path.delete_prefix("#{ROOT}/")
 def rigor_absolutize(path) = path.end_with?(".rb") ? File.join(ROOT, path) : path
 
 task "rigor:setup" do
-  specs = File.join(RIGOR_ROOT, "specifications")
-  { "rbs" => RBS_VERSION, "rigortype" => RIGOR_VERSION }.each do |name, version|
-    next if File.exist?(File.join(specs, "#{name}-#{version}.gemspec"))
-    unbundled { sh RIGOR_ENV, "gem", "install", name, "-v", version, "--no-document" }
+  stamp = File.join(RIGOR_ROOT, "stamp")
+  want = [RIGOR_COMMIT, RBS_VERSION, RUBY_DESCRIPTION, RbConfig.ruby].join("\n")
+  next if File.exist?(stamp) && File.read(stamp) == want
+  FileUtils.rm_rf(RIGOR_ROOT)
+  gem = File.join(RbConfig::CONFIG["bindir"], "gem")
+  Dir.mktmpdir do |dir|
+    unbundled do
+      sh "git", "init", "-q", dir
+      sh "git", "-C", dir, "fetch", "-q", "--depth", "1", RIGOR_REPO, RIGOR_COMMIT
+      sh "git", "-C", dir, "checkout", "-q", "--detach", "FETCH_HEAD"
+      sh gem, "-C", dir, "build", "rigortype.gemspec", "-o", "rigortype.gem"
+      sh RIGOR_ENV, gem, "install", "rbs", "-v", RBS_VERSION, "--no-document"
+      sh RIGOR_ENV, gem, "install", File.join(dir, "rigortype.gem"), "--no-document"
+    end
   end
-  Dir[File.join(specs, "rbs-*.gemspec")].each do |spec|
-    version = File.basename(spec, ".gemspec").delete_prefix("rbs-")
-    unbundled { sh RIGOR_ENV, "gem", "uninstall", "rbs", "-v", version, "-x", "-I" } unless version == RBS_VERSION
-  end
+  File.write(stamp, want)
 end
 
 task "rigor:assert_signatures" do

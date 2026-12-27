@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://github.com/rigortype/rigor/raw/master/schemas/rigor-config.schema.json
 #
 # Rigor is a standalone CLI, never a bundled gem — see docs/rigor.md.
-target_ruby: "4.0"
+target_ruby: "4.1"
 
 paths:
   - acceptance

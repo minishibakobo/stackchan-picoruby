@@ -64,7 +64,7 @@ def tool(script, name)
 end
 
 namespace :rigor do
-  desc "Install rigortype RIGOR_VERSION into vendor/rigor-tool (skip if that version is present)"
+  desc "Install rigor at RIGOR_COMMIT into vendor/rigor-tool (skip if it is there for this Ruby)"
   task :setup do
     tool "rigor", "rigor:setup"
   end
@@ -83,7 +83,7 @@ namespace :rigor do
     tool "rigor", "rigor:all"
   end
 
-  desc "Run rigor's MCP server over stdio on RIGOR_VERSION (.mcp.json starts it)"
+  desc "Run rigor's MCP server over stdio (.mcp.json starts it)"
   task :mcp do
     exec(*tool_argv("rigor", "rigor:mcp"))
   end

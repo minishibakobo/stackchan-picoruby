@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "success": false,
-  "error_count": 23,
+  "error_count": 31,
   "diagnostics": [
     {
       "path": ".rigor.dist.yml",
@@ -195,6 +195,96 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
     {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 23,
+      "column": 27,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `parts' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "parts",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 55,
+      "column": 45,
+      "severity": "error",
+      "rule": "call.possible-nil-receiver",
+      "source_family": "builtin",
+      "message": "possible nil receiver: `compact_child_nodes' is undefined on NilClass",
+      "method_name": "compact_child_nodes",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 119,
+      "column": 29,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `name' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "name",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 120,
+      "column": 42,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `value' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "value",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 121,
+      "column": 36,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `value' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "value",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 122,
+      "column": 36,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `value' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "value",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 123,
+      "column": 43,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `value' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "value",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
       "path": "test-host/qemu_gate_test.rb",
       "line": 151,
       "column": 24,
@@ -279,6 +369,19 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
     {
+      "path": "test-host/qemu_gate_test.rb",
+      "line": 176,
+      "column": 49,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `unescaped' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "unescaped",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
       "path": "test-host/r2p2_ref_test.rb",
       "line": 15,
       "column": 22,
@@ -316,14 +419,14 @@
     },
     {
       "path": "test-host/source_rules_test.rb",
-      "line": 44,
-      "column": 52,
+      "line": 79,
+      "column": 57,
       "severity": "error",
       "rule": "call.undefined-method",
       "source_family": "builtin",
-      "message": "undefined method `compile' for singleton(RubyVM::InstructionSequence)",
-      "receiver_type": "singleton(RubyVM::InstructionSequence)",
-      "method_name": "compile",
+      "message": "undefined method `unescaped' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "unescaped",
       "evidence_tier": "high",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
     }

@@ -23,7 +23,7 @@ paths:
 
 - **Swiftly PATH競合**: `pc:vm_build`はPATHの`swift`で`hal-ble-darwin`（`vendor/R2P2-darwin/mrbgems`）のSwift packageをbuildする。`~/.swiftly/bin`がXcodeの`/usr/bin/swift`より先に来ると`unknown argument: '-target-arch-variant'`で落ちる。Xcodeの`swift`が先に来るPATHで流す。
 - **worktree symlink制限**: `pc:vm_build`は`vendor/`がsymlinkのcheckoutからは通らない（相対path解決で`clang: error: no such file or directory: '../../…/src/version.c'`）。`vendor/`を実体で持つcheckoutから流す（`ios:*`/`watchos:*`/`r2p2:qemu_check`はsymlink越し可）。
-- **Ruby 4.0 `drb`依存**: default gemに`drb`が無いためrootの`Gemfile`に`gem 'drb'`が必要。host testはverifier注入で本物DRb経路を通らないため、欠けてもtest緑のまま実機で`LoadError`になる。
+- **Ruby 4.0以降の`drb`依存**: default gemに`drb`が無いためrootの`Gemfile`に`gem 'drb'`が必要。host testはverifier注入で本物DRb経路を通らないため、欠けてもtest緑のまま実機で`LoadError`になる。
 
 ## launchd（`bin/picorake pc:up` / `lib/pc_lifecycle.rb`）実測挙動
 

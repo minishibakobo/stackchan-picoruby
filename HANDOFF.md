@@ -11,12 +11,14 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 
 `feat/senses` (PR #55) is the whole of the open work. All that a machine without the
 robot can check passes on it: `bin/picorake test` and `bin/picorake r2p2:qemu_check`.
-Both pass on Linux and on the Mac. The robot, the Mac's daemon and Xcode have not run it.
+Both pass on Linux and on the Mac, where the Mac VM and the signed iPhone app build too. The
+robot, the Mac's daemon and the iPhone have not run it.
 
-It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0, spinel 2026.12.22.1, prism
-2.1.0 (the one picoruby vendors) and rigor 0.5.1. PicoRuby itself is built with CRuby
-4.1.0 and ZJIT (`tools/picoruby_build.sh`); everything else here runs on the project's
-Ruby. The dependencies' work stays on branches of their own:
+It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
+spinel 2026.12.22.1, prism 2.1.0 (the one picoruby vendors) and rigor at a commit after
+0.5.1 (`docs/rigor.md`). Everything runs on the CRuby 4.1.0 of `.ruby-version`, and the
+PicoRuby builds on its ZJIT (`tools/picoruby_build.sh`). The dependencies' work stays on
+branches of their own:
 
 | Tree | Repository | Branch the build takes, and what it adds |
 |---|---|---|
