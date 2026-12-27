@@ -9,6 +9,7 @@ is_wanted() {
   [ -x "$1/ruby" ] && [ "$("$1/ruby" -e 'print RUBY_VERSION')" = "$want" ]
 }
 
+export BUNDLE_FROZEN=true
 unset RUBYOPT RUBYLIB GEM_HOME GEM_PATH BUNDLE_GEMFILE BUNDLE_BIN_PATH BUNDLER_VERSION BUNDLER_SETUP
 
 if command -v ccache >/dev/null; then
