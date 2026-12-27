@@ -1,0 +1,27 @@
+require 'test/unit'
+require 'open3'
+
+class AppleAppEnvTest < Test::Unit::TestCase
+  ROOT = File.expand_path('..', __dir__)
+  RAKEFILE = File.join(ROOT, 'Rakefile')
+
+  def argv_of(platform, task)
+    source = File.read(RAKEFILE)[/^APPLE_APPS = .*?^def apple_app_rake.*?^end\n/m]
+    rakefile = Module.new
+    { R2P2_DARWIN_ROOT: ROOT, FOUNDATION_MODEL_GEMDIR: ROOT, VISION_GEMDIR: ROOT,
+      PICORUBY_BUILD: File.join(ROOT, 'tools/picoruby_build.sh') }.each { |name, value| rakefile.const_set(name, value) }
+    rakefile.module_eval(source, RAKEFILE)
+    asked = nil
+    Object.new.extend(rakefile).tap { |it| it.define_singleton_method(:run) { |*argv| asked = argv } }.apple_app_rake(platform, task)
+    asked
+  end
+
+  def test_xcode_gets_no_compiler_of_the_picoruby_build
+    argv = argv_of('ios', 'device:build')
+    out, status = Open3.capture2({ 'CC' => 'ccache gcc', 'CXX' => 'ccache g++' }, *argv.take(argv.index('rake')))
+    assert status.success?
+    names = out.lines.map { |line| line[/\A\w+(?==)/] }
+    assert_include names, 'APP_SCHEME'
+    assert_empty names & %w[CC CXX]
+  end
+end

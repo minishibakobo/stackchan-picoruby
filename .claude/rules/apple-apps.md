@@ -25,6 +25,7 @@ paths:
 ## VM Build・Gem一覧・Toolchain
 
 - VM configは`build_config/darwin-stackchan-{ios,watchos}-{sim,device}.rb`（repo内gemはpath指定）。`bin/picorake ios:*`/`watchos:*`が`vendor/R2P2-darwin`の`<platform>:app:*`を`APP_DIR`等のenvで呼び、`project.yml`は`${R2P2_DARWIN}`を参照する。
+- **`CC`・`CXX`**: `tools/picoruby_build.sh`が出す`CC="ccache gcc"`は、Apple appのtaskに渡さない（`Rakefile`の`apple_app_rake`が外す）。Xcodeがcompilerの名前として読み、`unable to spawn process`で落ちる。
 - **`hal-task-darwin`（`vendor/R2P2-darwin/mrbgems`）はiOS/watchOS configに入れない**（`bridge/task_hal_ios.c`と二重定義になる）。Apple VM configは`picoruby-ble`・`picoruby-machine`・`picoruby-socket`等のdarwin portを`vendor/R2P2-darwin/mrbgems`の`hal-*-darwin` gemで載せる。
 - **gembox無し個別列挙の落とし穴**: iOS/watchOS VMはgemboxを使わずgemを1つずつ並べるため、言語拡張gem（`mruby-hash-ext`/`mruby-numeric-ext`/`mruby-method`等）をhost test VMの組に揃える。欠けるとpc suiteは緑なのにVM内で`NoMethodError`になる（`Hash#fetch`、`Integer#odd?`、`method(:name)`）。controllerを変えたら`stackchan-apple-simulator`で`status`まで流す。
 - **Swiftly PATH競合**: `ios:*`/`watchos:*`の`lib`はPATHの`swift`で`hal-ble-darwin`（`vendor/R2P2-darwin/mrbgems`）のSwift packageをbuildする。`~/.swiftly/bin`がXcodeの`/usr/bin/swift`より先に来ると`unknown argument: '-target-arch-variant'`で落ちる。Xcodeの`swift`が先に来るPATHで流す。

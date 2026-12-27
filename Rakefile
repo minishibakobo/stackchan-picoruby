@@ -332,7 +332,7 @@ end
 def apple_app_rake(platform, task, env = {})
   raise "#{R2P2_DARWIN_ROOT} not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(R2P2_DARWIN_ROOT)
   vars = apple_app_env(platform).merge(env).map { |k, v| "#{k}=#{v}" }
-  run PICORUBY_BUILD, "env", *vars, "rake", "-C", R2P2_DARWIN_ROOT, "#{platform}:app:#{task}"
+  run PICORUBY_BUILD, "env", "-u", "CC", "-u", "CXX", *vars, "rake", "-C", R2P2_DARWIN_ROOT, "#{platform}:app:#{task}"
 end
 
 APPLE_APPS.each_key do |platform|
