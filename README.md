@@ -349,9 +349,9 @@ with one build directory, whichever config ran last keeps what the other
 left, and every suite fails with `uninitialized constant Picotest`.
 
 Every build of PicoRuby goes through `tools/picoruby_build.sh`. It runs the build on the CRuby
-that `build_config/picoruby-build.ruby` names, with ZJIT, and on the present Ruby, with a line on
-stderr, where that one is not installed (`rbenv install 4.1.0`, or `PICORUBY_BUILD_RUBY=` its `bin`
-directory). Where [ccache](https://ccache.dev) is installed the objects of PicoRuby and ESP-IDF
+that `build_config/picoruby-build.ruby` names, with ZJIT (`rbenv install 4.1.0`, with Rust installed, or
+`PICORUBY_BUILD_RUBY=` its `bin` directory). Where that Ruby is missing it says so on stderr and builds on
+the present one. Where [ccache](https://ccache.dev) is installed the objects of PicoRuby and ESP-IDF
 go through it, so a build from nothing reuses them.
 
 ### What the theorems say
