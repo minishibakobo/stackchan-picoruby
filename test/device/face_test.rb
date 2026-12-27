@@ -21,12 +21,6 @@ end
 class FaceAngryTest < Picotest::Test
   def setup; @display = FakeDisplay.new; end
 
-  def test_brow_constants
-    assert_equal 18, StackChan::Robot::Face::BROW_OFFSET_Y
-    assert_equal 16, StackChan::Robot::Face::BROW_HALF_LENGTH
-    assert_equal 8,  StackChan::Robot::Face::BROW_INNER_DROP
-  end
-
   def test_angry_draw_sequence
     StackChan::Robot::Face.new(brows: :angry).draw(@display)
     methods = @display.calls.map(&:first)
@@ -55,7 +49,9 @@ class FaceRedrawEyesClosedTest < Picotest::Test
     assert_false(@display.calls.any? { |c| c[0] == :fill })
     rect_calls = @display.calls.select { |c| c[0] == :draw_rect }
     line_calls = @display.calls.select { |c| c[0] == :draw_line }
-    assert_equal 2, rect_calls.length
+    f = StackChan::Robot::Face
+    assert_equal [f::EYE_LEFT_CX, f::EYE_RIGHT_CX].map { |x| [x - f::EYE_REGION_HALF_W, f::EYE_LEFT_CY - f::EYE_REGION_HALF_H, f::EYE_REGION_HALF_W * 2, f::EYE_REGION_HALF_H * 2] },
+                 rect_calls.map { |c| c[1][0, 4] }
     assert_equal 2, line_calls.length
   end
 end

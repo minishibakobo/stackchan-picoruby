@@ -68,6 +68,7 @@ class CameraTest < Picotest::Test
 
   def test_nothing_touches_the_camera_until_someone_asks
     ticks(1000)
+    assert_equal false, @remote.camera_stop
     assert_equal [], StackchanCamera.calls
     assert_equal [], @i2c.writes
     assert_equal 0, dots
@@ -124,6 +125,7 @@ class CameraTest < Picotest::Test
     assert_equal [], camera_calls(:stop)
     ticks(200)
     assert_equal 1, camera_calls(:stop).size
+    assert_equal true, @remote.camera_start(600)
     assert_equal false, @remote.camera_start(601)
     assert_equal false, @remote.camera_start(0)
   end
@@ -185,6 +187,12 @@ class CameraTest < Picotest::Test
     StackchanCamera.state = :shooting
     assert_equal 0, @remote.camera_size
     assert_equal [[:shoot, 80]], camera_calls(:shoot)
+  end
+
+  def test_a_camera_that_is_still_starting_has_the_size_0
+    @remote.camera_start
+    StackchanCamera.state = :starting
+    assert_equal 0, @remote.camera_size
   end
 
   def test_a_photo_that_failed_has_the_size_minus_1

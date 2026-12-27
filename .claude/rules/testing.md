@@ -21,6 +21,12 @@ paths:
 - **CRuby runnerとhost VMの二重読み込み**: picotest runnerはCRubyでtest fileを`load`して`Picotest::Test`サブクラスを列挙し、classごとにhost VM scriptを生成するため、test fileとstubはCRubyでも読める形を保つ。host VMは実物の`Task`を持ち`DRb`を持たないため、harnessが`picoruby-drb` mrblibをsource注入し、`Task` stubは`unless Object.const_defined?(:Task)`で囲んでhost VM実物を残す。
 - **mac suite（`test/mac/`）**: `Mind`と`pc/stackchan-pico/app/mac_mind.rb`だけをsource注入し、本物の`sleep_ms`と本物のshell commandで動かす（pc suiteの`sleep_ms`は時計を進めるだけの偽物なので、外のcommandの終了を待つcodeはそこで回せない）。picotestは注入sourceを1本のscriptに埋め込むため`__FILE__ == $0`が真になる。
 
+## どこに書くか
+
+- **1つの振る舞いは1か所で確かめる**: 呼び出しの仕方、待ち、errorの返し方のような共通の動きは、それを持つclassのtestに書く。app（`apps/*/app.rb`）のtestは、そのappだけが決めること（ボタン、文言、色、角度）に限る。
+- **静的な規律は`test-host/source_rules_test.rb`**: コメント禁止、Rubyのwarning、testの外から使われない定義、文書が名指しするfileとtaskの実在、shell scriptの構文。人が読んで守っていた規律が破れたら、ここへ1件足す。
+- **testの効き目**: 行が実行されただけでは足りない。codeを1か所変えて、どのtestも落ちなければ、値まで見るtestを足す。
+
 ## Golden・依存VM・Rigor・CI
 
 - **face geometry golden**: `spec/golden/face_<name>.dump`。意図した変更時のみ`bin/picorake face:register_golden FACE=<name>`で更新。
@@ -31,4 +37,4 @@ paths:
 - **`theorems/`（Lean）**: acceptanceやtestの1回の実演では確かめられない、どの入力の列・時刻でも成り立つ性質だけを置く。1つの入力で足りることはpicotestに書く。modelを変えずにcodeを変えると`theorems/Conform.lean`が`theorems/cases.rb`（本物のclassの入出力）との違いで落ちるので、modelと証明を合わせて直す。`sorry`と標準以外の公理は`Theorems.lean`がerrorにする。何を証明しているかの一覧は`README.md`「What the theorems say」。
 - **Linux（cloud session・CI）**: suite、rigor、firmware build、QEMU gateはLinuxでも動く。`LC_ALL=C.UTF-8`が無いと、日本語を含むsourceを読むCRuby側のtestが落ちる。必要なpackageは`.github/workflows/firmware.yml`。Swift・launchd・BLE・実機はMacだけ。
 - **メモリと並行の検査**: 部品に触らないCを変えたら、`cc`という名前で`gcc "$@" -fsanitize=address,undefined -fno-sanitize-recover=all`を呼ぶscriptをPATHの先頭に置き、`test-host/`のそのtestを流す。`-fsanitize=thread`は`duplex`で1件必ず出る（上書きされ得る読みを`claim`で確かめて捨てる作りのため）。
-- **CI**: `deps.yml`はpushごと、`firmware.yml`は週次+手動。`firmware.yml`対象を変えたら`gh workflow run firmware.yml`で起動する。
+- **CI**: `deps.yml`はpushごと、`firmware.yml`は週次+手動で、firmwareのbuild、QEMU gate、`bin/picorake test`の全部を流す。`firmware.yml`対象を変えたら`gh workflow run firmware.yml`で起動する。

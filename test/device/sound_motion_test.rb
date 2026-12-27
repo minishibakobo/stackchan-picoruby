@@ -78,7 +78,9 @@ class SoundMotionTest < Picotest::Test
     @motion.tick(0)
     band, mouth = @display.calls.select { |c| c.first == :draw_rect }.map(&:last)
     assert_equal [face::MOUTH_BAND_X, face::MOUTH_BAND_Y, face::MOUTH_BAND_W, face::MOUTH_BAND_H, face::BACKGROUND_COLOR], band[0, 5]
-    assert_equal [face::MOUTH_CY - face::SURPRISED_MOUTH_HALF_H, face::SURPRISED_MOUTH_HALF_H * 2], [mouth[1], mouth[3]]
+    half_w = face::SPEAKING_MOUTH_HALF_W
+    half_h = face::SURPRISED_MOUTH_HALF_H
+    assert_equal [face::MOUTH_CX - half_w, face::MOUTH_CY - half_h, half_w * 2, half_h * 2], mouth[0, 4]
   end
 
   def test_the_mouth_stays_inside_its_band

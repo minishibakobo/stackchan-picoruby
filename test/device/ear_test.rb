@@ -102,6 +102,15 @@ class EarTest < Picotest::Test
     assert_equal [:start, :stop], @chip.calls
   end
 
+  def test_an_ear_opened_again_after_it_was_forgotten_has_its_minute_back
+    @remote.hear_open
+    ticks(60_100)
+    assert_false StackchanEar.listening?
+    @remote.hear_open
+    ticks(50_000)
+    assert_true StackchanEar.listening?
+  end
+
   def test_reading_the_tape_keeps_the_ear_open_too
     @remote.hear_open
     ticks(50_000)
@@ -202,7 +211,7 @@ class EarTest < Picotest::Test
     remote = robot.wire(display: @display, led: @led, stdout: nil).remote
     assert_equal false, remote.hear_open
     assert_equal "", remote.hear_read
-    assert_equal false, remote.hear_set("barge", 1)
+    assert_equal [false, false, false], [remote.hear_set("barge", 1), remote.hear_probe, remote.hear_record(1)]
     assert_equal ["?\n"], remote.hear
     remote.central_gone
   end
