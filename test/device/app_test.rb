@@ -205,6 +205,14 @@ class AppTest < Picotest::Test
     assert_equal 482 + 300, yaw.writes.last
   end
 
+  def test_a_refused_move_does_not_change_where_the_head_turns_from
+    yaw = AppServo.new
+    w = RobotApp.robot.wire(display: @display, led: @led, head: StackChan::Robot::Head.new(yaw, AppServo.new), stdout: @stdout)
+    assert_false w.handle.head(yaw_right: 50, pitch_up: 101)
+    w.dispatcher.turn_head(10, 0)
+    assert_equal [482 + 30], yaw.writes
+  end
+
   def test_blink_closes_at_5000_ms_and_reopens_150_ms_later
     neutral = awake
     @wiring.ticker.tick(0)

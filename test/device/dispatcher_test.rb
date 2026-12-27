@@ -148,9 +148,14 @@ class DispatcherFaceTest < Picotest::Test
     assert_equal ["?\n"], @stdout.writes
   end
 
-  def test_a_key_without_a_handler_is_ignored_as_before
-    disp = build(frame_handlers: { "glow" => ->(_r, _v) { false } })
-    disp.handle({ "other" => "1" })
-    assert_equal [".\n"], @stdout.writes
+  def test_a_command_with_a_part_the_robot_cannot_do_changes_nothing
+    frames = [{ "other" => 1 }, { "F" => 9 }, { "L" => 1, "R" => 9, "M" => "s", "S" => "?" }, { "YL" => 101 }, { "PU" => -1 }]
+    frames.each do |bad|
+      @disp.handle({ "F" => "1", "text" => "a" }.merge(bad))
+      assert_equal [], @display.calls
+      assert_equal [], @led.calls
+    end
+    assert_equal ["?\n"] * frames.size, @stdout.writes
+    assert_equal 0, @disp.head_moves
   end
 end
