@@ -2,7 +2,7 @@
 
 issue #53の「2. マイク」を、作業の単位まで下ろした計画。画面タッチとカメラは[touch-and-camera](2026-12-26-touch-and-camera.md)。
 
-- 「確認」はsourceで見たもの、「仮定」はまだ確かめていないもの。行番号はcommit `974b1ab`、ESP-IDF v5.5.4、esp-sr v3.0.0のもの。
+- 「確認」はsourceで見たもの、「仮定」はまだ確かめていないもの。行番号はcommit `974b1ab`、ESP-IDF v5.5.7、esp-sr v3.0.0のもの。
 - 始める前に、robotのfirmwareをこのbranchの先頭に揃える。`acceptance:app`は、firmwareの元になるfileが書き込み時と違うと止まる。
 
 pathの略記:

@@ -14,7 +14,7 @@ paths:
 - コードとファイル配置は[picoruby/picoruby](https://github.com/picoruby/picoruby)のmrbgemsを手本にする。
 - gemは`mrbgem.rake`+`mrblib/<gem>.rb`（+`mrblib/<gem>/*.rb`）+`test/*_test.rb`。例外は`stackchan-robot`（`test/device/`）と`stackchan-controller`（`test/pc/`）。
 - `mrblib`内でsiblingを`require`しない（buildが全部bundleする）。cross-gemの`require 'ble'`等だけ書く。
-- on-deviceの`require`名はgem名から`picoruby-`を落としたhyphen形（例: `require 'stackchan-protocol'`）。
+- on-deviceの`require`名はgem名から`picoruby-`を落としたhyphen形（例: `require 'py32-io-expander'`）。
 - テストはpicotest（`Picotest::Test`サブクラス、`test/*_test.rb`）。CRubyのtest-unitは`test-host/`のみ。
 - 仕様不明時は`chiebukuro_query_ruby_knowledge`→無ければ`vendor/R2P2-ESP32/components/picoruby-esp32/picoruby`を読む。「禁止メソッド」を推測で決めない。
 - 複数portを持つgem（`picoruby-ble`のrp2040とesp32等）の従portは`include/*.h`の契約にconformすることだけを行う。主portに無いログ・説明コメント・観測性の上乗せを置かない（既存分も消す）。契約自体の是非や主port・共有層への論評は範囲外。従portが既存契約を自分の中で守れていない箇所の是正は行う。

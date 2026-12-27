@@ -2,7 +2,7 @@
 
 issue #53の「1. 画面タッチ」と「3. カメラ」を、作業の単位まで下ろした計画。マイクは[mic-full-duplex](2026-12-26-mic-full-duplex.md)。
 
-- 「確認」はsourceで見たもの、「仮定」はまだ確かめていないもの。行番号はcommit `974b1ab`、ESP-IDF v5.5.4、esp32-camera v2.2.0のもの。
+- 「確認」はsourceで見たもの、「仮定」はまだ確かめていないもの。行番号はcommit `974b1ab`、ESP-IDF v5.5.7、esp32-camera v2.2.0のもの。
 - **タッチはfirmwareを書かない。** driverとrobot engineはRubyで、`app.mrb`に入る（`tools/device.rb:70-81`）。appの送信だけで終わる。
 - **カメラのfirmwareの書き込みは1回にまとめる。** しきい値、画質、間隔は引数にして、書いた後はappで調整する。
 

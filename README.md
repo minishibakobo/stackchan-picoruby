@@ -41,10 +41,10 @@ and read the reply lines (an ACK or ERR line plus a detail line).
 
 Every command, reply, head touch and audio clip travels as dRuby over BLE on the
 service's characteristic pair (`6e400004` write, `6e400005` notify; the UUIDs sit on the Nordic UART base `6e40xxxx`).
-The controller calls the robot's front object; a command is a Hash in the
-key-value vocabulary that the FrameParser in the
-`mrbgems/picoruby-stackchan-protocol` gem reads, and the reply is the lines
-the robot answers with.
+The controller calls the robot's front object; a command is a Hash such as
+`{ "F" => 2 }` or `{ "YL" => 40, "PU" => 10, "T" => 600 }` (`StackChan::Controller::SendBuilder` makes it), and the reply is the lines
+the robot answers with. The robot checks a whole command before any part of it runs, and answers `?` to one
+with a part it cannot do.
 
 Speech is always made by the robot: `say` sends a text, and the robot synthesizes
 it. To a controller the robot is otherwise a speaker, and a sound file is streamed with dRuby calls: `stream_open` with a
@@ -72,8 +72,7 @@ tasks hand it to R2P2-ESP32 as `R2P2_BUILD_CONFIG`, and R2P2-ESP32's own
 default config names no StackChan gem. Three hardware-driver mrbgems (LCD,
 PY32 I/O expander, servo) are separate `minishibakobo/picoruby-*` repos that config
 fetches straight from GitHub (`conf.gem github:`) — no local clone or
-vendoring needed for those. The BLE frame protocol gem
-(`mrbgems/picoruby-stackchan-protocol`), the AOT kernels and
+vendoring needed for those. The AOT kernels and
 picoruby-multicore go in as gem dirs; R2P2-ESP32 compiles every listed gem's
 `ports/esp32` sources, multicore's among them.
 
@@ -129,6 +128,8 @@ test/                      Host tests (picotest on a host PicoRuby VM, reusing
                            vendor/R2P2-ESP32's own picoruby submodule).
 test-host/                 CRuby tests for the Rakefile, bin/picorake, tools/,
                            lib/ and acceptance/.
+theorems/                  Lean proofs of what holds for every run, and the check
+                           that their models do what the code does.
 acceptance/                The pre-merge device check: lock.yml pins the one
                            firmware, runner.rb and ops.rb drive it, results/
                            holds the reports.
@@ -241,8 +242,7 @@ shell runs under the terminal app's grant instead.
 | `STACKCHAN_PICORUBY_APP=` | the app bundle (default `~/Applications/StackchanPico.app`) |
 | `NS=` | launchd label namespace, for a second daemon |
 
-`bin/picorake pc:down` boots the job out and removes its plist. Both tasks also
-remove the `sidecar` job that an earlier version installed.
+`bin/picorake pc:down` boots the job out and removes its plist.
 
 The iPhone and Apple Watch apps are `apps/ios` and `apps/watchos`: one
 `App = StackChan.controller do |c| … end` each, one button per action. They
@@ -323,10 +323,20 @@ foreground, and the Mac cannot wake it.
 
 ```bash
 bin/picorake picotest:build            # host picoruby VM from build_config/picoruby-test.rb
-bin/picorake test                      # rigor:check, then picotest: device / pc / mac / aot suites and each gem's own
-SUITE=pc FILTER=central bin/picorake test   # one suite, test files whose name contains FILTER
-bin/picorake test:host                 # the CRuby side (test-host/)
+bin/picorake test                      # everything a machine without the robot can check: rigor, the PicoRuby suites, the CRuby tests, the theorems
+SUITE=pc FILTER=central bin/picorake test   # one PicoRuby suite, test files whose name contains FILTER
+bin/picorake test:host                 # only the CRuby tests (test-host/)
+bin/picorake theorems:check            # only the theorems
+bin/picorake r2p2:qemu_check           # the firmware, booted in QEMU
 ```
+
+`bin/picorake test` runs one process per CPU and prints the output of what failed.
+It needs [Lean](https://lean-lang.org) for `theorems/`: [elan](https://github.com/leanprover/elan)
+fetches the version `theorems/lean-toolchain` names, or `LEAN_BIN` names its `bin` directory.
+
+`r2p2:qemu_check` builds the firmware only when something it is made of has changed
+(`lib/firmware_inputs.rb`), and boots it in three machines at once, so three interleavings
+of the two cores have to pass.
 
 `bin/picorake test` reads the source of `picoruby-scservo`, which is fetched from GitHub at
 firmware-build time rather than vendored here. It finds it in the firmware build tree, so run a device
@@ -338,13 +348,32 @@ does not treat MRUBY_CONFIG as a dependency of objects it has already built:
 with one build directory, whichever config ran last keeps what the other
 left, and every suite fails with `uninitialized constant Picotest`.
 
-Let [ccache](https://ccache.dev) keep the objects, so that a build from nothing reuses them. `CC` is for
-the host VMs, and `IDF_CCACHE_ENABLE`, ESP-IDF's own switch, for the firmware, picoruby and the QEMU gate.
-On Linux `CC="ccache gcc"`:
+Every build of PicoRuby goes through `tools/picoruby_build.sh`. It runs the build on the CRuby
+that `build_config/picoruby-build.ruby` names, with ZJIT, and on the present Ruby, with a line on
+stderr, where that one is not installed (`rbenv install 4.1.0`, or `PICORUBY_BUILD_RUBY=` its `bin`
+directory). Where [ccache](https://ccache.dev) is installed the objects of PicoRuby and ESP-IDF
+go through it, so a build from nothing reuses them.
 
-```bash
-export CC="ccache clang" IDF_CCACHE_ENABLE=1
-```
+### What the theorems say
+
+A test and the acceptance check look at runs that somebody chose. `theorems/` proves what no run
+can break:
+
+| Theorem | Says |
+|---|---|
+| `Adpcm.the_listener_holds_what_the_sender_holds` | whatever sound is sent, the decoder is in the encoder's state after every sample, so a streamed sound never drifts |
+| `Adpcm.every_code_leaves_a_state_that_fits` | whatever bytes arrive, the decoder's value fits 16 bits and its index stays in the table |
+| `Adpcm.a_sample_in_reach_is_heard_within_an_eighth_of_the_step` | how far a decoded sample is from the one that was sent |
+| `Ring.every_byte_taken_is_played_once_and_in_order` | the stream's ring loses, repeats and reorders nothing, however pushes and playing interleave |
+| `Stream.an_abandoned_speaker_is_free_within_22_seconds` | a sender that disappears at any moment gives the speaker back |
+| `Goals.a_quiet_controller_hands_the_robot_over` | after a controller's last action the robot is free for the next one within 25 s, plus the delay of the radio and of a tick |
+| `Goals.a_holding_controller_keeps_the_robot` | the robot never cuts a controller that holds it, as long as a message takes 3 s at most |
+| `Head.no_run_of_orders_drives_a_servo_past_its_end` | no sequence of commands and camera turns writes a servo position outside its range |
+
+The proofs are about models. `theorems/cases.rb` runs the real classes over the edges of every
+state and over random runs, and `theorems/Conform.lean` compares each result with the model's, so
+a change of the code that the model does not follow fails the test. What the models take for
+granted, that the radio delivers and that both sides keep ticking, is for the acceptance check.
 
 ### Optional
 
@@ -488,10 +517,10 @@ pc/stackchan-pico/bin/stackchan calibrate --samples 5 --format ruby   # full 5-p
 
 - Discovery on the Mac takes about 10 s of the 15 s connect budget
   (`Central::CONNECT_TIMEOUT_MS`), so a reconnect can come back `busy` (exit 8)
-  when discovery runs out before both CCCDs are found. (#19)
+  when discovery runs out before both CCCDs are found.
 - The robot's GATT table ends with Service Changed, but whether that stops
   the Mac from reusing an old table has not been tried on the robot; until it
-  has, `sudo pkill bluetoothd` after a table change. (#19)
+  has, `sudo pkill bluetoothd` after a table change.
 - `bin/picorake ios:run` (and so `ios:all`) stops at `open -a Simulator` and never
   installs or launches the app.
 - There is no retry path: `StackChan::Controller::Central` raises `TimeoutError` on an ACK
@@ -612,8 +641,8 @@ build and the QEMU gate also run on Linux (`firmware.yml` has the packages; set
 `LC_ALL=C.UTF-8`). The device tasks assume macOS paths and the macOS
 [`serialport`](https://github.com/larskanis/ruby-serialport) gem. It needs
 Xcode with the Swift toolchain (for the `picoruby-ble` Darwin port used by
-`pc/stackchan-pico`'s BLE central), esp-idf v5.5.4 at `~/esp/esp-idf-v5.5.4`, Ruby
-4.0+, Bundler, and for the QEMU gate in front of every flash
+`pc/stackchan-pico`'s BLE central), esp-idf v5.5.7 at `~/esp/esp-idf-v5.5.7`, Ruby
+4.0+ with Bundler, Ruby 4.1.0 for the PicoRuby builds, Lean through elan, and for the QEMU gate in front of every flash
 `brew install libgcrypt glib pixman sdl2 libslirp`. Building and controlling
 the device fetches its build trees on demand via `bin/picorake
 vendor:setup` (see "Code layout" above) rather than requiring hand-placed
@@ -649,10 +678,7 @@ and build_configs each time.
 | [minishibakobo/picorake](https://github.com/minishibakobo/picorake) | The task runner that reads this repo's `Rakefile` | `build_config/picorake.rb` |
 
 The WS2812, Si12T, FT6336, ES7210, AW88298 and dRuby-over-BLE gems are mrbgems in this
-repo's `mrbgems/` bundled into `app.mrb` at compile time. The BLE frame
-protocol gem (`mrbgems/picoruby-stackchan-protocol`, `FrameParser` /
-`FrameCodec` / `FrameText`) is also in this repo, but is instead a gem dir
-in `build_config/esp32-stackchan.rb`.
+repo's `mrbgems/` bundled into `app.mrb` at compile time.
 
 ### Staying reproducible
 
@@ -692,7 +718,7 @@ main, on every pull request, weekly and on demand, running the whole script,
 which catches a ref that rots while nobody is looking.
 
 `.github/workflows/firmware.yml` answers the larger question the dependency
-check cannot: it builds the firmware in `espressif/idf:v5.5.4` from a fresh
+check cannot: it builds the firmware in `espressif/idf:v5.5.7` from a fresh
 clone, boots it under the QEMU gate and runs both suites, so "it works on
 another machine" is measured rather than assumed. It does not flash and there
 is no CoreS3 on a runner, so the bench is still the only thing that can say
@@ -706,7 +732,7 @@ those ways and asserts the guard says so.
 
 ### [R2P2-ESP32 fork](https://github.com/bash0C7/R2P2-ESP32)
 
-Adds on top of the upstream 0.5.0 release:
+Adds on top of upstream master:
 
 - `sdkconfigs/cores3`: CoreS3 SoC overlay (Quad PSRAM 8MB, 16MB Flash,
   USB-Serial-JTAG console).

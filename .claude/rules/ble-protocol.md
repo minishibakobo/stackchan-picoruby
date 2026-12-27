@@ -1,7 +1,6 @@
 ---
 paths:
   - "mrbgems/picoruby-drb-ble/**"
-  - "mrbgems/picoruby-stackchan-protocol/**"
   - "mrbgems/picoruby-stackchan-controller/**"
   - "mrbgems/picoruby-stackchan-robot/**"
   - "apps/**"
@@ -19,18 +18,18 @@ paths:
   - `Dispatcher`非経由: `touches`（溜まったタッチのArray、上限16、返して空にする。頭は整数のzone、画面は`[x, y]`）、`screen`（画面タッチの読み取り回数と失敗数）、`camera_start(秒)`/`camera_stop`/`camera_shoot(画質)`/`camera_size`（0は撮影中、-1は失敗）/`camera_part(at)`（2048Bずつ）/`camera`、`hear_open`/`hear_read`（132Bのblockを15個まで）/`hear_stop`/`hear_set(名前, 値)`/`hear_probe`/`hear_record(sample数)`/`hear_tape(at)`/`hear`、`stack_free`、`memory`（mruby heapの`PicoRubyVM.memory_statistics`を`<memory:total:N,used:N,free:N,max_free:N,frag:N,…>`の1行で返す）、`servo_health`、`amp_volume`（AW88298の音量をdBで書いて今の値を返す、引数なしは読むだけ）、`stream_open`/`stream_push`/`stream_finish`/`stream_stop`/`sounding`、`stream`（最後のstreamの結果を`<stream:idle,late:N,gone:N,played_ms:N,cut:N>`の1行で返す）、`say`（文を渡すとrobotが自分で合成して話す。話し始めたら`true`、音が鳴っている間は`false`。2つ目の引数は音量の千分率）、`voice`（最後に話した文の結果を`<voice:done,…>`の1行で返す。辞書に無い語と音の無い文字は飛ばして残りを話す。人に話しかけられて止めた文は`cut`）、`bot.remote`のhandler。
 - controllerのreply待ちは3s。超過で`TimeoutError`、1行目が`?\n`かrobot側例外で`DeviceError`（`Central#remote_call`）。
 
-## Frame語彙・姿勢・音声・CLI
+## 命令の語彙・姿勢・音声・CLI
 
-- frame語彙（`command`のHash key）: `yaw`は`<YL:0..100>`/`<YR:0..100>`（排他、YL優先）、`pitch`は`<PU:0..100>`（上のみ）、`timing`は`<T:ms>`か`<V:speed>`。稀に`<torque:on|off>`、`<selftest:run>`、`<read:pos>`（`calibrate`用）。
-- cold-bootはtorque OFF+`Face::Closed`。正面に合わせて`<torque:on>`する。
-- **位置detailの意味**: `<YL_actual:N,PU_actual:N>`（右向き`<YR_actual:N,PU_actual:N>`）は**受信時点の姿勢**（移動後ではない）。`unknown`=キャリブレーション要。移動後の値には`<read:pos>`（`<yaw_raw:N,pitch_raw:N>`）か次コマンドのdetailを使う。
+- `command`の語彙（Hash。`SendBuilder`が組む）: `yaw`は`"YL"`/`"YR"`（0〜100、排他、YL優先）、`pitch`は`"PU"`（0〜100、上のみ）、`timing`は`"T"`（ms）か`"V"`（速度）、`"F"`（顔の番号）、`"L" "R" "G" "B" "S" "M"`（LED）、`"text"`（字幕）。単独で`"torque"`（`on`/`off`）、`"selftest" => "run"`、`"read" => "pos"`（`calibrate`用）。robotは全体を確かめてから動かす。知らないkeyや範囲外の値が1つでもあれば、何も変えずに`?`を返す（`Dispatcher#refused?`）。
+- cold-bootはtorque OFF+`Face::Closed`。正面に合わせて`torque`を`on`にする。
+- **位置detailの意味**: `<YL_actual:N,PU_actual:N>`（右向き`<YR_actual:N,PU_actual:N>`）は**受信時点の姿勢**（移動後ではない）。`unknown`=キャリブレーション要。移動後の値には`read`（`<yaw_raw:N,pitch_raw:N>`）か次コマンドのdetailを使う。
 - **音**: 声はいつもrobotが作る（`say`）。MacとApple機器からは曲やfileの音だけを送り、robotはスピーカーとして鳴らす。その音は`stream_open(字幕)`→`stream_push(4 bitのADPCM 2048B)`を繰り返し→`stream_finish`→`sounding`を300 msごとにpoll（`Session#stream`）。`stream_push`は残りの空きbyte数を返し、入らない時は1 byteも入れず`-1`を返す（空文字を送れば空きだけ聞ける）。合間にほかの命令が入ってよい。`stream_stop`はringに残った音を捨ててすぐ終わる。止めた後の`stream_push`は`-1`なので、送る側（`Session#stop`）は先に自分のloopへ印を付けてから`stream_stop`を送る。`stream_open`と`say`は、声かstreamが鳴っている間は`false`を返し、送る側が空くまで待つ（`when_speaker_is_free`）。8 kHzのADPCMは毎秒4 KBで、`send_chunk`の間隔（180 Bを20 msごと）から決まる毎秒9 KBより小さく保つ。
 - **robot→controllerの大きいdata**: robotから自分では送らず、controllerが小分けに取りに来る。robotのnotifyはNimBLEのbufferが無いと黙って捨てられるため、1回の返事を2 KBほど（180Bの通知で12個）に抑える。
 - **割り込み**: 人が話しかけてrobotが黙った返事（`cut`）は、話した扱いにする（`Session#tell`）。最初から言い直さないため。`Session#converse`は、robotが話している間も`hear_read`を続け、`cut`ならその時の人の声を次の発話として使い、そうでなければ自分の声の残りとして捨てる。
 - **CLIとController engine**:
   - Mac daemonは2つのtaskで接続を受ける（`Daemon::CALLERS`）。`tell`・`play`・`chat`が終わりを待つ間も、別のCLIの命令がlinkの空きに入る。
   - built-in actionは`connect`/`status`/`calibrate`/`amp_volume`（`Controller::BUILTINS`）。`remote`/`touch`はCLI専用verb（`CLI::BUILTIN_VERBS`）。
-  - face名は`angry / joy / neutral / sad / smile / surprised`（`FrameCodec::FACE_INDICES`）。`closed`はBLE indexを持たず`<torque:off>`で出る。
+  - face名は`angry / joy / neutral / sad / smile / surprised`（`SendBuilder::FACES`）。`closed`は番号を持たず、cold-bootと`torque off`で出る。
   - exit code: `6`=calibration needed、`7`=verify fail、`8`=busy（別centralが握っているか到達不能、次actionでだけ再接続試行）。
   - `stackchan remote servo YL=50 PU=30 T=500`はfront直接呼び出し（1行目`?`でexit 1）。`stackchan touch listen --count N --timeout SEC`は`touch zone=N (back|right|left)`を出しN回でexit 0、timeoutまたはlink解放でexit 1。
 

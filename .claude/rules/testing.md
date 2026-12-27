@@ -2,6 +2,8 @@
 paths:
   - "test/**"
   - "test-host/**"
+  - "theorems/**"
+  - "lib/job_pool.rb"
   - "spec/**"
   - "Rakefile"
   - "bin/picorake"
@@ -24,7 +26,9 @@ paths:
 - **face geometry golden**: `spec/golden/face_<name>.dump`。意図した変更時のみ`bin/picorake face:register_golden FACE=<name>`で更新。
 - **`picoruby-scservo`**: firmware buildがfetchする。build前は`SCSERVO_RB=`でcloneを指す。
 - **host VM build分離**: host VMは`vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/build/host-picotest`に建ち、R2P2-ESP32自身の`build/host`と分離している。全suiteが`uninitialized constant Picotest`になったらbuild名衝突を疑う。
-- **rigor型解析**: `bin/picorake test`が先に`rigor:check`を走らせ、`rigor.baseline.json`に無いdiagnosticが1つでもあれば失敗する。`bin/picorake vendor:setup`済みが前提（初回に`vendor/rigor-tool`へgemset展開）。詳細は`docs/rigor.md`。
+- **`bin/picorake test`**: rigor、picotestの各file、`test-host/`の各file、`theorems/`を、CPUの数だけのprocessで同時に流し、失敗したものの出力だけを出す（`lib/job_pool.rb`）。testは別processと同時に走るので、固定名の一時fileや共有の生成物を使わない（`test-host/logic_library.rb`はlock fileで1つだけがbuildする）。
+- **rigor型解析**: `rigor.baseline.json`に無いdiagnosticが1つでもあれば失敗する。`bin/picorake vendor:setup`済みが前提（初回に`vendor/rigor-tool`へgemset展開）。詳細は`docs/rigor.md`。
+- **`theorems/`（Lean）**: acceptanceやtestの1回の実演では確かめられない、どの入力の列・時刻でも成り立つ性質だけを置く。1つの入力で足りることはpicotestに書く。modelを変えずにcodeを変えると`theorems/Conform.lean`が`theorems/cases.rb`（本物のclassの入出力）との違いで落ちるので、modelと証明を合わせて直す。`sorry`と標準以外の公理は`Theorems.lean`がerrorにする。何を証明しているかの一覧は`README.md`「What the theorems say」。
 - **Linux（cloud session・CI）**: suite、rigor、firmware build、QEMU gateはLinuxでも動く。`LC_ALL=C.UTF-8`が無いと、日本語を含むsourceを読むCRuby側のtestが落ちる。必要なpackageは`.github/workflows/firmware.yml`。Swift・launchd・BLE・実機はMacだけ。
 - **メモリと並行の検査**: 部品に触らないCを変えたら、`cc`という名前で`gcc "$@" -fsanitize=address,undefined -fno-sanitize-recover=all`を呼ぶscriptをPATHの先頭に置き、`test-host/`のそのtestを流す。`-fsanitize=thread`は`duplex`で1件必ず出る（上書きされ得る読みを`claim`で確かめて捨てる作りのため）。
 - **CI**: `deps.yml`はpushごと、`firmware.yml`は週次+手動。`firmware.yml`対象を変えたら`gh workflow run firmware.yml`で起動する。
