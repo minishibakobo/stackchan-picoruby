@@ -105,15 +105,15 @@ namespace :rigor do
   end
 end
 
-desc "Run all PicoRuby-native suites (alias of picotest:run), gated on rigor"
-task :test => ["rigor:check", "picotest:run"]
+desc "Run everything a machine without the robot can: rigor, the PicoRuby suites, the CRuby tests. SUITE= / FILTER= pick PicoRuby test files"
+task :test => ["rigor:setup", "picotest:ensure_vm"] do
+  tool "test", "test:all"
+end
 
 namespace :test do
-  desc "Run CRuby-only host tests (test-host/*_test.rb)"
+  desc "Run the CRuby tests (test-host/*_test.rb)"
   task :host do
-    Dir[File.expand_path("test-host/*_test.rb", __dir__)].sort.each do |file|
-      sh "bundle", "exec", "ruby", "-Ilib", "-Itest-host", file
-    end
+    tool "test", "test:host"
   end
 end
 
@@ -143,7 +143,7 @@ namespace :picotest do
 
   desc "Run the PicoRuby-native suites (device / pc / gems) on the host VM. SUITE=<name>, FILTER=<file substring>"
   task :run => :ensure_vm do
-    tool "picotest", "picotest:run"
+    tool "test", "picotest:run"
   end
 end
 

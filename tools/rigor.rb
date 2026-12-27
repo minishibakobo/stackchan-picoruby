@@ -57,7 +57,7 @@ task "rigor:assert_signatures" do
   MSG
 end
 
-task "rigor:check" do
+task "rigor:check", ["rigor:assert_signatures"] do
   # The committed snapshot holds repo-relative paths so it survives a different
   # checkout; `rigor diff` matches on the raw path string against a live run's
   # absolute ones, so it is fed an absolutized copy.

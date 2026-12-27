@@ -58,7 +58,6 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
         require "face_golden_hash"
       },
       load_files: lambda {
-        extract_robot_app(ROBOT_APP_RB, EXTRACTED_ROBOT_APP_RB)
         [DEVICE_STUBS_RB, *DEVICE_GEM_MRBLIB, *DRB_MRBLIB, *DRB_BLE_MRBLIB, *ROBOT_MRBLIB, FACE_GOLDEN_HASH_RB, ROBOT_TABLES_RB, *AOT_KERNELS, *DEVICE_FAKES, SCSERVO_RB, EXTRACTED_ROBOT_APP_RB]
       },
     },
@@ -130,30 +129,28 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
     RUBY
   end
 
-  # Returns the total error count across the selected suites (0 = green).
-  def run(filter: nil, suite: nil)
-    require File.join(PICORUBY_ROOT, "mrbgems", "picoruby-picotest", "mrblib", "picotest.rb")
-    $LOAD_PATH.unshift File.join(REPO_ROOT, "lib")
-    $LOAD_PATH.unshift File.join(REPO_ROOT, "test")
-    # PICOTEST_VM= runs the suites on another picoruby.
-    ENV["RUBY"] = ENV["PICOTEST_VM"] || PICORUBY_VM
-    # Tests run from a generated /tmp script, so repo-relative fixtures use this.
-    ENV["STACKCHAN_REPO_ROOT"] = REPO_ROOT
-
-    names = suite ? [suite] : SUITES.keys
-    errors = 0
-    names.each do |name|
-      s = SUITES.fetch(name) { abort "unknown SUITE=#{name} (expected one of #{SUITES.keys.join(' / ')})" }
-      puts "== picotest suite: #{name} =="
-      s[:cruby].call
-      errors += Picotest::Runner.new(
-        s[:dir],
-        filter: filter,
-        require_name: s[:require_name],
-        load_path: nil,
-        load_files: s[:load_files].call,
-      ).run
+  def jobs(filter: nil, suite: nil)
+    prepare
+    (suite ? [suite] : SUITES.keys).flat_map do |name|
+      of = SUITES.fetch(name) { abort "unknown SUITE=#{name} (expected one of #{SUITES.keys.join(' / ')})" }
+      Dir[File.join(of[:dir], "*_test.rb")].sort.select { |f| filter.nil? || File.basename(f).include?(filter) }.map do |file|
+        JobPool::Job.new("#{name} #{File.basename(file)}", -> { run_file(of, file) })
+      end
     end
-    errors
+  end
+
+  def prepare
+    require "tmpdir"
+    require File.join(PICORUBY_ROOT, "mrbgems", "picoruby-picotest", "mrblib", "picotest.rb")
+    ENV["RUBY"] = ENV["PICOTEST_VM"] || PICORUBY_VM
+    ENV["STACKCHAN_REPO_ROOT"] = REPO_ROOT
+    extract_robot_app(ROBOT_APP_RB, EXTRACTED_ROBOT_APP_RB)
+  end
+
+  def run_file(suite, file)
+    suite[:cruby].call
+    Dir.mktmpdir do |dir|
+      Picotest::Runner.new(suite[:dir], entries: [file], tmpdir: dir, load_files: suite[:load_files].call).run == 0
+    end
   end
 end
