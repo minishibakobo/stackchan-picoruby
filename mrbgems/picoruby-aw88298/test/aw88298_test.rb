@@ -18,14 +18,14 @@ class AW88298Test < Picotest::Test
 
   def test_init_amp_writes_registers_via_i2c
     i2c = FakeI2C.new
-    spk = AW88298.new(i2c: i2c, i2s: I2S.new(sample_rate: 8000))
+    spk = AW88298.new(i2c: i2c)
     spk.init_amp(8000)
     assert_equal 5, i2c.writes.length
     assert_equal [0x36, [0x61, 0x06, 0x73]], i2c.writes[0]
   end
 
   def speaker(i2c, **opts)
-    AW88298.new(i2c: i2c, i2s: I2S.new(sample_rate: 8000), **opts)
+    AW88298.new(i2c: i2c, **opts)
   end
 
   def test_init_amp_writes_the_volume_given_in_db
@@ -57,128 +57,5 @@ class AW88298Test < Picotest::Test
     assert_raise(ArgumentError) { spk.volume_db = 1 }
     assert_raise(ArgumentError) { spk.volume_db = -97 }
     assert_raise(ArgumentError) { speaker(FakeI2C.new, volume_db: 3) }
-  end
-
-  class CountingI2S
-    attr_reader :closed
-
-    def initialize
-      @closed = 0
-    end
-
-    def write(pcm)
-      pcm.bytesize
-    end
-
-    def close
-      @closed += 1
-    end
-  end
-
-  def test_rate_reopens_i2s_and_writes_the_amp_registers_for_the_new_rate
-    i2c = FakeI2C.new
-    i2s = CountingI2S.new
-    spk = AW88298.new(i2c: i2c, i2s: i2s, volume_db: -3)
-    spk.rate = 24000
-    assert_equal 24000, spk.rate
-    assert_equal 1, i2s.closed
-    assert_equal AW88298.aw88298_init_writes(24000, -3).map { |w| [0x36, w] }, i2c.writes
-  end
-
-  def test_rate_that_is_already_set_touches_nothing
-    i2c = FakeI2C.new
-    i2s = CountingI2S.new
-    spk = AW88298.new(i2c: i2c, i2s: i2s)
-    spk.rate = 8000
-    assert_equal 0, i2s.closed
-    assert_equal [], i2c.writes
-  end
-
-  def test_play_ulaw_goes_back_to_the_ulaw_rate
-    i2s = CountingI2S.new
-    clock = PacedClock.new
-    spk = AW88298.new(i2c: FakeI2C.new, i2s: i2s, rate: 24000, clock: -> { clock.now }, nap: ->(ms) { clock.nap(ms) })
-    spk.play_ulaw("")
-    assert_equal 8000, spk.rate
-  end
-
-  def clip(n)
-    s = "\0" * n
-    i = 0
-    while i < n
-      s.setbyte(i, (i * 37) % 256)
-      i += 1
-    end
-    s
-  end
-
-  def hex(s)
-    s.unpack("H*")[0]
-  end
-
-  class PacedClock
-    attr_reader :now, :naps
-
-    def initialize
-      @now = 0
-      @naps = []
-    end
-
-    def nap(ms)
-      @naps << ms
-      @now += ms
-    end
-  end
-
-  class DmaI2S
-    attr_reader :written, :most_queued
-
-    def initialize(clock, rate)
-      @clock = clock
-      @rate = rate
-      @written = []
-      @until = 0
-      @most_queued = 0
-    end
-
-    def write(pcm)
-      now = @clock.now
-      @until = (@until > now ? @until : now) + pcm.bytesize / 2 * 1000 / @rate
-      queued = @until - now
-      @most_queued = queued if queued > @most_queued
-      @written << pcm
-      pcm.bytesize
-    end
-  end
-
-  def paced(rate = 8000)
-    clock = PacedClock.new
-    i2s = DmaI2S.new(clock, rate)
-    spk = AW88298.new(i2c: FakeI2C.new, i2s: i2s, rate: rate, clock: -> { clock.now }, nap: ->(ms) { clock.nap(ms) })
-    [spk, i2s, clock]
-  end
-
-  def test_play_ulaw_writes_the_decoded_clip_then_the_silence_tail
-    spk, i2s, _clock = paced
-    c = clip(1000)
-    Multicore.log.clear
-    spk.play_ulaw(c)
-    assert_equal hex(StackchanAot.ulaw_decode(c) + "\0" * 3200), hex(i2s.written.join)
-    assert_equal [320, 320, 320, 40], Multicore.log.map { |e| e[2] }
-  end
-
-  def test_play_ulaw_never_queues_more_than_the_dma_holds_and_naps_meanwhile
-    spk, i2s, clock = paced
-    spk.play_ulaw(clip(8000))
-    assert_true i2s.most_queued <= 180
-    assert_true clock.naps.size > 0
-    assert_true i2s.written.all? { |pcm| pcm.bytesize <= 640 }
-  end
-
-  def test_play_ulaw_takes_about_as_long_as_the_clip_lasts
-    spk, _i2s, clock = paced
-    spk.play_ulaw(clip(8000))
-    assert_true clock.now >= 1000
-    assert_true clock.now <= 1200
   end
 end

@@ -17,7 +17,6 @@ class AcceptanceTest < Test::Unit::TestCase
       aot:
         spinel-mrbgem: a5449a394c6d6ef31afebdbabd56be563208a83e
         spinel: 4a28d45f01fef4605eedca6d7008771d51306e07
-        picoruby-multicore: 83bd0d6203ebd707e46e0b7779f1c844ecca0187
       app: apps/robot/app.rb
       boot_markers:
         - "[application] boot"
@@ -496,7 +495,7 @@ class AcceptanceTest < Test::Unit::TestCase
   end
 
   def test_firmware_inputs_covers_exactly_what_the_aot_build_reads
-    assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
+    assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
                    tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan_logic mrbgems/picoruby-stackchan-sound
                    mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig build_config/memory.sdkconfig lib/external_bss.rb], Acceptance::Runner::FIRMWARE_INPUTS
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot"

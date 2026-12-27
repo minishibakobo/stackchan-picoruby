@@ -148,7 +148,7 @@ namespace :picotest do
 end
 
 namespace :aot do
-  desc "Fetch spinel-mrbgem / spinel / picoruby-multicore at their pins and build spinel (tools/aot/setup.sh)"
+  desc "Fetch spinel-mrbgem / spinel at their pins and build spinel (tools/aot/setup.sh)"
   task :setup do
     sh File.expand_path("tools/aot/setup.sh", __dir__)
   end
@@ -158,7 +158,7 @@ namespace :aot do
     tool "device", "aot:esp32"
   end
 
-  desc "Build a host picoruby VM with the AOT kernels and picoruby-multicore's pthread port (build/host-aot), for bench/"
+  desc "Build a host picoruby VM with the AOT kernels (build/host-aot), for bench/"
   task :host do
     tool "device", "aot:host"
   end

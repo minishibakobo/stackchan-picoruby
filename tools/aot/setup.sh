@@ -4,7 +4,6 @@ ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DEST="$ROOT/build/aot"
 SPINEL_MRBGEM_REPO=${SPINEL_MRBGEM_REPO:-https://github.com/minishibakobo/spinel-mrbgem.git}
 SPINEL_REPO=${SPINEL_REPO:-https://github.com/matz/spinel.git}
-MULTICORE_REPO=${MULTICORE_REPO:-https://github.com/minishibakobo/picoruby-multicore.git}
 C_MRBGEM_REPO=${C_MRBGEM_REPO:-https://github.com/minishibakobo/c-mrbgem.git}
 mkdir -p "$DEST"
 
@@ -27,13 +26,6 @@ if [ "$(git -C "$DEST/spinel" rev-parse HEAD 2>/dev/null || true)" != "$SPINEL_P
   make -C "$DEST/spinel" deps
   make -C "$DEST/spinel" -j"$(nproc 2>/dev/null || sysctl -n hw.ncpu)"
 fi
-MULTICORE_PIN=$(tr -d '[:space:]' < "$ROOT/aot/multicore.pin")
-fetch_at "$MULTICORE_REPO" "$MULTICORE_PIN" "$DEST/picoruby-multicore"
-MULTICORE_SPINEL_MRBGEM=$(sed -n "s/^ *COMMIT = '\([0-9a-f]*\)'.*/\1/p" "$DEST/picoruby-multicore/spinel/kernel.rb")
-if [ "$MULTICORE_SPINEL_MRBGEM" != "$SPINEL_MRBGEM_PIN" ]; then
-  echo "aot/spinel-mrbgem.pin is $SPINEL_MRBGEM_PIN, but picoruby-multicore $MULTICORE_PIN builds with spinel-mrbgem $MULTICORE_SPINEL_MRBGEM" >&2
-  exit 3
-fi
 C_MRBGEM_PIN=$(tr -d '[:space:]' < "$ROOT/aot/c-mrbgem.pin")
 fetch_at "$C_MRBGEM_REPO" "$C_MRBGEM_PIN" "$DEST/c-mrbgem"
-echo "spinel-mrbgem $SPINEL_MRBGEM_PIN, spinel $SPINEL_PIN, picoruby-multicore $MULTICORE_PIN, c-mrbgem $C_MRBGEM_PIN"
+echo "spinel-mrbgem $SPINEL_MRBGEM_PIN, spinel $SPINEL_PIN, c-mrbgem $C_MRBGEM_PIN"

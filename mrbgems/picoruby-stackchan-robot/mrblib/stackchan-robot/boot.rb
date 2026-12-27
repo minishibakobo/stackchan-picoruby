@@ -115,7 +115,7 @@ module StackChan
         speaker = nil
         begin
           raise IOError, "I2S did not open" unless StackchanEar.open(MCLK_PIN)
-          speaker = AW88298.new(i2c: i2c, i2s: nil, rate: LINE_RATE)
+          speaker = AW88298.new(i2c: i2c)
           speaker.init_amp(LINE_RATE)
           puts "[boot] speaker init OK (AW88298 @ 0x36 + I2S @ #{LINE_RATE}Hz)"
         rescue => e

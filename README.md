@@ -73,9 +73,8 @@ default config names no StackChan gem. Three hardware-driver mrbgems (LCD,
 PY32 I/O expander, servo) are separate `minishibakobo/picoruby-*` repos that config
 fetches straight from GitHub (`conf.gem github:`) — no local clone or
 vendoring needed for those. The BLE frame protocol gem
-(`mrbgems/picoruby-stackchan-protocol`), the AOT kernels and
-picoruby-multicore go in as gem dirs; R2P2-ESP32 compiles every listed gem's
-`ports/esp32` sources, multicore's ESP32 port among them.
+(`mrbgems/picoruby-stackchan-protocol`) and the AOT kernels go in as gem
+dirs; R2P2-ESP32 compiles every listed gem's `ports/esp32` sources.
 
 The robot's behaviour is one DSL file; the engine gem does everything else:
 
@@ -89,7 +88,7 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      rendering, voice, ear, camera, tick loop, dRuby front),
                      picoruby-stackchan-led (WS2812 ring), picoruby-si12t
                      (head touch), picoruby-ft6336 (touch panel), picoruby-es7210
-                     (microphone codec), picoruby-aw88298 (amp + mu-law playback),
+                     (microphone codec), picoruby-aw88298 (amp),
                      picoruby-stackchan_logic (what the ear, stream and camera
                      tasks decide: Ruby that spinel compiles, called on core 1),
                      picoruby-stackchan-sound (I2S both ways, the voice, the
@@ -111,7 +110,7 @@ apps/ios/            The iPhone app: app.rb (one `StackChan.controller`) plus
                      the Swift shell and XcodeGen project.yml.
 apps/watchos/        The Apple Watch app, laid out the same way.
 aot/kernels/         Ruby compiled ahead of time (spinel, spinel-mrbgem) into the
-                     firmware: mu-law decode on core 1, glyph expansion and motion
+                     firmware: glyph expansion and motion
                      detection on core 0. See aot/README.md.
 build_config/        picoruby build configs: the firmware
                      (esp32-stackchan.rb), the host test VM, the Mac VM and
@@ -642,10 +641,8 @@ and build_configs each time.
 | [minishibakobo/picoruby-scservo](https://github.com/minishibakobo/picoruby-scservo) | Servo driver | same build_config |
 | [minishibakobo/picoruby-foundation-model](https://github.com/minishibakobo/picoruby-foundation-model) | Apple Foundation Models for the sidecar's and the iPhone app's chat replies | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `bin/picorake vendor:foundation_model:setup` for iOS |
 | [minishibakobo/picoruby-vision](https://github.com/minishibakobo/picoruby-vision) | Apple Vision faces and text, from the iPhone's front camera and from the robot's photos | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `bin/picorake vendor:vision:setup` for iOS |
-| [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Writes the AOT kernels' VM gem, and compiles picoruby-multicore's kernel table | `aot/spinel-mrbgem.pin`, the commit picoruby-multicore pins (`bin/picorake aot:setup`) |
+| [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Compiles the AOT kernels and picoruby-stackchan_logic into gems | `aot/spinel-mrbgem.pin` (`bin/picorake aot:setup`) |
 | [matz/spinel](https://github.com/matz/spinel) | Ruby-to-C compiler behind the AOT kernels | spinel-mrbgem's `spinel.pin` |
-| [minishibakobo/picoruby-multicore](https://github.com/minishibakobo/picoruby-multicore) | Runs a kernel on core 1 | `aot/multicore.pin` |
-| [minishibakobo/picoruby-msgpack](https://github.com/minishibakobo/picoruby-msgpack) | MessagePack between the VM and picoruby-multicore's worker | picoruby-multicore's `mrbgem.rake`, sha in `acceptance/lock.yml` |
 | [minishibakobo/c-mrbgem](https://github.com/minishibakobo/c-mrbgem) | Wraps the two C and C++ libraries of the robot's voice as a gem | `aot/c-mrbgem.pin`, sha in `acceptance/lock.yml` |
 | [kyoro/kana-c-mini](https://github.com/kyoro/kana-c-mini) | Japanese text to kana, for the robot's voice | `mrbgems/picoruby-stackchan-sound/engine/mrbgem.rake` |
 | [yossy79/Koyori-TTS-Nano](https://github.com/yossy79/Koyori-TTS-Nano) | Kana to speech, for the robot's voice | same mrbgem.rake |
