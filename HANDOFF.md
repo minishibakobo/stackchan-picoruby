@@ -59,7 +59,7 @@ picture is made small in 20 ms, and the lock is held for 0.11 ms at most.
 
 The ear, voice and camera tasks and the lock between them are picoruby-multicore's
 (`multicore_task.h`). The commit before it made them with FreeRTOS here; if the tasks misbehave on
-the robot, revert the commit "The tasks on core 1 are picoruby-multicore's" alone and compare.
+the robot, `git revert --no-edit e1aaffc^..HEAD` on a branch of its own brings those back to compare.
 
 Opened by hand in QEMU, beyond what the gate runs: I2S accepts the full-duplex settings, the ear task
 keeps 4844 of its 6144 bytes with no sound to work on, and a camera whose sensor does not answer fails,
