@@ -12,7 +12,7 @@ class PicorubyBuildTest < Test::Unit::TestCase
       path = File.join(bin, 'ruby')
       File.write(path, "#!/bin/sh\n#{ruby}\n")
       File.chmod(0o755, path)
-      env = { 'PICORUBY_BUILD_RUBY' => bin, 'HOME' => bin, 'BUNDLE_GEMFILE' => '/project/Gemfile', 'RUBYOPT' => '-W0' }
+      env = { 'PICORUBY_BUILD_RUBY' => bin, 'HOME' => bin, 'BUNDLE_GEMFILE' => '/project/Gemfile', 'BUNDLE_LOCKFILE' => '/project/Gemfile.lock', 'RUBYOPT' => '-W0' }
       out, err, status = Open3.capture3(env, BUILD, 'env')
       assert status.success?, err
       return out.lines(chomp: true).to_h { |line| line.split('=', 2).then { |k, v| [k, v.to_s] } }, err, bin
@@ -23,7 +23,7 @@ class PicorubyBuildTest < Test::Unit::TestCase
     env, err, bin = build("[ \"$1\" = --zjit ] || printf #{WANTED}")
     assert env.fetch('PATH').start_with?("#{bin}:")
     assert_match(/\A--zjit /, env.fetch('RUBYOPT'))
-    assert_false env.key?('BUNDLE_GEMFILE')
+    assert_empty env.keys & %w[BUNDLE_GEMFILE BUNDLE_LOCKFILE]
     assert_empty err
   end
 

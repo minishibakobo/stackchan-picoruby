@@ -38,8 +38,9 @@ namespace :vendor do
   namespace :r2p2_esp32 do
     desc "Clone R2P2_ESP32_REPO@R2P2_ESP32_REF into vendor/R2P2-ESP32 (skip if present)"
     task :setup do
-      sh "git", "clone", "--recursive", "--filter=blob:none", "--also-filter-submodules", "--jobs", "8",
-         "--branch", R2P2_ESP32_REF, R2P2_ESP32_REPO, R2P2_ROOT unless Dir.exist?(R2P2_ROOT)
+      next if Dir.exist?(R2P2_ROOT)
+      sh "git", "clone", "--filter=blob:none", "--branch", R2P2_ESP32_REF, R2P2_ESP32_REPO, R2P2_ROOT
+      sh "git", "-C", R2P2_ROOT, "submodule", "update", "--init", "--recursive", "--filter=blob:none", "--jobs", "8"
     end
   end
 
