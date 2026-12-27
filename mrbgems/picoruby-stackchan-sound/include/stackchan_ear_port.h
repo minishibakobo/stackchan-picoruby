@@ -9,7 +9,7 @@ extern "C" {
 #endif
 void *stackchan_ear_port_alloc(size_t bytes, bool internal);
 bool stackchan_ear_port_sounding(void);
-void stackchan_ear_port_duck(bool on);
+void stackchan_ear_port_duck(int on);
 void stackchan_ear_port_cut(void);
 void stackchan_ear_port_sleep_ms(int ms);
 int64_t stackchan_ear_port_now_us(void);

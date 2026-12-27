@@ -2,6 +2,7 @@ require 'test/unit'
 require 'open3'
 require 'tmpdir'
 require 'fileutils'
+require_relative 'logic_library'
 
 class CameraTest < Test::Unit::TestCase
   ROOT = File.expand_path('..', __dir__)
@@ -13,8 +14,8 @@ class CameraTest < Test::Unit::TestCase
     def startup
       @dir = Dir.mktmpdir
       @bin = File.join(@dir, 'camera')
-      out, status = Open3.capture2e('cc', '-std=c11', '-Wall', '-Wextra', '-Werror', '-o', @bin,
-                                    File.join(ROOT, 'test-host/fixtures/camera_player.c'), File.join(GEM, 'src/stackchan_camera.c'))
+      out, status = Open3.capture2e('cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-o', @bin,
+                                    File.join(ROOT, 'test-host/fixtures/camera_player.c'), File.join(GEM, 'src/stackchan_camera.c'), *LogicLibrary.cc_args)
       raise out unless status.success?
     end
 

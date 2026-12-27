@@ -57,8 +57,8 @@ module Acceptance
     FIRMWARE_WRITES = %w[r2p2:build_flash r2p2:build_flash_appmrb r2p2:flash r2p2:full_rebuild].freeze
     APP_WRITES = %w[r2p2:upload_appmrb r2p2:upload_mrb r2p2:wipe_storage].freeze
     FIRMWARE_INPUTS = %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
-                         tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan-sound
-                         mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig].freeze
+                         tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan_logic mrbgems/picoruby-stackchan-sound
+                         mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig build_config/memory.sdkconfig lib/external_bss.rb].freeze
     QUESTIONS = [["servo", "サーボが指示どおりに動いた"],
                  ["subtitle", "字幕が欠けずに描画された"],
                  ["audio", "tell の声が最後まで途切れずに鳴った"],
@@ -533,7 +533,8 @@ module Acceptance
         raise Stop, "someone spoke, or the robot took its own voice for one: #{voice}" if voice["state"] == "cut"
         holds!("voice", voice, "done" => voice["state"] == "done", "late:0" => voice["late"] == "0")
         holds!("hear", hear, "aec:1" => hear["aec"] == "1", "aec_us_max up to #{ECHO_US}" => hear["aec_us_max"].to_i.between?(1, ECHO_US),
-                             "internal_least of #{INTERNAL_FLOOR}" => hear["internal_least"].to_i >= INTERNAL_FLOOR)
+                             "internal_least of #{INTERNAL_FLOOR}" => hear["internal_least"].to_i >= INTERNAL_FLOOR,
+                           "raised:0" => hear["raised"] == "0")
         "aec_us_max #{hear['aec_us_max']}, internal_least #{hear['internal_least']}, none late"
       end
     end

@@ -1,0 +1,6 @@
+module StackchanDesk
+  def self.stackchan_desk_take: (IO::Buffer buffer, Integer at, Integer bytes, Integer from) -> void
+  def self.stackchan_desk_give: (IO::Buffer buffer, Integer at, Integer bytes, Integer to) -> void
+  def self.stackchan_ear_port_duck: (Integer on) -> void
+  def self.stackchan_ear_port_cut: () -> void
+end

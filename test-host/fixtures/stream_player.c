@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "../../mrbgems/picoruby-stackchan_logic/include/stackchan_desk.h"
 #include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_stream.h"
 #include "../../mrbgems/picoruby-stackchan-sound/engine/overlay/src/stackchan_voice_port.h"
 
@@ -8,7 +9,11 @@ static uint8_t input[1 << 20];
 static int size, sent, chunk, every, finish, stop_at, cut_at, blocks, finishes;
 static void (*job)(void);
 
-void *stackchan_voice_port_alloc(size_t bytes) { return calloc(1, bytes); }
+static bool locked;
+void stackchan_desk_port_lock(void) { if (locked) exit(9); locked = true; }
+void stackchan_desk_port_unlock(void) { locked = false; }
+void stackchan_ear_port_duck(int on) { (void)on; }
+void stackchan_ear_port_cut(void) {}
 
 bool
 stackchan_voice_port_run(void (*run)(void))
@@ -24,6 +29,7 @@ bool stackchan_voice_port_was_cut(void) { return cut_at && blocks >= cut_at; }
 bool
 stackchan_voice_port_write(const int16_t *samples, int count, int rate)
 {
+  if (locked) exit(8);
   if (rate != 8000) exit(5);
   if (stackchan_voice_port_was_cut()) return false;
   fwrite(samples, 2, count, stdout);

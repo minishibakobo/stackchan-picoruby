@@ -173,7 +173,7 @@ stackchan_ear_port_sounding(void)
 }
 
 void
-stackchan_ear_port_duck(bool on)
+stackchan_ear_port_duck(int on)
 {
   stackchan_duplex_set_gain(&duplex, on ? STACKCHAN_DUPLEX_GAIN_DUCKED : STACKCHAN_DUPLEX_GAIN_UNITY);
 }

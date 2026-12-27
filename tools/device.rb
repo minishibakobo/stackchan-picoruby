@@ -29,7 +29,7 @@ ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.4
 ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
              File.expand_path('~/.espressif/python_env/idf5.5_py3.12_env/bin/python')
 
-SDKCONFIG_DEFAULTS_CORES3 = "sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/cores3;sdkconfigs/bt_nimble;#{File.expand_path('build_config/camera.sdkconfig', ROOT)}"
+SDKCONFIG_DEFAULTS_CORES3 = "sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/cores3;sdkconfigs/bt_nimble;#{File.expand_path('build_config/camera.sdkconfig', ROOT)};#{File.expand_path('build_config/memory.sdkconfig', ROOT)}"
 PICORUBY_BUILD_DIR = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/build/esp32-picoruby"
 R2P2_VM_BY_TASK = { 'picoruby' => 'mruby' }.freeze
 R2P2_VM_TASK = 'picoruby'

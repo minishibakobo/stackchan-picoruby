@@ -90,9 +90,11 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      picoruby-stackchan-led (WS2812 ring), picoruby-si12t
                      (head touch), picoruby-ft6336 (touch panel), picoruby-es7210
                      (microphone codec), picoruby-aw88298 (amp + mu-law playback),
+                     picoruby-stackchan_logic (what the ear, stream and camera
+                     tasks decide: Ruby that spinel compiles, called on core 1),
                      picoruby-stackchan-sound (I2S both ways, the voice, the
-                     stream, the echo canceller) and picoruby-stackchan-camera,
-                     both in C and part of the firmware,
+                     stream, the echo canceller) and picoruby-stackchan-camera
+                     (the camera task), the three part of the firmware,
                      picoruby-drb-ble (dRuby over BLE),
                      picoruby-stackchan-controller (the Mac-side engine:
                      `StackChan.controller` DSL, BLE central, link

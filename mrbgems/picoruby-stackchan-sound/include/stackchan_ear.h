@@ -20,7 +20,6 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-bool stackchan_ear_open(void);
 bool stackchan_ear_start(void);
 void stackchan_ear_stop(void);
 bool stackchan_ear_listening(void);
@@ -28,7 +27,7 @@ void stackchan_ear_chunk(const int16_t *mic, const int16_t *reference);
 size_t stackchan_ear_read(uint8_t *out, size_t room);
 bool stackchan_ear_set(const char *name, int value);
 bool stackchan_ear_record(int samples);
-size_t stackchan_ear_tape(size_t at, const uint8_t **part, size_t room);
+size_t stackchan_ear_tape(size_t at, uint8_t *out, size_t room);
 bool stackchan_ear_probe(void);
 const char *stackchan_ear_report(void);
 #ifdef __cplusplus

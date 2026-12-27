@@ -1,6 +1,7 @@
 require 'test/unit'
 require 'open3'
 require 'tmpdir'
+require_relative 'logic_library'
 require_relative '../mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/adpcm'
 
 class StreamTest < Test::Unit::TestCase
@@ -14,7 +15,7 @@ class StreamTest < Test::Unit::TestCase
       @dir = Dir.mktmpdir
       @bin = File.join(@dir, 'stream')
       out, status = Open3.capture2e('cc', '-std=gnu99', '-Wall', '-Werror', '-o', @bin,
-                                    File.join(ROOT, 'test-host/fixtures/stream_player.c'), *%w[stream adpcm].map { |name| File.join(GEM, "src/stackchan_#{name}.c") })
+                                    File.join(ROOT, 'test-host/fixtures/stream_player.c'), File.join(GEM, "src/stackchan_stream.c"), *LogicLibrary.cc_args)
       raise out unless status.success?
     end
 

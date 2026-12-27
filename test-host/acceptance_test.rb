@@ -277,7 +277,7 @@ class AcceptanceTest < Test::Unit::TestCase
   JPEG = ("\xFF\xD8".b + "picture" * 100 + "\xFF\xD9".b).freeze
   STREAM = "<stream:idle,late:0,gone:0,played_ms:4800,cut:0>\n"
   VOICE = "<voice:done,error:,kana_ms:40,first_ms:300,speech_ms:5000,spent_ms:2700,late:0,stack_free:9000,internal_free:90000,internal_least:80000>\n"
-  HEAR = "<hear:on,aec:1,barge:1,delay:37,probe:85,aec_us:9000,aec_us_max:11000,e:20,r:0,n:20,cuts:0,lost:0,isr_core:1,skip:0,resync:0,starved:0,ear_drop:0,ear_stack:3000,internal_least:80000>\n"
+  HEAR = "<hear:on,aec:1,barge:1,delay:37,probe:85,aec_us:9000,aec_us_max:11000,e:20,r:0,n:20,cuts:0,lost:0,isr_core:1,skip:0,resync:0,starved:0,ear_drop:0,ear_stack:3000,internal_least:80000,raised:0>\n"
   CAMERA = "<camera:off,error:none,init_ms:320,frames:6,dropped:0,frame_ms:40,jpeg_ms:90,jpeg_bytes:704,stack_free:9000,internal_free:90000,internal_least:80000>\n"
   SCREEN = "<screen:reads:900,fails:0,taps:0,x:-1,y:-1,slowest_us:1400>\n"
   DEPLOY_STEPS = ["pin trees", "pins hold before setup", "r2p2:setup", "pins hold after setup", "r2p2:build_flash",
@@ -497,8 +497,8 @@ class AcceptanceTest < Test::Unit::TestCase
 
   def test_firmware_inputs_covers_exactly_what_the_aot_build_reads
     assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
-                   tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan-sound
-                   mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig], Acceptance::Runner::FIRMWARE_INPUTS
+                   tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan_logic mrbgems/picoruby-stackchan-sound
+                   mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig build_config/memory.sdkconfig lib/external_bss.rb], Acceptance::Runner::FIRMWARE_INPUTS
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot"
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/README.md"
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/test"

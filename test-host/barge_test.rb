@@ -1,30 +1,12 @@
 require 'test/unit'
-require 'open3'
-require 'tmpdir'
+require_relative '../mrbgems/picoruby-stackchan_logic/kernel/barge'
 
 class BargeTest < Test::Unit::TestCase
-  ROOT = File.expand_path('..', __dir__)
-  GEM = File.join(ROOT, 'mrbgems/picoruby-stackchan-sound')
   CHUNK_MS = 32
 
-  class << self
-    attr_reader :bin
-
-    def startup
-      @dir = Dir.mktmpdir
-      @bin = File.join(@dir, 'barge')
-      out, status = Open3.capture2e('cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-o', @bin,
-                                    File.join(ROOT, 'test-host/fixtures/barge_line.c'), File.join(GEM, 'src/stackchan_barge.c'))
-      raise out unless status.success?
-    end
-
-    def shutdown = FileUtils.rm_rf(@dir)
-  end
-
   def feed(rows)
-    out, status = Open3.capture2(self.class.bin, stdin_data: rows.map { |r| "#{r.join(' ')}\n" }.join)
-    assert status.success?
-    out.split.map(&:to_i)
+    barge = StackchanBarge.new
+    rows.map { |cleaned, reference, sounding| barge.feed(cleaned, reference, sounding == 1) }
   end
 
   NOTHING, DUCK, RELEASE, CUT = 0, 1, 2, 3

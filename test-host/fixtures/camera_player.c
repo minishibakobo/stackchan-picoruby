@@ -3,6 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "../../mrbgems/picoruby-stackchan_logic/include/stackchan_desk.h"
 #include "../../mrbgems/picoruby-stackchan-camera/include/stackchan_camera.h"
 #include "../../mrbgems/picoruby-stackchan-camera/include/stackchan_camera_port.h"
 
@@ -19,7 +20,13 @@ static void (*job)(void);
 static jmp_buf rest;
 static int64_t now_us;
 
-const char *stackchan_camera_port_init(void) { inits++; now_us += 260000; return init_error; }
+static bool locked;
+void stackchan_desk_port_lock(void) { if (locked) exit(9); locked = true; }
+void stackchan_desk_port_unlock(void) { locked = false; }
+void stackchan_ear_port_duck(int on) { (void)on; }
+void stackchan_ear_port_cut(void) {}
+
+const char *stackchan_camera_port_init(void) { if (locked) exit(8); inits++; now_us += 260000; return init_error; }
 void stackchan_camera_port_deinit(void) { deinits++; }
 void stackchan_camera_port_return(stackchan_camera_frame_t *frame) { (void)frame; returns++; }
 int64_t stackchan_camera_port_now_us(void) { return now_us; }
@@ -42,6 +49,7 @@ size_t
 stackchan_camera_port_encode(const stackchan_camera_frame_t *frame, int quality, uint8_t *out, size_t room)
 {
   (void)frame;
+  if (locked) exit(8);
   last_quality = quality;
   now_us += 300000;
   memcpy(out, photo, photo_size < room ? photo_size : room);

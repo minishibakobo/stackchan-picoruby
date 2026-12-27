@@ -28,6 +28,10 @@ its `multicore_kernels` table global. The two run at the same time. Each instanc
 takes one call at a time, and the two share only libc: stdout among it, which the
 runtime writes without a lock on this board, so a kernel does not print.
 
+The ear, stream and camera tasks have an instance of their own,
+`mrbgems/picoruby-stackchan_logic`, whose kernel is not here but in that gem. C tasks on core 1 call
+its typed entries directly, one at a time under a lock, without picoruby-multicore.
+
 ## Build
 
 ```

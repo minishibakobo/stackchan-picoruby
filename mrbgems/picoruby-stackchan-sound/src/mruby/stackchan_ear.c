@@ -56,9 +56,9 @@ ear_tape(mrb_state *mrb, mrb_value self)
 {
   mrb_int at, room;
   mrb_get_args(mrb, "ii", &at, &room);
-  const uint8_t *part = NULL;
-  const size_t bytes = at < 0 || room < 0 ? 0 : stackchan_ear_tape(at, &part, room);
-  return mrb_str_new(mrb, (const char *)part, bytes);
+  if (at < 0 || room < 0) return mrb_str_new(mrb, NULL, 0);
+  mrb_value part = mrb_str_new(mrb, NULL, room);
+  return mrb_str_resize(mrb, part, stackchan_ear_tape(at, (uint8_t *)RSTRING_PTR(part), room));
 }
 
 static mrb_value

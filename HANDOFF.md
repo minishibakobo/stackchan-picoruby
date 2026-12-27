@@ -51,10 +51,16 @@ QEMU lacks two instructions the echo canceller is made of (`recip0.s` and
 `EE.FFT.*`), so `r2p2:qemu_check` opens and closes it and never runs it. The first
 sound it cancels is on the robot; `stackchan remote hear_set aec 0` leaves it out.
 
+What the ear, stream and camera tasks decide is Ruby that spinel compiles
+(`mrbgems/picoruby-stackchan_logic`). It gives the bytes the C before it gave (100 random runs of the
+ear and the stream), and the ESP32-S3 in QEMU gives the bytes of the host. None of it has run on the
+robot. In QEMU the ear's 32 ms of sound take 3.6 ms, nearly all of it the filters in C, a camera
+picture is made small in 20 ms, and the lock is held for 0.11 ms at most.
+
 Opened by hand in QEMU, beyond what the gate runs: I2S accepts the full-duplex settings, the ear task
-keeps 4884 of its 6144 bytes with no sound to work on, and a camera whose sensor does not answer fails,
+keeps 4904 of its 6144 bytes with no sound to work on, and a camera whose sensor does not answer fails,
 stops and starts again without losing internal RAM. With I2S, the ear, the echo canceller and the camera
-task opened, `internal_least` is 166 KB; that is without BLE and without the camera's frames. By the
+task opened, `internal_least` is 175 KB; that is without BLE and without the camera's frames. By the
 disassembly, the canceller needs at most about 1.6 KB of the ear task's stack.
 
 The Mac daemon and sidecar run from this checkout through
@@ -110,7 +116,7 @@ or in QEMU.
      Look, Watch.
 6. After an app write, `acceptance:app` and `acceptance:check` again.
 
-picoruby-multicore has no caller on the robot (only `bench/aot_ab.rb` uses
+The C tasks call spinel's Ruby on core 1 directly, so picoruby-multicore has no caller on the robot (only `bench/aot_ab.rb` uses
 `AW88298#play_ulaw`). The motion kernel is in both the VM and its table.
 
 `claude/spinel-2026.12.22.1` of spinel-mrbgem stays off its `main` until a

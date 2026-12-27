@@ -4,13 +4,14 @@
 
 #include "../../mrbgems/picoruby-stackchan-sound/aec/include/stackchan_aec.h"
 #include "../../mrbgems/picoruby-stackchan-sound/engine/overlay/src/stackchan_voice_port.h"
+#include "../../mrbgems/picoruby-stackchan_logic/include/stackchan_desk.h"
 #include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_ear.h"
 #include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_ear_port.h"
 
 #define LINE STACKCHAN_EAR_LINE_FRAMES
 
 static int16_t out48[LINE], in48[LINE], late48[1 << 14];
-static bool ducked, stopping;
+static bool ducked, locked;
 static int filled, lag48, sounding, ducks, releases, cuts, aec_runs, aec_opens;
 static uint32_t line_at;
 static int64_t now_us;
@@ -18,9 +19,11 @@ static void (*job)(void);
 
 void *stackchan_ear_port_alloc(size_t bytes, bool internal) { (void)internal; return calloc(1, bytes); }
 bool stackchan_ear_port_sounding(void) { return sounding; }
-void stackchan_ear_port_duck(bool on) { *(on ? &ducks : &releases) += 1; ducked = on; }
+void stackchan_ear_port_duck(int on) { *(on ? &ducks : &releases) += 1; ducked = on; }
 void stackchan_ear_port_cut(void) { cuts++; sounding = 0; }
-void stackchan_ear_port_sleep_ms(int ms) { now_us += ms * 1000; if (stopping) stackchan_ear_port_duck(true); }
+void stackchan_ear_port_sleep_ms(int ms) { if (locked) exit(8); now_us += ms * 1000; }
+void stackchan_desk_port_lock(void) { if (locked) exit(9); locked = true; }
+void stackchan_desk_port_unlock(void) { locked = false; }
 int64_t stackchan_ear_port_now_us(void) { return now_us += 7; }
 void stackchan_ear_port_line(char *out, size_t room) { snprintf(out, room, "isr_core:1"); }
 
@@ -30,6 +33,7 @@ void stackchan_aec_close(void) { aec_opens--; }
 void
 stackchan_aec_run(int16_t *mic, int16_t *reference, int16_t *cleaned)
 {
+  if (locked) exit(8);
   aec_runs++;
   for (int i = 0; i < STACKCHAN_EAR_FRAMES; i++) cleaned[i] = (int16_t)(mic[i] - reference[i] / 2);
 }
@@ -96,19 +100,17 @@ listen(int argc, char **argv)
     while (reads && (bytes = stackchan_ear_read(part, sizeof part))) fwrite(part, 1, bytes, stdout);
   }
   while ((bytes = stackchan_ear_read(part, sizeof part))) fwrite(part, 1, bytes, stdout);
-  const uint8_t *tape = NULL;
   size_t at = 0;
   FILE *kept = fopen(getenv("TAPE"), "wb");
-  while ((bytes = stackchan_ear_tape(at, &tape, 1980))) {
-    fwrite(tape, 1, bytes, kept);
+  while ((bytes = stackchan_ear_tape(at, part, sizeof part))) {
+    fwrite(part, 1, bytes, kept);
     at += bytes;
   }
   fclose(kept);
   fprintf(stderr, "%s,ducks:%d,cut_calls:%d,aec_runs:%d\n", stackchan_ear_report(), ducks, cuts, aec_runs);
-  stopping = true;
   stackchan_ear_stop();
   if (ducked) return 7;
-  if (stackchan_ear_read(part, sizeof part) || stackchan_ear_tape(0, &tape, 1980)) return 6;
+  if (stackchan_ear_read(part, sizeof part) || stackchan_ear_tape(0, part, sizeof part)) return 6;
   return 0;
 }
 
