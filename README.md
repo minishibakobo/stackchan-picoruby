@@ -33,10 +33,10 @@ the Stack-chan community.
 The CoreS3 is an I/O endpoint. It renders faces, drives the 12-pixel WS2812 RGB
 ring, moves the two feedback servos, plays audio through the AW88298 amplifier,
 reads its touch panel, hears through its microphone, takes pictures,
-advertises its dRuby service, and listens for control frames.
+advertises its dRuby service, and waits for commands.
 
 The controllers — the macOS daemon and the iPhone and Apple Watch apps — are
-the orchestrators. They send control frames (face, LED, servo position, audio)
+the orchestrators. They send commands (face, LED, servo position, audio)
 and read the reply lines (an ACK or ERR line plus a detail line).
 
 Every command, reply, head touch and audio clip travels as dRuby over BLE on the

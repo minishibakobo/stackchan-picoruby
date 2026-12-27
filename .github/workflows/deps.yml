@@ -42,7 +42,7 @@ jobs:
         run: |
           # An unpushed pin fails right here, which is the failure this job exists
           # for: it is invisible on the machine that created it.
-          git -C vendor/R2P2-ESP32 submodule update --init --recursive
+          git -C vendor/R2P2-ESP32 submodule update --init --recursive --filter=blob:none --jobs 8
           git -C vendor/R2P2-ESP32 submodule status --recursive | sed 's/^/  /'
           unresolved=$(git -C vendor/R2P2-ESP32 submodule status --recursive | grep -c '^-' || true)
           test "$unresolved" = "0" || { echo "$unresolved submodule(s) unresolved"; exit 1; }
