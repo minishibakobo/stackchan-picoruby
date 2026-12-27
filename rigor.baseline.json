@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "success": false,
-  "error_count": 25,
+  "error_count": 23,
   "diagnostics": [
     {
       "path": ".rigor.dist.yml",
@@ -11,19 +11,6 @@
       "rule": "rbs.coverage.missing-gem",
       "source_family": "builtin",
       "message": "5 gem(s) in Gemfile.lock have no RBS available: drb, power_assert, rake, serialport, test-unit. Consider `rbs collection install` to fetch community RBS from `ruby/gem_rbs_collection`, ship `sig/` in the gem itself, or opt the gem into `dependencies.source_inference:` in `.rigor.yml`."
-    },
-    {
-      "path": "apps/ios/app.rb",
-      "line": 4,
-      "column": 11,
-      "severity": "error",
-      "rule": "call.argument-type-mismatch",
-      "source_family": "builtin",
-      "message": "argument type mismatch at parameter `obj' of `voice' on StackChan::Controller::Builder: expected StackChan::Controller::Session::_Voice, got StackChan::Controller::Mind",
-      "receiver_type": "StackChan::Controller::Builder",
-      "method_name": "voice",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-argument-type-mismatch"
     },
     {
       "path": "lib/deploy/picomodem.rb",
@@ -341,15 +328,15 @@
     }
   ],
   "stats": {
-    "target_files": 141,
-    "rbs_classes_total": 1192,
-    "rbs_classes_project_sig": 52,
-    "rbs_classes_bundled": 1140,
+    "target_files": 167,
+    "rbs_classes_total": 1197,
+    "rbs_classes_project_sig": 56,
+    "rbs_classes_bundled": 1141,
     "rbs_attribution_available": true,
     "gem_walk_classes": 0,
     "gem_walk_gems": 0,
-    "wall_seconds": 13.380925999954343,
-    "peak_rss_bytes": 250740736
+    "wall_seconds": 16.12795417799998,
+    "peak_rss_bytes": 368885760
   },
   "fail_on": "error"
 }

@@ -22,6 +22,7 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.cc.defines << 'MRB_INT32'
   conf.cc.defines << 'MRB_WORD_BOXING'
   conf.cc.defines << 'MRB_32BIT'
+  conf.cc.defines << 'MRB_BIGINT_POOL_SIZE=0'
   conf.cc.defines << 'PICORB_ALLOC_ESTALLOC'
   conf.cc.defines << 'PICORB_ALLOC_ALIGN=8'
   conf.cc.defines << 'NDEBUG'

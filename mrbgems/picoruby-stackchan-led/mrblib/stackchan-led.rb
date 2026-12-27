@@ -131,7 +131,7 @@ class StackchanLed
 
   def flash_side(side, r, g, b, duration_ms = 300)
     animate_side(side, r, g, b, :solid)
-    end_ms = Machine.uptime_us / 1000 + duration_ms
+    end_ms = Machine.board_millis + duration_ms
     @flash_left_until = end_ms unless side == :right
     @flash_right_until = end_ms unless side == :left
     self

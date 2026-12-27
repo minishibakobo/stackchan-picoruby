@@ -41,7 +41,7 @@ module StackChan
           port: self,
           ticker: ticker,
           on_packet: ->(pkt) { packet_callback(pkt) },
-          clock: -> { Machine.uptime_us },
+          clock: -> { Machine.board_millis },
           drb: drb,
           remote: remote,
           release_after: robot.release_after

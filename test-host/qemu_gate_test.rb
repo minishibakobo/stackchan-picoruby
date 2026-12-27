@@ -179,10 +179,20 @@ class QemuGateTest < Test::Unit::TestCase
 
   def test_the_probe_opens_the_echo_canceller_and_fails_when_it_stays_closed
     source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
-    check = source[/^echo = StackchanAec\.rehearse.*(?=^puts "QEMU_PROBE_OK")/m]
+    check = source[/^echo = StackchanAec\.rehearse.*(?=^deepest = )/m]
     run = ->(answer) { Module.new.module_eval("StackchanAec = Object.new\ndef StackchanAec.rehearse = #{answer.inspect}\n#{check}") }
     run.call("internal:12700,psram:108600")
     assert_raise(RuntimeError) { run.call("closed") }
+  end
+
+  def test_the_probe_fails_when_an_integer_past_32_bits_goes_deep_into_the_stack
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    check = source[/^deepest = .*(?=^puts "QEMU_PROBE_OK")/m]
+    run = lambda do |*marks|
+      Module.new.module_eval("def self.puts(*) = nil\nMachine = Object.new\nMARKS = #{marks.inspect}\ndef Machine.stack_high_water_mark = MARKS.size > 1 ? MARKS.shift : MARKS[0]\n#{check}")
+    end
+    run.call(3748, 3748)
+    assert_raise(RuntimeError) { run.call(3748, 3396) }
   end
 
   def test_the_probe_reads_the_camera_of_the_firmware

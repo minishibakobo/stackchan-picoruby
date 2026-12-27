@@ -100,7 +100,7 @@ class StackchanLedTest < Picotest::Test
 
   def test_flash_side_holds_the_colour_until_the_deadline_then_blanks_that_half_only
     @led.animate_side(:right, 4, 5, 6, :solid)
-    t = Machine.uptime_us / 1000
+    t = Machine.board_millis
     @led.flash_side(:left, 1, 2, 3)
     @led.tick(t + 299)
     assert_equal [1, 2, 3], @py32.last_pixels[StackchanLed::LEFT_RANGE.first]
@@ -110,7 +110,7 @@ class StackchanLedTest < Picotest::Test
   end
 
   def test_animate_side_after_a_flash_is_not_blanked_by_the_flash_deadline
-    t = Machine.uptime_us / 1000
+    t = Machine.board_millis
     @led.flash_side(:both, 0, 255, 0)
     @led.animate_side(:both, 255, 0, 0, :blink)
     @led.tick(t + 300)

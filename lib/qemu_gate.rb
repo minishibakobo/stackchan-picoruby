@@ -122,6 +122,17 @@ module QemuGate
       puts "echo \#{echo}"
       raise "no echo canceller: \#{echo}" unless echo.start_with?("internal:")
     RUBY
+    sections << <<~RUBY
+      deepest = Machine.stack_high_water_mark
+      late = 2_147_483_647
+      3000.times do |i|
+        late += 1000
+        raise "wrong" unless late / 1000 - 2_147_483 == i + 1
+      end
+      deeper = deepest - Machine.stack_high_water_mark
+      puts "bigint stack \#{deeper} of \#{deepest}"
+      raise "an Integer past 32 bits takes \#{deeper} bytes of stack" if deeper > 128
+    RUBY
     sections << 'puts "QEMU_PROBE_OK"'
     sections.join("\n\n")
   end

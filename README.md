@@ -486,10 +486,6 @@ pc/stackchan-pico/bin/stackchan calibrate --samples 5 --format ruby   # full 5-p
 
 ## Known issues
 
-- The robot reboots now and then with a stack overflow in the picoruby task,
-  whose stack is 8 KB. `remote stack_free` reads the least that has been free
-  since boot, and the acceptance floor is 512 B. One raise and rescue takes
-  about 1.8 KB. (#31)
 - Discovery on the Mac takes about 10 s of the 15 s connect budget
   (`Central::CONNECT_TIMEOUT_MS`), so a reconnect can come back `busy` (exit 8)
   when discovery runs out before both CCCDs are found. (#19)

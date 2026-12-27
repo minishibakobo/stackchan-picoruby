@@ -45,7 +45,7 @@ tests pass; none of it has run on the robot.
 The robot carries the firmware and the app of 8e06f06, whose deploy part is in
 `acceptance/results/20261226-170452.md`; `acceptance:check` has not run on it.
 That firmware has no `stream_stop`, and it opens I2S for the speaker alone.
-`stack_free` has gone from 3748 to 3636 bytes over a day of use on it; see #31.
+`stack_free` has gone from 3748 to 3636 bytes over a day of use on it, which is the division of #31 below.
 
 QEMU lacks two instructions the echo canceller is made of (`recip0.s` and
 `EE.FFT.*`), so `r2p2:qemu_check` opens and closes it and never runs it. The first
@@ -127,6 +127,9 @@ or in QEMU.
    - `remote stream` over a whole song: `late` and `gone`.
    - the ten delays of `hear_probe`, and how far apart they are.
 
+   - `remote stack_free` after more than 36 minutes without a reset (#31): close to what it was
+     right after boot.
+
    No command tells how idle core 1 is; `aec_us_max`, `ear_drop` and `late` stand in for it.
 
 ### After the robot passes: is the sound a library?
@@ -160,23 +163,18 @@ the Mac first; the Watch has to be unlocked and awake near the Mac. Then
 report: it builds the watchOS app before it runs the iPhone, so it stops while
 the Watch is out of reach.
 
-The robot reboots now and then (#31) with `A stack overflow in task
-picoruby_task`, and the backtrace ends in the FreeRTOS overflow hook. Two
-captures hold it, both on the picoruby 0.5.0 firmware. One is right after `[application] disconnected`. The other
-came after 15 minutes with no central connected and no
-line logged since the last release; twelve minutes of iPhone use and over
-twenty releases before it had left `stack_free` at 3640 bytes. With nothing
-connected the robot still blinks every 5 s, polls touch and LEDs every 50 ms,
-ticks its link loop every 20 ms, and the scheduler steps GC between tasks.
-
-Catch the overflowing call chain with the CPU halted: OpenOCD
-(`board/esp32s3-builtin.cfg`) and `xtensa-esp32s3-elf-gdb` against
-`vendor/R2P2-ESP32/build/R2P2-ESP32.elf` with hardware breakpoints on
-`vApplicationStackOverflowHook` and `panic_abort`, then `info threads` and
-`thread apply all bt` on the hit. Attaching resets the board. The CoreS3's USB
-interface sometimes stops answering (the serial monitor waits to reconnect and
-OpenOCD fails with `libusb_get_string_descriptor_ascii() failed`); only a
-power-cycle with the robot's power button brings it back.
+The reboots of #31 (`A stack overflow in task picoruby_task`) come from Integers past 32 bits.
+`Machine.uptime_us` becomes one 36 minutes after boot, and the idle loop divided it on every
+tick. In the firmware of December 1, built again and run in QEMU, `mrb_bint_div`, the
+conversion of its divisor and the GC that freed an old value took 2.1 KB each of the 8 KB stack,
+and it stopped within seconds of the 36th minute with the robot's own message. In the
+mruby of today only the division still took that much. Now it takes 112 bytes
+(`MRB_BIGINT_POOL_SIZE=0`), the loop counts milliseconds, `r2p2:qemu_check` fails when an Integer
+past 32 bits goes deep into the stack, and an overflow stops where it happens and prints the
+calls that led there (`CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK`). On the robot, leave it running
+for an hour and read `remote stack_free`. The LoadProhibited panic of October 11 in the same
+issue was another fault, the BLE heartbeat timer that touched the VM; the firmware since
+November 7 does not have it.
 
 ## Going back
 
@@ -187,6 +185,14 @@ power-cycle with the robot's power button brings it back.
    `acceptance/lock.yml` shas and flashes that firmware.
 3. Apple side: `rake pc:vm_build pc:app_bundle` and `rake acceptance:darwin`
    with the same `lock.yml`'s `darwin` values.
+
+## The gems beside this repository
+
+spinel-mrbgem, c-mrbgem and picoruby-multicore have newer branches (`claude/gracious-ritchie-uu8rgt`),
+which the pins here do not follow and do not need. What is left of them is work on the Mac: two
+`rake examples:macos` runs, a line of c-mrbgem's README, and the merge of the three into their `main`,
+in that order and without squashing, since each pins a commit of the one before. The list and the
+commits are in [the comment on PR #55](https://github.com/minishibakobo/stackchan-picoruby/pull/55#issuecomment-8109959164).
 
 ## Other work
 
