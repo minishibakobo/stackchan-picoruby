@@ -23,7 +23,7 @@ def newest_esp_python
 end
 
 PICORUBY_BUILD = File.expand_path('tools/picoruby_build.sh', ROOT)
-ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.7/export.sh')
+ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.4/export.sh')
 ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
              File.expand_path('~/.espressif/python_env/idf5.5_py3.12_env/bin/python')
 

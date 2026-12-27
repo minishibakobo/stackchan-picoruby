@@ -24,7 +24,7 @@ jobs:
     runs-on: ubuntu-latest
     # The esp-idf version this firmware is built with.
     container:
-      image: espressif/idf:v5.5.7
+      image: espressif/idf:v5.5.4
       options: --init
     timeout-minutes: 90
     env:
@@ -87,7 +87,7 @@ jobs:
     runs-on: ubuntu-latest
     # The esp-idf version this firmware is built with.
     container:
-      image: espressif/idf:v5.5.7
+      image: espressif/idf:v5.5.4
       options: --init
     timeout-minutes: 90
     env:

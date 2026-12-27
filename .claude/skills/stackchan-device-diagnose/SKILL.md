@@ -54,7 +54,7 @@ bin/picorake r2p2:reset > /tmp/stackchan-picoruby-debug/reset-after-capture.log 
 2. Extract `PC`, `EXCVADDR`, and every `Backtrace:` address. For each `0x82xxxxxx` address, also include its bit-31-cleared twin (`0x42xxxxxx`).
 3. Resolve symbols against the built ELF:
    ```sh
-   source "${ESP_IDF_EXPORT:-$HOME/esp/esp-idf-v5.5.7/export.sh}" >/dev/null
+   source "${ESP_IDF_EXPORT:-$HOME/esp/esp-idf-v5.5.4/export.sh}" >/dev/null
    xtensa-esp32s3-elf-addr2line -pfiaC -e vendor/R2P2-ESP32/build/R2P2-ESP32.elf <addresses> > /tmp/stackchan-picoruby-debug/crash-analyze.log
    ```
 4. Tag each resolved frame as `mruby` / `NimBLE` / `esp-idf` / `FreeRTOS` / `app`.

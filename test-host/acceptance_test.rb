@@ -630,7 +630,7 @@ class AcceptanceTest < Test::Unit::TestCase
 
   def dependencies_lock(version: "2.2.0", hash: "0f38")
     YAML.dump("dependencies" => { "espressif/esp32-camera" => { "component_hash" => hash, "version" => version },
-                                  "idf" => { "version" => "5.5.7" } })
+                                  "idf" => { "version" => "5.5.4" } })
   end
 
   def deployed_with_components(lock_file)
