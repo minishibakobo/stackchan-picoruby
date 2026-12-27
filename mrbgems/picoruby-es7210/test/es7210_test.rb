@@ -46,9 +46,4 @@ class ES7210Test < Picotest::Test
     assert_false written.include?([0x40, 0x43, 0x1B])
   end
 
-  def test_chip_id_joins_the_two_id_registers
-    @i2c.script_reads(0x72, 0x10)
-    assert_equal 0x7210, @mic.chip_id
-    assert_equal [[0x40, 1, [0xFD]], [0x40, 1, [0xFE]]], @i2c.reads
-  end
 end

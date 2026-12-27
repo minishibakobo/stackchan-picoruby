@@ -1,8 +1,5 @@
 require "open3"
 
-# Puts the static memory of a gem that spinel-mrbgem seals into PSRAM: ESP-IDF links every
-# `.ext_ram.bss*` section there (CONFIG_SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY). One spinel
-# runtime holds about 18 KB, which the ESP32-S3's internal RAM has no room for.
 module ExternalBss
   module_function
 

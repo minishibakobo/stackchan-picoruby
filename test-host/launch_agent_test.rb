@@ -30,15 +30,11 @@ class LaunchAgentTest < Test::Unit::TestCase
     assert_equal [ROOT, "8787", "fake", LOGDIR], job["ProgramArguments"][2..]
   end
 
-  # Supervision: restart on abnormal exit only. A daemon that exits 0 because
-  # the robot is off must not respawn in a loop.
   def test_the_job_runs_at_load_and_restarts_only_on_failure
     assert_equal true, daemon["RunAtLoad"]
     assert_equal({ "SuccessfulExit" => false }, daemon["KeepAlive"])
   end
 
-  # An ambient STACKCHAN_STUB must not
-  # be able to reach the job. The key exists only when stub was asked for.
   def test_stub_flag_is_present_only_when_requested
     assert_equal "1", daemon(stub: true)["EnvironmentVariables"]["STACKCHAN_STUB"]
     assert_false daemon(stub: false)["EnvironmentVariables"].key?("STACKCHAN_STUB")
@@ -50,7 +46,6 @@ class LaunchAgentTest < Test::Unit::TestCase
 
   def test_namespace_separates_labels_so_tests_cannot_touch_the_real_jobs
     assert_equal "com.bash0c7.stackchan-it-daemon",  LaunchAgent.daemon_label("it")
-    assert_equal "com.bash0c7.stackchan-it-sidecar", LaunchAgent.retired_label("it")
   end
 
   def test_write_produces_a_plist_that_plutil_accepts

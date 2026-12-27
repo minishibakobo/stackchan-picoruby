@@ -1,19 +1,3 @@
-# Runs acceptance/lock.yml on the robot from this checkout. `deploy` pins every tree,
-# builds and flashes the firmware (the only firmware write of a report), then
-# sends the app; `upload_app` re-sends only the app. `check` reads the flash
-# back, boots, drives the robot over BLE from the Mac, times it, and asks the
-# operator what only eyes and ears can tell, as often as needed against that
-# one deploy. Everything touching the machine goes through `ops`
-# (Acceptance::Ops), so the order, the pins and the pass rules are host-tested.
-#
-# ops: git(dir, *args) / rake(dir, *tasks, env:, limit:) -> [ok, output, seconds]
-#      cli(root, *args, env:, stdin:) -> [ok, output, seconds, exitstatus]
-#      read(path) / write(path, bytes) / exist?(path) / speak_later(text, seconds)
-#      prompt(question) -> "y" | "n" | nil
-#      sleep(seconds) / notice(text) / now -> seconds / tty?
-#
-# A question nobody answers (no TTY) stays nil; `bin/picorake acceptance:answer` asks it
-# afterwards, and the verdict stays "incomplete" until every answer is "y".
 require "json"
 require "digest"
 require "yaml"
@@ -29,7 +13,6 @@ module Acceptance
 
     FAULTS = /Guru Meditation|stack overflow|LoadError|cannot load|NameError|\(\w*(?:Error|Exception)\)\s*$|task_wdt|abort\(\) was called/
     FACES = %w[neutral smile joy surprised sad angry].freeze
-    # 19 JIS X 0208 glyphs: Dispatcher::SUBTITLE_MAX_CHARS, all drawn by blit_glyph.
     SUBTITLE = "スタックチャン字幕の描画時間を測ります"
     TELL_TEXT = "こんにちは。顔が検知されて、うれしいな。"
     BOOT_CAPTURE_S = 25
@@ -321,7 +304,6 @@ module Acceptance
       @report
     end
 
-    # Asks every question the check left unanswered (it ran without a TTY).
     def answer
       @report["check"]&.dig("human")&.each_value { |h| h["answer"] ||= @ops.prompt(h["question"]) }
       @report["verdict"] = verdict
@@ -340,8 +322,6 @@ module Acceptance
       complete ? "pass" : "incomplete"
     end
 
-    # --- pins -----------------------------------------------------------------
-
     def pin_trees
       root = head(@root)
       raise Stop, "#{@root} has no HEAD" unless root
@@ -355,9 +335,6 @@ module Acceptance
         "#{firmware['repos'].size} cached gems, #{darwin}"
     end
 
-    # mruby's gem loader clones a missing gem at its branch tip and never pulls
-    # an existing one, so each cache is put at its sha before anything builds.
-    # A moved checkout keeps its old commit on a keep-<sha> branch.
     def pin_cache(name, want, under = repos_dir)
       dir = File.join(under, name)
       if @ops.exist?(dir)
@@ -415,8 +392,6 @@ module Acceptance
       out = git!(dir, "status", "--porcelain", "--untracked-files=no", *(["--", *paths] unless paths.empty?))
       raise Stop, "#{dir} has local changes:\n#{out}" unless out.strip.empty?
     end
-
-    # --- device ---------------------------------------------------------------
 
     def flash_identity
       id = FlashIdentity.parse(rake_out("r2p2:flash_identity"))
@@ -588,8 +563,6 @@ module Acceptance
       "#{h.size} questions"
     end
 
-    # --- controller -----------------------------------------------------------
-
     def quiet = @quiet ||= quiet_wait_s
 
     def quiet_wait_s
@@ -612,8 +585,6 @@ module Acceptance
       touched("the back of the head", /^touch zone=\d.*/)
     end
 
-    # A tap on the screen also starts a conversation on the Mac, which holds the
-    # link until nobody has spoken for 20 s.
     def screen
       got = counts("screen")
       holds!("screen", got, "reads" => got["reads"].to_i > 0, "fails:0" => got["fails"] == "0")
@@ -682,8 +653,6 @@ module Acceptance
       t
     end
 
-    # --- plumbing -------------------------------------------------------------
-
     def step(part, name)
       detail = yield
       part["steps"] << { "name" => name, "ok" => true, "detail" => detail.to_s }
@@ -732,8 +701,6 @@ module Acceptance
       raise Stop, "stackchan #{args.join(' ')} failed while timing:\n#{out}" unless ok
       seconds
     end
-
-    # --- report ---------------------------------------------------------------
 
     def self.median(xs)
       s = xs.sort

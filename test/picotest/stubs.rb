@@ -1,7 +1,3 @@
-# On-device constants the device suite references. Loaded into BOTH the CRuby
-# orchestrator (for test-class enumeration) and the target VM (first load_files entry).
-
-# Deterministic clock: delay_ms advances uptime_us instantly and is recorded.
 module Machine
   @offset_us = 0
   @delays = []

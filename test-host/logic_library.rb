@@ -4,8 +4,6 @@ require 'fileutils'
 require 'open3'
 require_relative '../lib/aot_kernels'
 
-# The Ruby of picoruby-stackchan_logic, compiled by spinel for this machine, as a static
-# library in build/test-host. It is built again when the kernel or a pin of it changes.
 module LogicLibrary
   ROOT = File.expand_path('..', __dir__)
   GEM = File.join(ROOT, 'mrbgems/picoruby-stackchan_logic')

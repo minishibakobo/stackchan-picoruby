@@ -1,10 +1,3 @@
-# Interpreted Ruby vs the AOT kernels, on the VM `bin/picorake aot:host` builds:
-#
-#   build/host-aot/bin/picoruby bench/aot_ab.rb
-#
-# Each pair is checked for equal bytes before it is timed. Microseconds per call.
-
-# ILI9342#blit_glyph without the kernel: an Array of bytes per row.
 def glyph_rb(w, rows, fg, bg)
   out = []
   y = 0

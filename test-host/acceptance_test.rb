@@ -34,8 +34,6 @@ class AcceptanceTest < Test::Unit::TestCase
   ROOT_SHA = "a" * 40
   BUNDLED = %w[mrbgems/picoruby-stackchan-robot mrbgems/picoruby-drb-ble].freeze
 
-  # A machine made of git HEADs: every directory is a checkout at some sha.
-  # rake / cli / prompt are scripted; every call is recorded in order.
   class FakeOps
     attr_reader :limits, :calls, :heads, :dirty, :submodules, :files, :robot, :exists, :trees
     attr_accessor :boot_log, :cli_out, :answers, :on_rake, :fail_rake, :tty, :on_now, :app_out, :rake_out
@@ -290,8 +288,6 @@ class AcceptanceTest < Test::Unit::TestCase
                  "servo health", "tell", "play", "microphone", "voice over the microphone", "listen", "camera", "timings", "quiet wait",
                  "selftest detail", "touch listen", "screen", "calibrate", "release and reconnect", "stack high-water",
                  "questions", "torque off", "chat"].freeze
-
-  # --- deploy and check -----------------------------------------------------
 
   def test_deploy_check_and_darwin_pass
     t = checked
@@ -567,8 +563,6 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal({ "steps" => [], "timings" => {}, "human" => {} }, t.report["check"])
   end
 
-  # --- pins -----------------------------------------------------------------
-
   def test_every_tree_is_pinned_before_the_first_build
     deployed
     first_rake = @ops.calls.index { |c| c[0] == :rake }
@@ -657,8 +651,6 @@ class AcceptanceTest < Test::Unit::TestCase
     end
   end
 
-  # --- identity and boot ------------------------------------------------------
-
   def test_the_deploy_sends_the_app_after_the_flash_then_reads_the_identity_and_boots
     deployed
     assert_equal %w[r2p2:setup r2p2:build_flash r2p2:upload_appmrb r2p2:flash_identity r2p2:reset_and_capture r2p2:reset], rake_tasks
@@ -718,8 +710,6 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal [[:rake, ROOT, "r2p2:reset", {}], [:rake, ROOT, "pc:up", {}]], seq[cap + 1, 2]
   end
 
-  # --- pc:up ---------------------------------------------------------------
-
   def test_pc_up_succeeds_on_a_later_try
     tries = 0
     @ops.fail_rake["pc:up"] = -> { (tries += 1) < 3 }
@@ -740,8 +730,6 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal "fail", t.report["verdict"]
   end
 
-  # --- resets -----------------------------------------------------------------
-
   def test_each_board_reset_is_recorded_across_deploy_and_check
     t = deployed
     assert_equal 4, t.report["resets"]
@@ -759,8 +747,6 @@ class AcceptanceTest < Test::Unit::TestCase
     t.run_darwin
     assert_equal "pass", t.report["verdict"]
   end
-
-  # --- FROM= ------------------------------------------------------------------
 
   def test_from_keeps_the_earlier_steps_and_reruns_the_rest
     t = checked
@@ -822,8 +808,6 @@ class AcceptanceTest < Test::Unit::TestCase
     later.run_darwin
     assert_equal "pass", later.report["verdict"]
   end
-
-  # --- robot steps --------------------------------------------------------------
 
   def test_a_detail_step_with_an_unknown_position_stops_with_the_servo_health_asked_right_after_it
     health = "<yaw_err:none,yaw_status:0,pitch_err:timeout,pitch_status:255>"
@@ -902,8 +886,6 @@ class AcceptanceTest < Test::Unit::TestCase
     t.run_darwin
     assert_equal "fail", t.report["verdict"]
   end
-
-  # --- sound, microphone, camera, screen ----------------------------------------
 
   def clis = @ops.calls.select { |c| c[0] == :cli }.map { |c| c[2] }
 
@@ -1018,8 +1000,6 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.cli_out["status"] = line.sub("talk", "remote")
     assert_stops "screen", /no conversation ended/
   end
-
-  # --- controller -------------------------------------------------------------
 
   CONTROLLER_STEPS = ["quiet wait", "selftest detail", "touch listen", "screen", "calibrate", "release and reconnect"].freeze
 
@@ -1209,8 +1189,6 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_match(/connects/, failed(t.report["check"])["detail"])
   end
 
-  # --- darwin -----------------------------------------------------------------
-
   APP_ENV = {
     "ios" => { "APP_CONSOLE" => "1", "APP_LAUNCH_ARGS" => %q(-StackchanBatch "connect;joy;selftest") }
   }.freeze
@@ -1363,8 +1341,6 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal "hand-off Mac → iPhone → Mac", darwin_failed(r)["name"]
     assert_match(/the Mac does not get the robot back/, darwin_failed(r)["detail"])
   end
-
-  # --- report -------------------------------------------------------------------
 
   def test_markdown_lists_pins_deploy_check_timings_and_darwin
     t = checked(rounds: 3)

@@ -3,25 +3,12 @@ require 'fileutils'
 require 'open3'
 require 'json'
 
-# The guard's whole job is to answer "would this still build on another disk?",
-# and the failure to avoid is answering "yes" when the truth is "no". So the
-# fixtures here are built to be wrong in each way that could happen: a remote that only
-# looks like GitHub, a pin two levels down, a submodule that is not there.
-#
-# Nothing reaches the network. Fake GitHub remotes are given remote-tracking refs
-# by hand, which is what the guard reads; the one case that would fall through to
-# a fetch is pointed at a dead proxy so it fails at once.
 class DepsGuardTest < Test::Unit::TestCase
   ROOT  = File.expand_path("..", __dir__)
   GUARD = File.join(ROOT, "tools", "check_deps_pushed.sh")
   HOOK  = File.join(ROOT, "tools", "hooks", "pre_push_guard.sh")
   DIR   = "/tmp/stackchan_deps_guard_test_#{Process.pid}"
 
-  # http.proxy pointing at a closed port turns any fetch this guard attempts into
-  # an immediate refusal, so a test never waits on github.com. The identity is
-  # here rather than configured per repository because `git submodule add` makes
-  # clones this file never touches, and a container has no global one to fall
-  # back on.
   OFFLINE = {
     "GIT_TERMINAL_PROMPT" => "0",
     "GIT_CONFIG_COUNT" => "1",
@@ -40,8 +27,6 @@ class DepsGuardTest < Test::Unit::TestCase
   def teardown
     FileUtils.rm_rf(DIR)
   end
-
-  # --- fixture building ---------------------------------------------------
 
   def git(dir, *args)
     out, err, status = Open3.capture3(OFFLINE, "git", "-C", dir, *args)
@@ -65,11 +50,6 @@ class DepsGuardTest < Test::Unit::TestCase
     git(path, "rev-parse", "HEAD").strip
   end
 
-  # Local paths are the only submodule source available offline, and git refuses
-  # them unless asked; the guard never reads .gitmodules, only the gitlinks.
-  # `submodule add` clones one level, so anything the source itself pins has to be
-  # brought down after. Without that the nested directory is empty, and a git
-  # command aimed at it walks up and quietly answers for the parent instead.
   def add_submodule(parent, source, path)
     git(parent, "-c", "protocol.file.allow=always", "submodule", "add", "-q", source, path)
     git(parent, "commit", "-q", "-m", "pin #{path}")
@@ -78,8 +58,6 @@ class DepsGuardTest < Test::Unit::TestCase
     sub
   end
 
-  # Refuse to configure a directory that is not its own repository's top level, so
-  # a mistake in a fixture cannot land on the parent and look like a guard bug.
   def repo!(path)
     top = git(path, "rev-parse", "--show-toplevel").strip
     raise "#{path} is not a repository top level (git answers for #{top})" unless
@@ -87,8 +65,6 @@ class DepsGuardTest < Test::Unit::TestCase
     path
   end
 
-  # Make a submodule look published: a github.com remote, and a remote-tracking
-  # ref at the commit the parent pins. The guard reads the ref, so no fetch runs.
   def publish(sub, sha = nil)
     repo!(sub)
     sha ||= git(sub, "rev-parse", "HEAD").strip
@@ -98,8 +74,6 @@ class DepsGuardTest < Test::Unit::TestCase
     sha
   end
 
-  # A checkout of this machine, under a directory whose name contains github.com
-  # exactly as ~/dev/src/github.com/... does.
   def publish_to_a_local_path_only(sub)
     repo!(sub)
     disk = File.join(DIR, "dev", "src", "github.com", "someone", File.basename(sub))
@@ -108,8 +82,6 @@ class DepsGuardTest < Test::Unit::TestCase
     git(sub, "remote", "set-url", "origin", disk)
   end
 
-  # A tree shaped like this repo: <root>/tools/check_deps_pushed.sh next to a
-  # vendor/R2P2-ESP32 holding the pins.
   def new_tree(name)
     root = File.join(DIR, name)
     FileUtils.mkdir_p(File.join(root, "tools"))
@@ -118,10 +90,6 @@ class DepsGuardTest < Test::Unit::TestCase
     root
   end
 
-  # The guard writes UTF-8 — its messages use em dashes — while a captured string
-  # is tagged with whatever the ambient locale says. A container sets none, so the
-  # bytes arrive tagged US-ASCII and matching a pattern against them raises rather
-  # than failing. Say what the encoding actually is.
   def utf8(text)
     text.dup.force_encoding("UTF-8")
   end
@@ -130,8 +98,6 @@ class DepsGuardTest < Test::Unit::TestCase
     out, err, status = Open3.capture3(OFFLINE, File.join(root, "tools", "check_deps_pushed.sh"), *args)
     [utf8(out + err), status.exitstatus]
   end
-
-  # --- the pins ------------------------------------------------------------
 
   def test_a_pin_reachable_from_github_passes
     root = new_tree("clean")
@@ -159,7 +125,7 @@ class DepsGuardTest < Test::Unit::TestCase
     published = git(source, "rev-parse", "HEAD").strip
     commit(source, "two")
     sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), source, "picoruby")
-    publish(sub, published) # the tracking ref stops one commit short of the pin
+    publish(sub, published)
 
     out, code = run_guard(root, "--pins-only")
     assert_equal 2, code, out
@@ -197,27 +163,19 @@ class DepsGuardTest < Test::Unit::TestCase
     assert_match(/is not checked out/, out)
   end
 
-  # Switching a lineage means checking the submodule out somewhere else and
-  # building before the pointer is committed, which is this project's routine
-  # operation and the state in which what is built here is nobody else's build.
   def test_a_submodule_sitting_off_its_pin_fails
     root = new_tree("offpin")
     sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
     publish(sub)
     pinned = git(sub, "rev-parse", "HEAD").strip
     moved = commit(sub, "somewhere else")
-    git(sub, "update-ref", "refs/remotes/origin/main", moved) # published, just not pinned
+    git(sub, "update-ref", "refs/remotes/origin/main", moved)
 
     out, code = run_guard(root, "--pins-only")
     assert_equal 2, code, out
     assert_match(/checked out at #{moved} but pinned at #{pinned}/, out)
   end
 
-  # --- the gem clones the build actually compiles --------------------------
-
-  # `conf.gem` clones into build/repos once and never pulls, so the firmware can
-  # be built from a commit the build_config stopped naming. `git:` takes a URL,
-  # which is what lets this run against a repository on disk.
   def write_build_config(root, body)
     File.write(File.join(root, "build_config", "esp32-stackchan.rb"), body)
     git(root, "add", "build_config")
@@ -247,11 +205,6 @@ class DepsGuardTest < Test::Unit::TestCase
     assert_match(/build\/repos clone is at #{old}/, out)
   end
 
-  # The gem that lives in this repository is taken one subdirectory at a time, so
-  # a clone left behind by a commit that did not touch that subdirectory builds
-  # the same thing. Without this, every push would leave every clone stale by
-  # definition and the check would be permanently red. `git:` pointing at the
-  # tree itself is what lets a fixture stand where this repository stands.
   def test_a_clone_older_than_the_branch_passes_when_the_subtree_is_unchanged
     root, = new_full_tree("subtree-same")
     FileUtils.mkdir_p(File.join(root, "mrbgems", "picoruby-widget"))
@@ -259,7 +212,7 @@ class DepsGuardTest < Test::Unit::TestCase
     git(root, "add", "-A")
     git(root, "commit", "-q", "-m", "the gem")
     old = git(root, "rev-parse", "HEAD").strip
-    commit(root, "something else entirely") # moves HEAD, leaves the gem alone
+    commit(root, "something else entirely")
     publish(root)
 
     write_build_config(root, "conf.gem git: '#{root}', branch: 'main', path: 'mrbgems/picoruby-widget'\n")
@@ -302,12 +255,6 @@ class DepsGuardTest < Test::Unit::TestCase
     assert_match(/its build\/repos clone is at that commit/, out)
   end
 
-  # --- the vendored trees themselves --------------------------------------
-
-  # The full run reads the build_config and expects every tree to look published,
-  # so it is all set up here and left clean. An empty build_config asks nothing of
-  # the network. The picoruby submodule goes in last and both trees are published
-  # after it, so the only dirt is whatever the test itself makes.
   def new_full_tree(name)
     root = new_tree(name)
     new_repo(root)
@@ -337,9 +284,6 @@ class DepsGuardTest < Test::Unit::TestCase
     assert_match(/picoruby has 1 uncommitted change/, out)
   end
 
-  # picoruby-socket's mrbgem.rake `git apply`s a patch it carries onto the
-  # vendored lwip, so that file is modified on every machine that has ever built.
-  # Failing on it would make the guard permanently red, which is the same as off.
   def test_a_file_a_committed_patch_targets_is_not_an_edit_made_by_hand
     root, sub = new_full_tree("patched")
     FileUtils.mkdir_p(File.join(sub, "patches"))
@@ -352,7 +296,7 @@ class DepsGuardTest < Test::Unit::TestCase
     git(File.join(root, "vendor", "R2P2-ESP32"), "add", "-A")
     git(File.join(root, "vendor", "R2P2-ESP32"), "commit", "-q", "-m", "move the pin")
     publish(File.join(root, "vendor", "R2P2-ESP32"))
-    File.write(File.join(sub, "file.txt"), "one\ntwo\n") # what the patch produces
+    File.write(File.join(sub, "file.txt"), "one\ntwo\n")
 
     out, code = run_guard(root)
     assert_equal 0, code, out
@@ -369,11 +313,9 @@ class DepsGuardTest < Test::Unit::TestCase
     assert_match(/picoruby has 1 untracked path/, out)
   end
 
-  # --- where the guard looks ----------------------------------------------
-
   def test_from_a_worktree_it_checks_the_trees_the_main_checkout_holds
     root = new_tree("worktree-host")
-    new_repo(root) # the checkout itself, so it can have a worktree
+    new_repo(root)
     sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
     publish_to_a_local_path_only(sub)
 
@@ -382,19 +324,12 @@ class DepsGuardTest < Test::Unit::TestCase
     FileUtils.mkdir_p(File.join(tree, "tools"))
     FileUtils.cp(GUARD, File.join(tree, "tools"))
 
-    # vendor/ is gitignored, so the worktree has none: answering from itself
-    # would report nothing to check, which is the false pass.
     assert_false Dir.exist?(File.join(tree, "vendor", "R2P2-ESP32"))
     out, code = run_guard(tree, "--pins-only")
     assert_equal 2, code, out
     assert_match(/no GitHub remote/, out)
   end
 
-  # --- the hook that runs it ----------------------------------------------
-
-  # A stub in place of the guard, recording that it was reached and answering
-  # however the caller asks. `ran` is a file rather than output, because the hook
-  # swallows the guard's stdout and only speaks on stderr when it refuses.
   def run_hook(command, verdict: 0)
     dir = File.join(DIR, "hook")
     FileUtils.mkdir_p(File.join(dir, "tools", "hooks"))
@@ -427,7 +362,6 @@ class DepsGuardTest < Test::Unit::TestCase
     assert_false hook_decision("ls tools/")
     assert_false hook_decision("git status --short")
     assert_false hook_decision("git log --oneline -3")
-    # The repo's own path spells github.com and its files are named push.
     assert_false hook_decision("cp /Users/x/dev/src/github.com/y/w tools/hooks/pre_push_guard.sh")
   end
 
@@ -435,8 +369,6 @@ class DepsGuardTest < Test::Unit::TestCase
     assert_false hook_decision("STACKCHAN_DEPS_GUARD=off git -C x push origin HEAD:published")
   end
 
-  # A blocked tool call shows the hook's stderr and nothing else, so a refusal
-  # that says nothing there tells whoever hit it only that something went wrong.
   def test_a_refusal_says_on_stderr_which_dependency_is_missing
     result = run_hook("git push origin main", verdict: 2)
     assert_equal 2, result[:code]

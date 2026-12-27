@@ -8,8 +8,6 @@ class ES7210
   REG_RESET: Integer
   REG_MIC1_GAIN: Integer
   REG_MIC2_GAIN: Integer
-  REG_ID1: Integer
-  REG_ID2: Integer
   DEFAULT_GAIN: Integer
   BEFORE_GAIN: Array[[Integer, Integer]]
   AFTER_GAIN: Array[[Integer, Integer]]
@@ -18,7 +16,6 @@ class ES7210
   @gain: Integer
 
   def initialize: (_Bus i2c) -> void
-  def chip_id: () -> Integer
   def start: () -> void
   def stop: () -> void
   def gain=: (Integer value) -> Integer

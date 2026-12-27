@@ -3,8 +3,6 @@ class ES7210
   REG_RESET     = 0x00
   REG_MIC1_GAIN = 0x43
   REG_MIC2_GAIN = 0x44
-  REG_ID1       = 0xFD
-  REG_ID2       = 0xFE
   DEFAULT_GAIN  = 0x1B
   BEFORE_GAIN = [
     [0x00, 0x41], [0x01, 0x1F], [0x06, 0x00], [0x07, 0x20], [0x08, 0x10],
@@ -20,10 +18,6 @@ class ES7210
   def initialize(i2c)
     @i2c  = i2c
     @gain = DEFAULT_GAIN
-  end
-
-  def chip_id
-    (@i2c.read(ADDR, 1, REG_ID1).getbyte(0) << 8) | @i2c.read(ADDR, 1, REG_ID2).getbyte(0)
   end
 
   def start

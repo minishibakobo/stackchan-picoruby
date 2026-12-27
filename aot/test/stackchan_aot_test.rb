@@ -1,4 +1,3 @@
-# The kernels as plain Ruby: what spinel compiles is checked here first.
 class StackchanAotTest < Picotest::Test
   def hex(s)
     s.unpack("H*")[0]

@@ -14,7 +14,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 247,
+      "line": 231,
       "column": 36,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -26,7 +26,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 252,
+      "line": 236,
       "column": 13,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -38,7 +38,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 252,
+      "line": 236,
       "column": 30,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -315,16 +315,5 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     }
   ],
-  "stats": {
-    "target_files": 162,
-    "rbs_classes_total": 1190,
-    "rbs_classes_project_sig": 49,
-    "rbs_classes_bundled": 1141,
-    "rbs_attribution_available": true,
-    "gem_walk_classes": 0,
-    "gem_walk_gems": 0,
-    "wall_seconds": 16.605986642999596,
-    "peak_rss_bytes": 376545280
-  },
   "fail_on": "error"
 }

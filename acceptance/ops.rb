@@ -1,5 +1,3 @@
-# What Acceptance::Runner (acceptance/runner.rb) does to the machine: git, bin/picorake in the
-# checkout, the stackchan CLI, the operator's y/n.
 require "fileutils"
 require "open3"
 require "bundler"
@@ -30,8 +28,6 @@ module Acceptance
       [status.success?, out, 0]
     end
 
-    # Streams to the terminal and to one log per call; the caller gets the output
-    # and the command's own exit status (no pipe in between).
     def rake(dir, *tasks, env: {}, limit: nil)
       return run_rake(dir, *tasks, env: env, limit: limit) unless DEVICE_TASKS.include?(tasks.first)
       DeviceLock.synchronize("esp32") do

@@ -1,6 +1,5 @@
 class StackchanCameraLogic
   THUMB_WIDTH  = 40
-  THUMB_HEIGHT = 30
   CELL         = 8
   LINE_BYTES   = 640
   BAND_BYTES   = LINE_BYTES * CELL

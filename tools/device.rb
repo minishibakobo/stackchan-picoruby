@@ -16,10 +16,6 @@ include FileUtils::Verbose
 
 ROOT = File.expand_path("..", __dir__)
 
-# esp-idf installs itself wherever it was unpacked and names its venv after the
-# IDF and Python versions it was built with, so both differ per machine (the
-# Espressif container puts them under /opt/esp). Highest version wins, compared
-# as numbers. Either path can also be named outright.
 def newest_esp_python
   Dir[File.expand_path('~/.espressif/python_env/idf*_py*_env/bin/python'),
       '/opt/esp/python_env/idf*_py*_env/bin/python']
@@ -69,8 +65,6 @@ def src_from_env(task)
   path
 end
 
-# Pure-Ruby driver gems live under mrbgems/ but are not in the firmware build_config, so
-# their mrblib is prepended to the application source before picorbc.
 DEVICE_GEM_DIRS = %w[stackchan-led si12t ft6336 es7210 aw88298 drb-ble stackchan-robot].map { |g| "mrbgems/picoruby-#{g}" }
 DEVICE_GEM_SOURCES = DEVICE_GEM_DIRS.flat_map { |d| Dir[File.expand_path("#{d}/mrblib/**/*.rb", ROOT)].sort }
 
@@ -100,8 +94,6 @@ def upload_mrb_via_picomodem(src:, dst:, port:, bundle: false)
   Deploy::Picomodem.upload(src: mrb, dst: dst, port: port)
 end
 
-# idf.py never re-applies SDKCONFIG_DEFAULTS to an existing sdkconfig, so a
-# fragment newer than sdkconfig means sdkconfig has to be regenerated.
 def ensure_sdkconfig_fresh
   sdkconfig = "#{R2P2_ROOT}/sdkconfig"
   return puts "[r2p2] sdkconfig missing — will be generated from defaults" unless File.exist?(sdkconfig)
@@ -115,8 +107,6 @@ def ensure_sdkconfig_fresh
   rm sdkconfig
 end
 
-# USB CDC bytes go to whichever reader claims them first, so an open
-# idf_monitor silently eats uploader ACKs and esptool handshakes.
 def ensure_no_concurrent_monitor
   hits = `ps -axo pid=,command= 2>/dev/null`.lines.select { |l| l =~ %r{python[^\s]*\s.*idf_monitor\.py} }
   return if hits.empty?
@@ -127,7 +117,6 @@ end
 
 def stackchan_cli(*args)
   cli = File.expand_path('pc/stackchan-pico/bin/stackchan', ROOT)
-  # Drop this script's Bundler env so children read their own Gemfile.
   Bundler.with_unbundled_env { system(cli, *args) }
 end
 
@@ -135,8 +124,6 @@ def stackchan_cli!(label, *args)
   stackchan_cli(*args) or abort "[#{label}] `stackchan #{args.join(' ')}` FAIL"
 end
 
-# Upload the robot app as the autostart payload, reset, and wait for
-# advertising (5 s startup wait + cold-boot + 3 s BLE yield).
 def deploy_application_and_wait(label)
   wait = ENV.fetch('AUTOSTART_WAIT', '12').to_i
   ENV['SRC'] = 'apps/robot/app.rb'
@@ -317,8 +304,6 @@ task "r2p2:setup", ["aot:esp32"] do
   in_r2p2 "rm -rf build sdkconfig && #{r2p2_build_cmd('native:setup_esp32s3')}"
 end
 
-# rake re-archives libmruby.a from the object list, so a stale .o whose
-# source moved or changed survives an incremental build. Always start clean.
 def clean_picoruby_build!
   rm_rf PICORUBY_BUILD_DIR if Dir.exist?(PICORUBY_BUILD_DIR)
 end
@@ -359,7 +344,6 @@ def firmware_digest
   FirmwareInputs.digest(ROOT, trees: trees, extra: [File.realpath(ESP_IDF_EXPORT), File.read(QEMU_CONSOLE_FRAGMENT), ENV['USE_WIFI'], ENV['PICORB_DEBUG']])
 end
 
-# The firmware is built from nothing when anything it is made of has changed, and not at all otherwise.
 def qemu_build_firmware
   stamp = File.join(QEMU_BUILD_DIR, 'stackchan.inputs')
   if File.exist?(stamp) && File.exist?(File.join(QEMU_BUILD_DIR, 'flash_args')) && File.read(stamp) == firmware_digest
@@ -419,8 +403,6 @@ task "r2p2:monitor" do
   in_r2p2 "idf.py -p #{espport} monitor"
 end
 
-# USB-Serial/JTAG drops the CDC connection for ~0.5-2 s around every reset,
-# so a plain `cat` goes silent forever. Retry open() until DURATION expires.
 task "r2p2:capture_resilient" do
   ensure_no_concurrent_monitor
   port = espport
@@ -510,23 +492,12 @@ task "r2p2:upload_mrb" do
   upload_mrb_via_picomodem(src: src_from_env('r2p2:upload_mrb'), dst: dst, port: espport)
 end
 
-# /home/app.mrb autostarts and this application never returns, so
-# main_task.rb never reaches `$shell.start` and picomodem finds no shell to
-# talk to. main_task.rb offers no escape hatch either -- it loads the payload
-# unconditionally -- so the payload has to go before the upload rather than
-# after a guaranteed 25 s wait for a banner that cannot come. A task runs
-# once per process, so full_rebuild, which already wipes first, does not wipe
-# twice.
 task "r2p2:upload_appmrb" do
   ensure_no_concurrent_monitor
   invoke 'r2p2:wipe_storage'
   upload_mrb_via_picomodem(src: src_from_env('r2p2:upload_appmrb'), dst: '/home/app.mrb', port: espport, bundle: true)
 end
 
-# R2P2-ESP32 rebuilds the littlefs image from storage/home/ on every build
-# and `idf.py flash` writes it with the firmware, so app.mrb placed there
-# lands at /home/app.mrb with no picomodem upload. esptool hard-resets on
-# its own; capture boot separately.
 task "r2p2:build_flash_appmrb" do
   src = src_from_env('r2p2:build_flash_appmrb')
   qemu_gate_then_clean!(app: src)
@@ -541,9 +512,9 @@ task "r2p2:full_rebuild" do
   src = ENV.fetch('SRC') { abort 'SRC=path/to/app.rb required for r2p2:full_rebuild' }
   ensure_no_concurrent_monitor
   invoke 'r2p2:build_flash'
-  sleep 3   # USB CDC re-enumeration after esptool
+  sleep 3
   invoke 'r2p2:wipe_storage'
-  sleep 12  # /dev node returns after esptool's hard-reset; the uploader waits for the shell itself
+  sleep 12
   ENV['SRC'] = src
   invoke 'r2p2:upload_appmrb'
   invoke 'r2p2:reset'

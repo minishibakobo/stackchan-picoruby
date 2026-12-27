@@ -1,7 +1,5 @@
 require "#{__dir__}/lib/build_paths"
 
-# Build trees fetched by `bin/picorake vendor:setup` (gitignored). ENV-overridable so a
-# fork or branch swap needs no edit here.
 R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/bash0C7/R2P2-ESP32.git"
 R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/sleepy-hamilton-7z5dp1"
 
@@ -48,9 +46,6 @@ namespace :vendor do
     desc "Clone R2P2_DARWIN_REPO@R2P2_DARWIN_REF into vendor/R2P2-darwin and fetch its picoruby"
     task :setup do
       sh "git", "clone", "--branch", R2P2_DARWIN_REF, R2P2_DARWIN_REPO, R2P2_DARWIN_ROOT unless Dir.exist?(R2P2_DARWIN_ROOT)
-      # R2P2-darwin keeps picoruby as a plain clone under its own vendor/, not as a
-      # submodule, so cloning R2P2-darwin alone leaves pc:vm_build with nothing to
-      # build. Its `rake setup` is what fetches it, and it is idempotent.
       sh "env", "PICORUBY_REPO=#{DARWIN_PICORUBY_REPO}", "PICORUBY_REF=#{DARWIN_PICORUBY_REF}",
          "rake", "-C", R2P2_DARWIN_ROOT, "setup"
     end
@@ -292,9 +287,6 @@ namespace :pc do
        "rake", "-C", src
   end
 
-  # CoreBluetooth is granted through TCC to a signed bundle identity, and the
-  # ad-hoc signature binds to the binary's exact bytes: re-run after every
-  # pc:vm_build.
   desc "(re)build the app bundle (STACKCHAN_PICORUBY_APP, default ~/Applications/StackchanPico.app) around the built VM so CoreBluetooth passes macOS TCC"
   task app_bundle: :transcriber do
     vm = File.join(R2P2_DARWIN_ROOT, "build", "host", "bin", "picoruby")
