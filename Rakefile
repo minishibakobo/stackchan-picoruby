@@ -300,20 +300,20 @@ namespace :pc do
     puts "[pc:app_bundle] #{app} ready"
   end
 
-  desc "build build/pc/transcribe, the sidecar's Japanese speech recogniser (Speech.framework, on this Mac)"
+  desc "build build/pc/transcribe, the daemon's Japanese speech recogniser (Speech.framework, on this Mac)"
   task :transcriber do
     out = File.expand_path("build/pc/transcribe", __dir__)
     sh "mkdir", "-p", File.dirname(out)
-    sh "/usr/bin/swiftc", "-O", "-o", out, File.expand_path("pc/sidecar/transcribe/main.swift", __dir__),
+    sh "/usr/bin/swiftc", "-O", "-o", out, File.expand_path("pc/transcribe/main.swift", __dir__),
        File.expand_path("apps/ios/Sources/Transcriber.swift", __dir__)
   end
 
-  desc "(re)start the PC-side backends under launchd. STUB=1 / BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_SIDECAR_PORT= / STACKCHAN_LOGDIR= / NS="
+  desc "(re)start the daemon under launchd. STUB=1 / BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_LOGDIR= / NS="
   task :up do
     tool "pc", "pc:up"
   end
 
-  desc "stop the PC-side backends and remove their launchd definitions"
+  desc "stop the daemon and remove its launchd definition"
   task :down do
     tool "pc", "pc:down"
   end

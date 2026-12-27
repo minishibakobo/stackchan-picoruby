@@ -96,15 +96,17 @@ class MacBootTest < Test::Unit::TestCase
     assert_operator loads.index(MAC_APP), :>, last_gem
   end
 
-  def test_boot_daemon_serves_the_app_with_the_sidecar_from_the_fourth_argument
+  def test_boot_daemon_serves_the_app_with_the_mind_of_the_mac
     calls = serve_call
     assert_equal 1, calls.size
     keys = calls.first.arguments.arguments.first.elements.map { |e| e.key.unescaped }
-    assert_equal %w[port host name_prefix sidecar_uri], keys
+    assert_equal %w[port host name_prefix voice], keys
     body = parse('boot_daemon.rb').statements.body
     assert_operator body.index { |n| n.slice.include?(calls.first.slice) },
                     :>, body.index { |n| load_paths(n).include?(MAC_APP) }
-    assert_match(/ARGV\[3\]/, File.read(File.join(APP, 'boot_daemon.rb')))
+    source = File.read(File.join(APP, 'boot_daemon.rb'))
+    assert_match(/logdir = ARGV\[3\]/, source)
+    assert_match(/STACKCHAN_STUB.* \? StubMind : MacMind/, source)
   end
 
   def test_the_mac_app_is_exactly_one_app_assignment_of_a_controller

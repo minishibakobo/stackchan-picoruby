@@ -661,7 +661,7 @@ module Acceptance
       _, out, _, code = @ops.cli(@root, "chat", "こんにちは", "--no-speak")
       reply = out.to_s[/^reply=(.*)$/, 1].to_s.strip
       if code != 0 || reply.empty? || reply == "(none)" || reply.start_with?("stub返答:")
-        raise Stop, "chat exit #{code}; want a reply from the real sidecar:\n#{out}"
+        raise Stop, "chat exit #{code}; want a reply from the real model:\n#{out}"
       end
       "reply=#{reply}"
     end

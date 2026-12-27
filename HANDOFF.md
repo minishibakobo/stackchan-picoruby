@@ -67,8 +67,10 @@ stops and starts again without losing internal RAM. With I2S, the ear, the echo 
 task opened, `internal_least` is 191 KB; that is without BLE and without the camera's frames. By the
 disassembly, the canceller needs at most about 1.6 KB of the ear task's stack.
 
-The Mac daemon and sidecar run from this checkout through
-`~/Applications/StackchanPico.app` and launchd. Run `pc:up` after a change of
+The Mac daemon runs from this checkout through `~/Applications/StackchanPico.app` and
+launchd. It holds the AI replies and the transcription, which a second process (the
+sidecar) did before; the first `pc:up` of this tree removes that job. The one process has
+run on Linux with a stub mind and a fake radio, not on the Mac. Run `pc:up` after a change of
 the controller.
 
 The robot makes every voice; the Mac and the iPhone only send it sound files. The app

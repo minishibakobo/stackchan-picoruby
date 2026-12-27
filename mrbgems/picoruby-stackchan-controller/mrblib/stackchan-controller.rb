@@ -47,10 +47,10 @@ module StackChan
       @daemon
     end
 
-    def serve(port:, host: "127.0.0.1", name_prefix: "StackChan", sidecar_uri: "druby://127.0.0.1:8788")
+    def serve(port:, host: "127.0.0.1", name_prefix: "StackChan", voice: nil)
       central = name_prefix == "fake" ? FakeBleClient.new : Central.new(name_prefix: name_prefix)
       log = ->(line) { $stderr.write("[stackchand] #{line}\n"); $stderr.flush }
-      daemon = wire(central: central, voice: DRb::DRbObject.new_with_uri(sidecar_uri), log: log, port: port, host: host)
+      daemon = wire(central: central, voice: voice, log: log, port: port, host: host)
       daemon.start
       daemon.join
     end

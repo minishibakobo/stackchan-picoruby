@@ -48,7 +48,7 @@ Prerequisites: CoreS3 connected on USB, Mac Bluetooth granted to `~/Applications
    - Do not split the run, resume it part-way, or hold separate listening sessions: it proves that the whole tree works on the robot end to end.
    - A head or a screen nobody touches within 30 s is recorded as not touched and does not block `pass`. `bin/picorake acceptance:touch` asks for both again.
    - Stops before touching the board if `acceptance/lock.yml` firmware pins, firmware inputs, or app inputs diverge from what the board runs.
-   - `chat` runs last and requires a live reply from `pc/sidecar`.
+   - `chat` runs last and requires a live reply from Apple Foundation Models.
 5. **`acceptance:darwin`** (required when the change reaches the Mac/iPhone link layer in `CLAUDE.md`「検証の層」):
    Read `references/apple-device.md` in this skill directory before running. Requires an unlocked paired iPhone and a valid signing certificate (`DEVELOPMENT_TEAM=<team>`).
 6. **Commit & Verdict**: commit `acceptance/results/<stamp>.md` and `.json`. Pass `STAMP=<stamp>` to target a specific report. Merge only on `verdict: pass`.

@@ -1,7 +1,7 @@
 root = ARGV[0] || "."
 port = (ARGV[1] || "8787").to_i
 name_prefix = ARGV[2] || "StackChan"
-sidecar_port = (ARGV[3] || "8788").to_i
+logdir = ARGV[3] || "/tmp"
 load "#{root}/mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol.rb"
 load "#{root}/mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol/frame_codec.rb"
 load "#{root}/mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol/frame_parser.rb"
@@ -29,11 +29,13 @@ if name_prefix == "fake"
 else
   load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/radio.rb"
 end
+load "#{root}/pc/stackchan-pico/app/mac_mind.rb"
 load "#{root}/apps/mac/app.rb"
 
+mind = ENV["STACKCHAN_STUB"] == "1" ? StubMind : MacMind
 begin
   App.serve(port: port, host: "127.0.0.1", name_prefix: name_prefix,
-            sidecar_uri: "druby://127.0.0.1:#{sidecar_port}")
+            voice: mind.new(dir: logdir, transcriber: "#{root}/build/pc/transcribe"))
 rescue => e
   $stderr.write("[stackchand] FATAL #{e.class}: #{e.message}\n")
   $stderr.flush

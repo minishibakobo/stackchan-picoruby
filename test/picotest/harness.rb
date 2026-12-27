@@ -33,6 +33,7 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
   PC_STUBS_RB         = File.join(REPO_ROOT, "test", "pc", "stubs.rb")
   PC_FAKE_RADIO_RB    = File.join(REPO_ROOT, "test", "pc", "fake_radio.rb")
   PC_PASSING_RADIO_RB = File.join(REPO_ROOT, "test", "pc", "passing_radio.rb")
+  MAC_MIND_RB         = File.join(REPO_ROOT, "pc", "stackchan-pico", "app", "mac_mind.rb")
   PC_FAKE_BLE_RB      = File.join(REPO_ROOT, "pc", "stackchan-pico", "app", "fake_ble.rb")
   # picoruby-drb is not in the host VM: suites that need it load its mrblib as
   # source (Marshal is compiled in), then the drbble transport gem.
@@ -93,14 +94,10 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
     cruby: lambda {},
     load_files: lambda { AOT_KERNELS },
   }
-  SUITES["sidecar"] = {
-    dir: File.join(REPO_ROOT, "test", "sidecar"),
+  SUITES["mac"] = {
+    dir: File.join(REPO_ROOT, "test", "mac"),
     cruby: lambda {},
-    load_files: lambda { [File.join(REPO_ROOT, "test", "sidecar", "fake_foundation_model.rb"),
-                          File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "mind.rb"),
-                          File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "adpcm.rb"),
-                          File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "hearing.rb"),
-                          File.join(REPO_ROOT, "pc", "sidecar", "service.rb")] },
+    load_files: lambda { [*%w[mind adpcm hearing].map { |f| File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "#{f}.rb") }, MAC_MIND_RB] },
   }
   SUITES["drb-ble"] = {
     dir: File.join(REPO_ROOT, "mrbgems", "picoruby-drb-ble", "test"),

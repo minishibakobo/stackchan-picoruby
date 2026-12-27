@@ -46,7 +46,7 @@ module StackChan
       port: Integer,
       ?host: String,
       ?name_prefix: String,
-      ?sidecar_uri: String
+      ?voice: untyped
     ) -> untyped
 
     def act: (Symbol | String name, ?untyped arg) -> Daemon::act_result

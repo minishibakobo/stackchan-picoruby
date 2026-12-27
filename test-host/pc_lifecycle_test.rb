@@ -34,7 +34,7 @@ class PcLifecycleTest < Test::Unit::TestCase
 
   def config(**over)
     { root: "/repo", vm_app: VM_APP, port: 8787,
-      sidecar_port: 8788, prefix: "StackChan", ble_fake: true, stub: true,
+      prefix: "StackChan", ble_fake: true, stub: true,
       logdir: LOGDIR, ns: "it" }.merge(over)
   end
 
@@ -64,12 +64,26 @@ class PcLifecycleTest < Test::Unit::TestCase
     @calls.select { |a| a.first == "launchctl" }.map { |a| [a[1], a.last.split("/").last] }
   end
 
-  def test_up_writes_both_plists_from_the_requested_config
+  def test_up_writes_the_plist_from_the_requested_config
     needs_plutil
     subject.up
-    plist = File.read(File.join(DIR, "com.bash0c7.stackchan-it-sidecar.plist"))
-    assert_match(/STACKCHAN_SIDECAR_STUB/, plist)
-    assert_match(/boot_daemon\.rb/, File.read(File.join(DIR, "com.bash0c7.stackchan-it-daemon.plist")))
+    plist = File.read(File.join(DIR, "com.bash0c7.stackchan-it-daemon.plist"))
+    assert_match(/STACKCHAN_STUB/, plist)
+    assert_match(/boot_daemon\.rb/, plist)
+  end
+
+  def test_up_removes_the_sidecar_job_of_an_earlier_version
+    FileUtils.mkdir_p(DIR)
+    old = File.join(DIR, "com.bash0c7.stackchan-it-sidecar.plist")
+    FileUtils.touch(old)
+    @bootstrap_result = ["", false]
+    begin
+      subject.up
+    rescue StandardError
+      nil
+    end
+    assert_false File.exist?(old)
+    assert_equal ["bootout", "com.bash0c7.stackchan-it-sidecar"], launchctl_verbs.first
   end
 
   def test_up_always_boots_out_before_bootstrapping
@@ -79,7 +93,6 @@ class PcLifecycleTest < Test::Unit::TestCase
     # its own test below) -- filter it out so this assertion keeps saying
     # only what it means: bootout, then bootstrap, never kickstart.
     assert_equal [["bootout", "com.bash0c7.stackchan-it-sidecar"],
-                  ["bootstrap", "com.bash0c7.stackchan-it-sidecar.plist"],
                   ["bootout", "com.bash0c7.stackchan-it-daemon"],
                   ["bootstrap", "com.bash0c7.stackchan-it-daemon.plist"]],
                  launchctl_verbs.reject { |verb, _| verb == "print" }
@@ -109,23 +122,22 @@ class PcLifecycleTest < Test::Unit::TestCase
 
   # launchd reads a job's definition only at bootstrap; if a second `up` ever
   # took a kickstart path it would restart yesterday's plist, and a stub
-  # sidecar would keep answering after the caller asked for the real one.
+  # would keep answering after the caller asked for the real one.
   def test_a_second_up_installs_the_new_configuration
     needs_plutil
     subject(stub: true).up
     @calls.clear
     subject(stub: false).up
-    plist = File.read(File.join(DIR, "com.bash0c7.stackchan-it-sidecar.plist"))
-    assert_not_match(/STACKCHAN_SIDECAR_STUB/, plist)
+    plist = File.read(File.join(DIR, "com.bash0c7.stackchan-it-daemon.plist"))
+    assert_not_match(/STACKCHAN_STUB/, plist)
     assert_equal [["bootout", "com.bash0c7.stackchan-it-sidecar"],
-                  ["bootstrap", "com.bash0c7.stackchan-it-sidecar.plist"],
                   ["bootout", "com.bash0c7.stackchan-it-daemon"],
                   ["bootstrap", "com.bash0c7.stackchan-it-daemon.plist"]],
                  launchctl_verbs.reject { |verb, _| verb == "print" }
   end
 
 # A connect-and-close probe leaves an abandoned connection on the daemon's drb
-# port. The daemon cannot service it while its startup blocks on the sidecar,
+# port. The daemon cannot service it while its startup connects to the robot,
 # and when it finally does it writes to a socket whose peer is gone and takes
 # SIGPIPE, which its PicoRuby VM cannot trap. So the check has to
 # ask the kernel who is listening and never open a connection itself.
@@ -169,12 +181,6 @@ end
     assert_equal status, subject(allow_busy: true).send(:check_status, status)
   end
 
-  def test_up_hands_the_sidecar_port_to_the_daemon
-    needs_plutil
-    subject(sidecar_port: 8798).up
-    assert_match(/<string>8798<\/string>/, File.read(File.join(DIR, "com.bash0c7.stackchan-it-daemon.plist")))
-  end
-
   def test_up_fails_when_the_status_shows_no_connect
     needs_plutil
     @status = { link: "released", connects: 0 }
@@ -195,7 +201,7 @@ end
   # process launchd does not manage. `up` must refuse rather than let the new job die
   # on EADDRINUSE while the port check passes against the squatter.
   def test_up_refuses_when_something_outside_launchd_still_holds_the_port
-    @holder = "ruby     38562 bash   10u  IPv4 0x0      0t0  TCP *:8788 (LISTEN)"
+    @holder = "ruby     38562 bash   10u  IPv4 0x0      0t0  TCP *:8787 (LISTEN)"
     error = assert_raise(PcLifecycle::Error) { subject.up }
     assert_true error.message.include?(@holder)
     # The refusal has to land BEFORE bootstrap. Bootstrapping over a foreign
@@ -210,7 +216,7 @@ end
   # came up successfully. The write must not happen until bootstrap is
   # actually going to be attempted.
   def test_up_leaves_no_plist_behind_when_the_port_owner_is_refused
-    @holder = "ruby     38562 bash   10u  IPv4 0x0      0t0  TCP *:8788 (LISTEN)"
+    @holder = "ruby     38562 bash   10u  IPv4 0x0      0t0  TCP *:8787 (LISTEN)"
     assert_raise(PcLifecycle::Error) { subject.up }
     assert_empty Dir[File.join(DIR, "*.plist")]
   end
@@ -235,7 +241,7 @@ end
     assert_match(/pc:app_bundle/, error.message)
   end
 
-  def test_down_boots_out_both_jobs_and_removes_the_plists
+  def test_down_boots_out_the_job_and_the_retired_one_and_removes_the_plists
     needs_plutil
     subject.up
     @calls.clear

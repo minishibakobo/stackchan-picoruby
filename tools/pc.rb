@@ -10,7 +10,6 @@ def pc_lifecycle
     { root:         ROOT,
       vm_app:       PC_APP,
       port:         (ENV["STACKCHAN_PORT"] || ENV["PORT"] || "8787").to_i,
-      sidecar_port: (ENV["STACKCHAN_SIDECAR_PORT"] || ENV["SIDECAR_PORT"] || "8788").to_i,
       prefix:       ENV["PREFIX"] || "StackChan",
       ble_fake:     ENV["BLE_FAKE"] == "1",
       allow_busy:   ENV["ALLOW_BUSY"] == "1",

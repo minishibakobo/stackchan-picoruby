@@ -1165,8 +1165,8 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_empty rakes.select { |c| c[3]["STUB"] }
   end
 
-  def test_a_reply_that_is_none_or_from_the_stub_sidecar_fails_the_chat
-    ["reply=(none)\n", "reply=stub返答:こんにちは\n", "reply=\n", [1, "error: sidecar\n"]].each do |out|
+  def test_a_reply_that_is_none_or_from_the_stub_fails_the_chat
+    ["reply=(none)\n", "reply=stub返答:こんにちは\n", "reply=\n", [1, "error: no model\n"]].each do |out|
       setup
       @ops.cli_out["chat"] = out
       t = checked

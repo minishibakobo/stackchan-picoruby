@@ -118,15 +118,12 @@ build_config/        picoruby build configs: the firmware
                      the iOS / watchOS VMs.
 
 pc/stackchan-pico/         Launchd and process glue for the macOS side: the
-                           `stackchan` wrapper, the boot files, the fake BLE
-                           radio and the app bundle's plist. See
+                           `stackchan` wrapper, the boot files, the Mac's mind
+                           (chat replies, a sound file's samples, what was heard as
+                           text), the fake BLE radio and the app bundle's plist. See
                            pc/stackchan-pico/README.md.
-pc/sidecar/                The AI sidecar: a second process on the Mac
-                           VM that the daemon calls over picoruby-drb for a
-                           chat reply (Apple Foundation Models through
-                           picoruby-foundation-model), for the samples of a sound
-                           file, for what was heard as text, and for what a photo
-                           shows.
+pc/transcribe/             The Japanese speech recogniser that the daemon runs as a
+                           command (Swift).
 
 test/                      Host tests (picotest on a host PicoRuby VM, reusing
                            vendor/R2P2-ESP32's own picoruby submodule).
@@ -210,14 +207,14 @@ the `stackchan-device-app` skill, which uploads only `app.mrb`.
 ### macOS side
 
 The Mac VM (`build_config/darwin-stackchan-pc.rb`) carries no StackChan code;
-the daemon, the CLI and the sidecar load it from this checkout. It is built,
+the daemon and the CLI load it from this checkout. It is built,
 then wrapped in an app bundle, because macOS grants CoreBluetooth through TCC
 to a bundle identity:
 
 ```bash
 bin/picorake pc:vm_build               # vendor/R2P2-darwin/build/host/bin/picoruby
 bin/picorake pc:app_bundle             # -> ~/Applications/StackchanPico.app (STACKCHAN_PICORUBY_APP= elsewhere)
-bin/picorake pc:up                     # start the backends under launchd
+bin/picorake pc:up                     # start the daemon under launchd
 pc/stackchan-pico/bin/stackchan status
 pc/stackchan-pico/bin/stackchan face joy
 ```
@@ -229,23 +226,23 @@ bundle and signs it ad hoc with the designated requirement
 that bundle, so it uses the bundle's grant; the same binary started from a
 shell runs under the terminal app's grant instead.
 
-`pc:up` (re)creates two launchd jobs and succeeds once the daemon answers
+`pc:up` (re)creates one launchd job and succeeds once the daemon answers
 `status` with `connects` of at least 1; a `link=busy` answer fails it unless
-`ALLOW_BUSY=1`. Its env, baked into the plists it writes:
+`ALLOW_BUSY=1`. Its env, baked into the plist it writes:
 
 | Env | Meaning |
 |---|---|
-| `STUB=1` | the sidecar answers `stub返答:<prompt>`, without Foundation Models |
+| `STUB=1` | the daemon answers `stub返答:<prompt>`, without Foundation Models |
 | `BLE_FAKE=1` | the daemon uses `pc/stackchan-pico/app/fake_ble.rb` instead of the radio |
 | `ALLOW_BUSY=1` | accept a daemon whose robot is held by another controller or unreachable |
 | `PREFIX=` | advertised name prefix to look for (default `StackChan`) |
 | `STACKCHAN_PORT=` | daemon port (default 8787); `bin/stackchan` reads the same variable |
-| `STACKCHAN_SIDECAR_PORT=` | sidecar port (default 8788) |
-| `STACKCHAN_LOGDIR=` | `daemon.log`, `sidecar.log` and the sidecar's work files (default `/tmp/stackchan-pico`) |
+| `STACKCHAN_LOGDIR=` | `daemon.log` and the daemon's work files (default `/tmp/stackchan-pico`) |
 | `STACKCHAN_PICORUBY_APP=` | the app bundle (default `~/Applications/StackchanPico.app`) |
-| `NS=` | launchd label namespace, for a second pair of jobs |
+| `NS=` | launchd label namespace, for a second daemon |
 
-`bin/picorake pc:down` boots both jobs out and removes their plists.
+`bin/picorake pc:down` boots the job out and removes its plist. Both tasks also
+remove the `sidecar` job that an earlier version installed.
 
 The iPhone and Apple Watch apps are `apps/ios` and `apps/watchos`: one
 `App = StackChan.controller do |c| … end` each, one button per action. They
@@ -326,7 +323,7 @@ foreground, and the Mac cannot wake it.
 
 ```bash
 bin/picorake picotest:build            # host picoruby VM from build_config/picoruby-test.rb
-bin/picorake test                      # rigor:check, then picotest: device / pc / sidecar / aot suites and each gem's own
+bin/picorake test                      # rigor:check, then picotest: device / pc / mac / aot suites and each gem's own
 SUITE=pc FILTER=central bin/picorake test   # one suite, test files whose name contains FILTER
 bin/picorake test:host                 # the CRuby side (test-host/)
 ```
@@ -362,22 +359,24 @@ stackchan <verb>  (pc/stackchan-pico/bin/stackchan)
    │ picoruby-drb TCP :8787
    ▼
 daemon  ── BLE central, dRuby over BLE ──▶ StackChan
-   │ picoruby-drb TCP :8788
-   ▼
-sidecar ── Apple Foundation Models (chat reply)
-        └─ 8 kHz WAV → quieter samples (a sound file)
+        ├─ Apple Foundation Models (chat reply), Vision (what a photo shows)
+        ├─ 8 kHz WAV → quieter samples (a sound file)
+        └─ build/pc/transcribe, a command (what was heard → text)
 ```
 
-The daemon and the sidecar are two launchd jobs on the Mac VM. The daemon
-serves the action table of `apps/mac/app.rb` through the controller gem
-(`mrbgems/picoruby-stackchan-controller`) and owns the BLE link. The sidecar
-(`pc/sidecar`) returns data only: `respond(prompt, ctx)` asks one
-`FoundationModel::Session` (picoruby-foundation-model, the persona as its
-instructions) and returns the reply or nil after 60 s; `music(path, at, count)`
-returns a part of a WAV file, made quieter; `transcribe(blocks)`
-turns what the robot heard into Japanese text with `build/pc/transcribe` (Speech
-framework, built by `bin/picorake pc:transcriber`); `see(jpeg)` describes the faces and
-the text of a photo with picoruby-vision or returns nil.
+The daemon is one launchd job on the Mac VM. It serves the action table of
+`apps/mac/app.rb` through the controller gem
+(`mrbgems/picoruby-stackchan-controller`), owns the BLE link, and holds the Mac's
+mind (`pc/stackchan-pico/app/mac_mind.rb`), the class the iPhone app uses with two
+methods more: `respond(prompt, ctx)` asks one `FoundationModel::Session`
+(picoruby-foundation-model, the persona as its instructions) and returns the reply or
+nil after 60 s; `see(jpeg)` describes the faces and the text of a photo with
+picoruby-vision or returns nil; `music(path, at, count)` returns a part of a WAV
+file, made quieter; `transcribe(blocks)` turns what the robot heard into Japanese
+text with `build/pc/transcribe` (Speech framework, built by
+`bin/picorake pc:transcriber`). A reply and a transcription are waited for in
+`sleep_ms`, so the link and the other verbs go on meanwhile; `see` holds the
+VM until Vision answers.
 
 `stackchan` only attaches to the running daemon. Its verbs are the actions
 declared in `apps/mac/app.rb` plus the built-ins `connect`, `status`,
@@ -385,7 +384,7 @@ declared in `apps/mac/app.rb` plus the built-ins `connect`, `status`,
 lists them, which needs the daemon running:
 
 ```bash
-bin/picorake pc:up                                       # (re)start the backends under launchd
+bin/picorake pc:up                                       # (re)start the daemon under launchd
 pc/stackchan-pico/bin/stackchan connect                  # explicit: bring the link up
 pc/stackchan-pico/bin/stackchan status                   # one key=value line: link=held connects=1 ...
 pc/stackchan-pico/bin/stackchan face joy                 # neutral / smile / joy / surprised / sad / angry
@@ -431,7 +430,7 @@ The link is held only while it is in use:
   received; an action before that uses the link as it is. The darwin central
   cannot close a GAP connection, so this release is how a link ends.
 - A disconnect sets the link back to `released`, and an action that handed
-  the link back while it waited (chat on the sidecar) stops with
+  the link back while it waited (a chat reply) stops with
   `LinkChanged` rather than continuing on a new link.
 - `busy`: the connect found nothing — another central (a second Mac process,
   the iOS app) holds the robot, which does not advertise meanwhile, or it is
@@ -640,7 +639,7 @@ and build_configs each time.
 | [minishibakobo/picoruby-ili9342](https://github.com/minishibakobo/picoruby-ili9342) | LCD driver, drawing primitives in C | `build_config/esp32-stackchan.rb` |
 | [minishibakobo/picoruby-py32-io-expander](https://github.com/minishibakobo/picoruby-py32-io-expander) | PY32 I/O expander driver | same build_config |
 | [minishibakobo/picoruby-scservo](https://github.com/minishibakobo/picoruby-scservo) | Servo driver | same build_config |
-| [minishibakobo/picoruby-foundation-model](https://github.com/minishibakobo/picoruby-foundation-model) | Apple Foundation Models for the sidecar's and the iPhone app's chat replies | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `bin/picorake vendor:foundation_model:setup` for iOS |
+| [minishibakobo/picoruby-foundation-model](https://github.com/minishibakobo/picoruby-foundation-model) | Apple Foundation Models for the Mac's and the iPhone app's chat replies | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `bin/picorake vendor:foundation_model:setup` for iOS |
 | [minishibakobo/picoruby-vision](https://github.com/minishibakobo/picoruby-vision) | Apple Vision faces and text, from the iPhone's front camera and from the robot's photos | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `bin/picorake vendor:vision:setup` for iOS |
 | [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Compiles the AOT kernels and picoruby-stackchan_logic into gems | `aot/spinel-mrbgem.pin` (`bin/picorake aot:setup`) |
 | [matz/spinel](https://github.com/matz/spinel) | Ruby-to-C compiler behind the AOT kernels | spinel-mrbgem's `spinel.pin` |

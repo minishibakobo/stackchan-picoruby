@@ -6,7 +6,6 @@ require_relative "launch_agent"
 class PcLifecycle
   class Error < StandardError; end
 
-  SIDECAR_WAIT_S = 15
   DAEMON_WAIT_S  = 30   # BLE scan + GATT discovery takes ~13s
   UNLOAD_WAIT_S  = 10   # grace for bootout to actually leave the launchd domain
   RELEASE_WAIT_S = 10   # grace for a booted-out job to let go of its port
@@ -33,18 +32,11 @@ class PcLifecycle
                    "The daemon has to run from the signed bundle or macOS denies it CoreBluetooth."
     end
 
-    sidecar = LaunchAgent.sidecar_job(root: @c[:root], vm_app: @c[:vm_app], port: @c[:sidecar_port],
-                                      stub: @c[:stub], logdir: @c[:logdir], ns: @c[:ns])
-    daemon  = LaunchAgent.daemon_job(root: @c[:root], vm_app: @c[:vm_app], port: @c[:port],
-                                     sidecar_port: @c[:sidecar_port],
-                                     prefix: @c[:prefix], ble_fake: @c[:ble_fake],
-                                     logdir: @c[:logdir], ns: @c[:ns])
+    daemon = LaunchAgent.daemon_job(root: @c[:root], vm_app: @c[:vm_app], port: @c[:port],
+                                    prefix: @c[:prefix], ble_fake: @c[:ble_fake], stub: @c[:stub],
+                                    logdir: @c[:logdir], ns: @c[:ns])
 
-    start(sidecar, @c[:sidecar_port])
-    unless @waiter.call(@c[:sidecar_port], SIDECAR_WAIT_S)
-      raise Error, "sidecar did not listen on #{@c[:sidecar_port]} within #{SIDECAR_WAIT_S}s " \
-                   "(see #{@c[:logdir]}/sidecar.log, `launchctl print gui/#{Process.uid}/#{sidecar['Label']}`)"
-    end
+    remove(LaunchAgent.retired_label(@c[:ns]))
     start(daemon, @c[:port])
     unless @waiter.call(@c[:port], DAEMON_WAIT_S)
       raise Error, "daemon did not listen on #{@c[:port]} within #{DAEMON_WAIT_S}s " \
@@ -60,15 +52,17 @@ class PcLifecycle
   end
 
   def down
-    [LaunchAgent.sidecar_label(@c[:ns]), LaunchAgent.daemon_label(@c[:ns])].each do |label|
-      @runner.call("launchctl", "bootout", domain(label))
-      path = File.join(@dir, "#{label}.plist")
-      # A plist left behind loads again at the next login.
-      File.unlink(path) if File.exist?(path)
-    end
+    [LaunchAgent.retired_label(@c[:ns]), LaunchAgent.daemon_label(@c[:ns])].each { |label| remove(label) }
   end
 
   private
+
+  def remove(label)
+    @runner.call("launchctl", "bootout", domain(label))
+    path = File.join(@dir, "#{label}.plist")
+    # A plist left behind loads again at the next login.
+    File.unlink(path) if File.exist?(path)
+  end
 
   # bootout then bootstrap, never kickstart: kickstart reuses the cached plist.
   def start(job, port)
@@ -119,9 +113,8 @@ class PcLifecycle
 
   # Asks the kernel who is listening rather than connecting. A connect-and-close
   # probe leaves an abandoned connection on the daemon's drb port, and the daemon
-  # cannot service it while its own startup blocks on the sidecar -- PicoRuby
-  # Tasks are cooperative. When it finally does, it writes to a socket whose peer
-  # is gone and takes SIGPIPE, which its VM cannot trap: Signal.list carries no
+  # cannot service it while its own startup connects to the robot. When it
+  # finally does, it writes to a socket whose peer is gone and takes SIGPIPE, which its VM cannot trap: Signal.list carries no
   # PIPE and no Signal.trap block ever runs. Probing without
   # connecting is the only place this is fixable from here.
   def wait_for_port(port, timeout_s)
