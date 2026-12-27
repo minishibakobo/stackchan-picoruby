@@ -5,7 +5,9 @@ require 'stringio'
 
 class SourceRulesTest < Test::Unit::TestCase
   ROOT = File.expand_path('..', __dir__)
-  TRACKED = Dir.chdir(ROOT) { `git ls-files`.lines(chomp: true).select { |f| File.file?(f) } }
+  GIT = ['git', '-c', "safe.directory=#{ROOT}", '-C', ROOT]
+  TRACKED = IO.popen([*GIT, 'ls-files'], &:read).lines(chomp: true).select { |f| File.file?(File.join(ROOT, f)) }
+  raise 'git lists no file of this repository' if TRACKED.empty?
   RUBY = TRACKED.grep(/\.(rb|rake)\z|(\A|\/)(Rakefile|Gemfile)\z/)
   FOR_TESTS = %r{\A(test|test-host|theorems|spec)/|/test/|/sig/}
   DIRECTIVE = /\A#(!|:| frozen_string_literal: |  ?(rigor|steep):| REQUIRED FOR PY32 COLD-BOOT)/
@@ -87,7 +89,7 @@ class SourceRulesTest < Test::Unit::TestCase
         path = word.sub(/:\d+\z/, '').chomp('/')
         next unless path.match?(%r{\A[\w.-]+(/[\w.-]+)+\z}) && DOCUMENTED_DIRS.include?(path[/\A[^\/]+/])
         next if [path, File.join(File.dirname(doc), path)].any? { |p| File.exist?(File.join(ROOT, p)) }
-        "#{doc}: #{path}" unless system('git', '-C', ROOT, 'check-ignore', '-q', "#{path}/")
+        "#{doc}: #{path}" unless system(*GIT, 'check-ignore', '-q', "#{path}/")
       end
     end
     assert_equal [], missing
