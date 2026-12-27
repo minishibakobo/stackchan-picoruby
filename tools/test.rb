@@ -6,7 +6,7 @@ ROOT = File.expand_path("..", __dir__)
 $LOAD_PATH.unshift File.join(ROOT, "test"), File.join(ROOT, "lib")
 require "job_pool"
 
-TOTAL = /Total: success: (\d+)|^\d+ tests, (\d+) assertions/
+TOTAL = /Total: success: (\d+)|^\d+ tests, (\d+) assertions|^(\d+) cases agree/
 
 def picotest_jobs
   require "picotest/harness"
@@ -21,6 +21,10 @@ end
 
 def rigor_job
   JobPool::Job.new("rigor", -> { system(RbConfig.ruby, File.join(ROOT, "tools", "rigor.rb"), "rigor:check") })
+end
+
+def theorems_job
+  JobPool::Job.new("theorems", -> { system(RbConfig.ruby, File.join(ROOT, "tools", "theorems.rb"), "theorems:check") })
 end
 
 def run_all(jobs)
@@ -38,7 +42,7 @@ end
 
 task "test:all" do
   narrowed = ENV["SUITE"] || ENV["FILTER"]
-  run_all(narrowed ? picotest_jobs : [rigor_job, *host_jobs, *picotest_jobs])
+  run_all(narrowed ? picotest_jobs : [rigor_job, theorems_job, *host_jobs, *picotest_jobs])
 end
 
 task "picotest:run" do
