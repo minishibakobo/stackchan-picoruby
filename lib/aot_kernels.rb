@@ -16,6 +16,8 @@ module AotKernels
 
   def c_mrbgem_dir(root) = File.join(aot_dir(root), "c-mrbgem")
 
+  def multicore_dir(root) = File.join(aot_dir(root), "picoruby-multicore")
+
   def spinel(root) = File.join(aot_dir(root), "spinel", "bin", "spinel")
 
   def kernel(root) = File.join(aot_dir(root), "#{LIB}.rb")

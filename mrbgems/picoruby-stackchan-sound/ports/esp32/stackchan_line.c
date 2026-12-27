@@ -14,14 +14,12 @@
 #include "../../include/stackchan_ear.h"
 #include "../../include/stackchan_ear_port.h"
 #include "../../include/stackchan_line.h"
+#include "../../include/stackchan_tasks.h"
 
 #define BCLK_PIN        GPIO_NUM_34
 #define WS_PIN          GPIO_NUM_33
 #define SPEAKER_PIN     GPIO_NUM_13
 #define MICROPHONE_PIN  GPIO_NUM_14
-#define EAR_CORE        1
-#define EAR_PRIORITY    (tskIDLE_PRIORITY + 3)
-#define EAR_STACK_BYTES 6144
 #define BLOCK_US        5000
 #define PIECE           128
 #define FULL_WAIT_MS    10
@@ -29,7 +27,6 @@
 static stackchan_duplex_t duplex;
 static stackchan_dma_clock_t sent_clock, received_clock;
 static i2s_chan_handle_t speaker, microphone;
-static TaskHandle_t ear;
 static SemaphoreHandle_t opened;
 static int16_t *line_mic, *line_reference;
 static int mclk, isr_core = -1;
@@ -51,11 +48,9 @@ on_received(i2s_chan_handle_t handle, i2s_event_data_t *event, void *context)
 {
   (void)handle;
   (void)context;
-  BaseType_t woken = pdFALSE;
   stackchan_duplex_on_recv(&duplex, event->dma_buf,
                            stackchan_dma_clock_elapsed(&received_clock, event->dma_buf, esp_timer_get_time(), BLOCK_US));
-  if (stackchan_duplex_ready(&duplex) >= STACKCHAN_EAR_LINE_FRAMES) vTaskNotifyGiveFromISR(ear, &woken);
-  return woken == pdTRUE;
+  return stackchan_duplex_ready(&duplex) >= STACKCHAN_EAR_LINE_FRAMES && stackchan_tasks_wake_ear_from_isr();
 }
 
 static bool
@@ -78,18 +73,17 @@ open_i2s(void)
       && i2s_channel_enable(speaker) == ESP_OK;
 }
 
-static void
-ear_main(void *context)
+static bool
+hear(void)
 {
-  (void)context;
-  is_open = open_i2s();
-  xSemaphoreGive(opened);
-  if (!is_open) vTaskDelete(NULL);
-  for (;;) {
-    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-    while (stackchan_duplex_read(&duplex, line_mic, line_reference, STACKCHAN_EAR_LINE_FRAMES))
-      stackchan_ear_chunk(line_mic, line_reference);
+  if (!is_open) {
+    is_open = open_i2s();
+    xSemaphoreGive(opened);
+    return is_open;
   }
+  while (stackchan_duplex_read(&duplex, line_mic, line_reference, STACKCHAN_EAR_LINE_FRAMES))
+    stackchan_ear_chunk(line_mic, line_reference);
+  return true;
 }
 
 bool
@@ -105,7 +99,7 @@ stackchan_line_open(int mclk_pin)
   if (!rings || !line_mic || !line_reference || !opened) return false;
   mclk = mclk_pin;
   stackchan_duplex_init(&duplex, rings, rings + STACKCHAN_DUPLEX_RING_SAMPLES, rings + 2 * STACKCHAN_DUPLEX_RING_SAMPLES, 0);
-  if (xTaskCreatePinnedToCore(ear_main, "ear", EAR_STACK_BYTES, NULL, EAR_PRIORITY, &ear, EAR_CORE) != pdPASS) return false;
+  if (!stackchan_tasks_start_ear(hear)) return false;
   xSemaphoreTake(opened, portMAX_DELAY);
   return is_open;
 }
@@ -204,6 +198,6 @@ stackchan_ear_port_line(char *out, size_t room)
   stackchan_duplex_counts(&duplex, &counts);
   snprintf(out, room, "isr_core:%d,skip:%d,resync:%d,starved:%d,ear_drop:%d,ear_stack:%d,internal_least:%d", isr_core,
            (int)counts.skip, (int)counts.resync, (int)counts.starved, (int)counts.ear_drop,
-           ear ? (int)uxTaskGetStackHighWaterMark(ear) : 0,
+           stackchan_tasks_ear_stack_free(),
            (int)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
 }

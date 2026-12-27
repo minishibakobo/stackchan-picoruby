@@ -495,7 +495,7 @@ class AcceptanceTest < Test::Unit::TestCase
   end
 
   def test_firmware_inputs_covers_exactly_what_the_aot_build_reads
-    assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
+    assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
                    tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan_logic mrbgems/picoruby-stackchan-sound
                    mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig build_config/memory.sdkconfig lib/external_bss.rb], Acceptance::Runner::FIRMWARE_INPUTS
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot"

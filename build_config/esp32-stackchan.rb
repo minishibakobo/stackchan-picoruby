@@ -65,6 +65,7 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.gem(gemdir: File.expand_path('../build/aot/gems/picoruby-stackchan_aot', __dir__)) { |spec| ExternalBss.move(spec) }
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-protocol', __dir__)
   conf.gem core: 'picoruby-i2s'
+  conf.gem(gemdir: File.expand_path('../build/aot/picoruby-multicore', __dir__)) { |spec| spec.no_kernels }
   conf.gem(gemdir: File.expand_path('../mrbgems/picoruby-stackchan_logic', __dir__)) { |spec| ExternalBss.move(spec) }
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-sound', __dir__)
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-camera', __dir__)

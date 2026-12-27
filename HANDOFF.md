@@ -28,6 +28,8 @@ branches, not merged into those repositories' `main`:
 | picoruby-ili9342 | minishibakobo/picoruby-ili9342 | `claude/latest-deps` |
 | picoruby-py32-io-expander | minishibakobo/picoruby-py32-io-expander | `main` |
 | picoruby-scservo | minishibakobo/picoruby-scservo | `main` |
+| picoruby-multicore | minishibakobo/picoruby-multicore | `claude/sleepy-hamilton-7z5dp1` (`aot/multicore.pin`: `claude/spinel-2026.12.22.1` + tasks that keep running on a core, and a lock); not in its `main` |
+| picoruby-msgpack | minishibakobo/picoruby-msgpack | `main` (picoruby-multicore's dependency) |
 | picoruby-foundation-model | minishibakobo/picoruby-foundation-model | `main` (the Mac VM and the iOS VM) |
 | picoruby-vision | minishibakobo/picoruby-vision | `main` (the iOS VM only) |
 | spinel-mrbgem | minishibakobo/spinel-mrbgem | `claude/spinel-2026.12.22.1` (fe1ac1c, `aot/spinel-mrbgem.pin`) |
@@ -55,10 +57,14 @@ ear and the stream), and the ESP32-S3 in QEMU gives the bytes of the host. None 
 robot. In QEMU the ear's 32 ms of sound take 3.6 ms, nearly all of it the filters in C, a camera
 picture is made small in 20 ms, and the lock is held for 0.11 ms at most.
 
+The ear, voice and camera tasks and the lock between them are picoruby-multicore's
+(`multicore_task.h`). The commit before it made them with FreeRTOS here; if the tasks misbehave on
+the robot, revert the commit "The tasks on core 1 are picoruby-multicore's" alone and compare.
+
 Opened by hand in QEMU, beyond what the gate runs: I2S accepts the full-duplex settings, the ear task
-keeps 4904 of its 6144 bytes with no sound to work on, and a camera whose sensor does not answer fails,
+keeps 4844 of its 6144 bytes with no sound to work on, and a camera whose sensor does not answer fails,
 stops and starts again without losing internal RAM. With I2S, the ear, the echo canceller and the camera
-task opened, `internal_least` is 194 KB; that is without BLE and without the camera's frames. By the
+task opened, `internal_least` is 191 KB; that is without BLE and without the camera's frames. By the
 disassembly, the canceller needs at most about 1.6 KB of the ear task's stack.
 
 The Mac daemon and sidecar run from this checkout through
@@ -113,11 +119,6 @@ or in QEMU.
    - The iOS app on the iPhone 16e: Speak, `Play a file…`, Stop, Chat, Auto, Listen,
      Look, Watch.
 6. After an app write, `acceptance:app` and `acceptance:check` again.
-7. When `acceptance:check` passes, tasks that keep running on core 1 become a feature of
-   picoruby-multicore: making a task with its core and priority, the lock around spinel's Ruby
-   and the count of what it raised, none of which knows StackChan. The ear, stream and camera
-   tasks then move onto it, in commits of their own on this branch. picoruby-multicore is out
-   of the build until then.
 
 `claude/spinel-2026.12.22.1` of spinel-mrbgem stays off its `main` until a
 spinel release holds matz/spinel#17692. With 2026.12.22.1 its two rubicure

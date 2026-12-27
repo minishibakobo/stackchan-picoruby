@@ -148,7 +148,7 @@ namespace :picotest do
 end
 
 namespace :aot do
-  desc "Fetch spinel-mrbgem / spinel at their pins and build spinel (tools/aot/setup.sh)"
+  desc "Fetch spinel-mrbgem / spinel / picoruby-multicore at their pins and build spinel (tools/aot/setup.sh)"
   task :setup do
     sh File.expand_path("tools/aot/setup.sh", __dir__)
   end

@@ -1,8 +1,8 @@
-#include <setjmp.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
+#include "multicore_task.h"
 #include "../../mrbgems/picoruby-stackchan_logic/include/stackchan_desk.h"
 #include "../../mrbgems/picoruby-stackchan-camera/include/stackchan_camera.h"
 #include "../../mrbgems/picoruby-stackchan-camera/include/stackchan_camera_port.h"
@@ -13,16 +13,15 @@ static uint8_t photo[STACKCHAN_CAMERA_JPEG_BYTES + 1];
 static size_t photo_size = 5000;
 static uint8_t *kept[8];
 static size_t kept_size[8];
-static int kept_count, inits, deinits, takes, returns, spawns, sleeps_left, slept_ms, last_quality, stop_in_encode;
+static int kept_count, inits, deinits, takes, returns, spawns, slept_ms, last_quality, stop_in_encode;
 static bool take_fails;
 static const char *init_error;
-static void (*job)(void);
-static jmp_buf rest;
+static multicore_step_fn step;
 static int64_t now_us;
 
 static bool locked;
-void stackchan_desk_port_lock(void) { if (locked) exit(9); locked = true; }
-void stackchan_desk_port_unlock(void) { locked = false; }
+void MULTICORE_lock(multicore_lock_t *lock) { (void)lock; if (locked) exit(9); locked = true; }
+void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; locked = false; }
 void stackchan_ear_port_duck(int on) { (void)on; }
 void stackchan_ear_port_cut(void) {}
 
@@ -30,7 +29,7 @@ const char *stackchan_camera_port_init(void) { if (locked) exit(8); inits++; now
 void stackchan_camera_port_deinit(void) { deinits++; }
 void stackchan_camera_port_return(stackchan_camera_frame_t *frame) { (void)frame; returns++; }
 int64_t stackchan_camera_port_now_us(void) { return now_us; }
-int stackchan_camera_port_stack_free(void) { return 9000; }
+int MULTICORE_task_stack_free(multicore_task_t *task) { (void)task; return 9000; }
 void stackchan_camera_port_memory(int *internal_free, int *internal_least) { *internal_free = 120000; *internal_least = 110000; }
 
 bool
@@ -64,26 +63,25 @@ stackchan_camera_port_alloc(size_t bytes)
   return kept[kept_count++] = calloc(1, bytes);
 }
 
-bool
-stackchan_camera_port_spawn(void (*task)(void))
+int
+MULTICORE_task_start(multicore_task_t *task, const multicore_task_config_t *config)
 {
-  spawns++;
-  job = task;
-  return true;
-}
-
-void
-stackchan_camera_port_sleep_ms(int ms)
-{
-  slept_ms = ms;
-  if (--sleeps_left <= 0) longjmp(rest, 1);
+  if (!task->alive) spawns++;
+  task->alive = 1;
+  step = config->step;
+  return 0;
 }
 
 static void
 run(int sleeps)
 {
-  sleeps_left = sleeps;
-  if (!setjmp(rest)) job();
+  while (sleeps) {
+    const int32_t wait = step(NULL);
+    if (wait < 0) exit(7);
+    if (wait == 0) continue;
+    slept_ms = wait;
+    sleeps--;
+  }
 }
 
 static int

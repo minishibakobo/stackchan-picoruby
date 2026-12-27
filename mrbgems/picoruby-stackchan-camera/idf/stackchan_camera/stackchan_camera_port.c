@@ -1,25 +1,18 @@
 #include <string.h>
 
-#include "freertos/FreeRTOS.h"
-#include "freertos/task.h"
-#include "freertos/idf_additions.h"
 #include "esp_camera.h"
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 
 #include "stackchan_camera_port.h"
 
-#define CAMERA_CORE        1
-#define CAMERA_STACK_BYTES 16384
-#define SYSTEM_I2C_PORT    0
+#define SYSTEM_I2C_PORT 0
 
 typedef struct {
   uint8_t *out;
   size_t room;
   size_t size;
 } album_t;
-
-static void (*camera_job)(void) = NULL;
 
 const char *
 stackchan_camera_port_init(void)
@@ -101,37 +94,10 @@ stackchan_camera_port_alloc(size_t bytes)
   return heap_caps_calloc(1, bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
 }
 
-static void
-camera_main(void *arg)
-{
-  (void)arg;
-  camera_job();
-}
-
-bool
-stackchan_camera_port_spawn(void (*job)(void))
-{
-  camera_job = job;
-  return xTaskCreatePinnedToCoreWithCaps(camera_main, "camera", CAMERA_STACK_BYTES, NULL, tskIDLE_PRIORITY + 1, NULL,
-                                         CAMERA_CORE, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
-}
-
-void
-stackchan_camera_port_sleep_ms(int ms)
-{
-  vTaskDelay(pdMS_TO_TICKS(ms) + 1);
-}
-
 int64_t
 stackchan_camera_port_now_us(void)
 {
   return esp_timer_get_time();
-}
-
-int
-stackchan_camera_port_stack_free(void)
-{
-  return (int)uxTaskGetStackHighWaterMark(NULL);
 }
 
 void

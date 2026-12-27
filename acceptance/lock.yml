@@ -14,9 +14,11 @@ firmware:
     picoruby-ili9342: 24931a4a2a78c4745f288e3991148bf4c0b9c3d7    # claude/latest-deps
     picoruby-py32-io-expander: 8f8b3d3d9aab03ca4dac2b78004b36a0459366c9   # main
     picoruby-scservo: 36281109f3051b510634c6ae3f3d521d197e9064   # main
+    picoruby-msgpack: a2d3845b2a09a3994d43d1bbd03668490a797745   # main
   aot:                                                           # build/aot/<name>
     spinel-mrbgem: fe1ac1cc51ca05327521c1c7545b6ad200474edf      # claude/spinel-2026.12.22.1
     spinel: 955e161b4b8b7ddd0b366c81505caae6a6588631             # 2026.12.22.1 (matz/spinel, spinel-mrbgem's spinel.pin)
+    picoruby-multicore: ffb1623a8e00e673f00814f14a01b3ed02590334 # claude/sleepy-hamilton-7z5dp1
     c-mrbgem: e2127baf6dee6d5cde6e7e971ab4160b596ec50418daee7d4ab96dd83397a058 # claude/xcode-clang
   components:                                                    # vendor/R2P2-ESP32/dependencies.lock, components.espressif.com
     espressif/esp32-camera:

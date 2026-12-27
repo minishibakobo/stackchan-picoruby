@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "multicore_task.h"
 #include "spinel_mrbgem/stackchan_logic.h"
 #include "stackchan_desk.h"
 
@@ -9,12 +10,13 @@
 
 #define CELL       (STACKCHAN_CAMERA_WIDTH / STACKCHAN_CAMERA_THUMB_WIDTH)
 #define BAND_BYTES (STACKCHAN_CAMERA_WIDTH * 2 * CELL)
+#define STACK_BYTES 16384
 #define THUMBS     (2 * STACKCHAN_CAMERA_THUMB_BYTES)
 
 enum { REST, CLOSE, BRING_UP, LOOK };
 
 static uint8_t *thumbs, *jpeg;
-static bool spawned;
+static multicore_task_t task;
 
 static int
 ms_since(int64_t us)
@@ -92,24 +94,23 @@ look(void)
   stackchan_camera_port_return(&frame);
 }
 
-static void
-task(void)
+static int32_t
+step(void *context)
 {
-  for (;;) {
-    intptr_t step = REST, interval = STACKCHAN_CAMERA_INTERVAL_MS;
-    stackchan_desk_open(NULL);
-    stackchan_desk_close(stackchan_logic_StackchanLogic_camera_step(&step));
-    if (step == CLOSE) close_camera();
-    if (step == BRING_UP) bring_up();
-    if (step == REST) stackchan_camera_port_sleep_ms(STACKCHAN_CAMERA_IDLE_MS);
-    if (step != LOOK) continue;
-    look();
-    stackchan_desk_open(NULL);
-    stackchan_desk_close(stackchan_logic_StackchanLogic_camera_rested(stackchan_camera_port_stack_free()));
-    stackchan_desk_open(NULL);
-    stackchan_desk_close(stackchan_logic_StackchanLogic_camera_interval(&interval));
-    stackchan_camera_port_sleep_ms((int)interval);
-  }
+  (void)context;
+  intptr_t next = REST, interval = STACKCHAN_CAMERA_INTERVAL_MS;
+  stackchan_desk_open(NULL);
+  stackchan_desk_close(stackchan_logic_StackchanLogic_camera_step(&next));
+  if (next == CLOSE) close_camera();
+  if (next == BRING_UP) bring_up();
+  if (next == REST) return STACKCHAN_CAMERA_IDLE_MS;
+  if (next != LOOK) return 0;
+  look();
+  stackchan_desk_open(NULL);
+  stackchan_desk_close(stackchan_logic_StackchanLogic_camera_rested(MULTICORE_task_stack_free(&task)));
+  stackchan_desk_open(NULL);
+  stackchan_desk_close(stackchan_logic_StackchanLogic_camera_interval(&interval));
+  return (int32_t)interval;
 }
 
 static bool
@@ -123,6 +124,9 @@ refuse(const char *why)
 bool
 stackchan_camera_start(int interval_ms)
 {
+  static const multicore_task_config_t config = {
+    .name = "camera", .step = step, .core = 1, .priority = 1, .stack_bytes = STACK_BYTES, .stack_in_psram = true,
+  };
   bool needed = false;
   stackchan_desk_open(NULL);
   stackchan_desk_close(stackchan_logic_StackchanLogic_camera_needs_start(interval_ms, &needed));
@@ -130,8 +134,7 @@ stackchan_camera_start(int interval_ms)
   if (!thumbs) thumbs = stackchan_camera_port_alloc(THUMBS);
   if (!jpeg) jpeg = stackchan_camera_port_alloc(STACKCHAN_CAMERA_JPEG_BYTES);
   if (!thumbs || !jpeg) return refuse("memory");
-  if (!spawned) spawned = stackchan_camera_port_spawn(task);
-  if (!spawned) return refuse("task");
+  if (MULTICORE_task_start(&task, &config) != 0) return refuse("task");
   stackchan_desk_open(NULL);
   stackchan_desk_close(stackchan_logic_StackchanLogic_camera_start());
   return true;

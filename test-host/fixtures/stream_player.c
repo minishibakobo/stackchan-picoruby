@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+#include "multicore_task.h"
 #include "../../mrbgems/picoruby-stackchan_logic/include/stackchan_desk.h"
 #include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_stream.h"
 #include "../../mrbgems/picoruby-stackchan-sound/engine/overlay/src/stackchan_voice_port.h"
@@ -10,8 +11,8 @@ static int size, sent, chunk, every, finish, stop_at, cut_at, blocks, finishes;
 static void (*job)(void);
 
 static bool locked;
-void stackchan_desk_port_lock(void) { if (locked) exit(9); locked = true; }
-void stackchan_desk_port_unlock(void) { locked = false; }
+void MULTICORE_lock(multicore_lock_t *lock) { (void)lock; if (locked) exit(9); locked = true; }
+void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; locked = false; }
 void stackchan_ear_port_duck(int on) { (void)on; }
 void stackchan_ear_port_cut(void) {}
 

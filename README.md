@@ -73,8 +73,9 @@ default config names no StackChan gem. Three hardware-driver mrbgems (LCD,
 PY32 I/O expander, servo) are separate `minishibakobo/picoruby-*` repos that config
 fetches straight from GitHub (`conf.gem github:`) — no local clone or
 vendoring needed for those. The BLE frame protocol gem
-(`mrbgems/picoruby-stackchan-protocol`) and the AOT kernels go in as gem
-dirs; R2P2-ESP32 compiles every listed gem's `ports/esp32` sources.
+(`mrbgems/picoruby-stackchan-protocol`), the AOT kernels and
+picoruby-multicore go in as gem dirs; R2P2-ESP32 compiles every listed gem's
+`ports/esp32` sources, multicore's among them.
 
 The robot's behaviour is one DSL file; the engine gem does everything else:
 
@@ -643,6 +644,8 @@ and build_configs each time.
 | [minishibakobo/picoruby-vision](https://github.com/minishibakobo/picoruby-vision) | Apple Vision faces and text, from the iPhone's front camera and from the robot's photos | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `bin/picorake vendor:vision:setup` for iOS |
 | [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Compiles the AOT kernels and picoruby-stackchan_logic into gems | `aot/spinel-mrbgem.pin` (`bin/picorake aot:setup`) |
 | [matz/spinel](https://github.com/matz/spinel) | Ruby-to-C compiler behind the AOT kernels | spinel-mrbgem's `spinel.pin` |
+| [minishibakobo/picoruby-multicore](https://github.com/minishibakobo/picoruby-multicore) | The ear, voice and camera tasks on core 1, and the lock between them | `aot/multicore.pin`, sha in `acceptance/lock.yml` |
+| [minishibakobo/picoruby-msgpack](https://github.com/minishibakobo/picoruby-msgpack) | picoruby-multicore's dependency | picoruby-multicore's `mrbgem.rake`, sha in `acceptance/lock.yml` |
 | [minishibakobo/c-mrbgem](https://github.com/minishibakobo/c-mrbgem) | Wraps the two C and C++ libraries of the robot's voice as a gem | `aot/c-mrbgem.pin`, sha in `acceptance/lock.yml` |
 | [kyoro/kana-c-mini](https://github.com/kyoro/kana-c-mini) | Japanese text to kana, for the robot's voice | `mrbgems/picoruby-stackchan-sound/engine/mrbgem.rake` |
 | [yossy79/Koyori-TTS-Nano](https://github.com/yossy79/Koyori-TTS-Nano) | Kana to speech, for the robot's voice | same mrbgem.rake |

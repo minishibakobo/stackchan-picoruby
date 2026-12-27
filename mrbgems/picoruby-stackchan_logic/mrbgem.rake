@@ -4,6 +4,7 @@ require 'spinel_mrbgem'
 MRuby::Gem::Specification.new('picoruby-stackchan_logic') do |spec|
   spec.license = 'MIT'
   spec.author  = 'bash0C7'
+  spec.add_dependency 'picoruby-multicore'
   spec.summary = 'What the StackChan ear, stream and camera tasks decide, in Ruby compiled by spinel'
 
   kernel = File.join(__dir__, 'kernel', 'stackchan_logic.rb')

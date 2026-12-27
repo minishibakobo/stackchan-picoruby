@@ -5,7 +5,7 @@ require 'open3'
 require_relative '../lib/aot_kernels'
 
 # The Ruby of picoruby-stackchan_logic, compiled by spinel for this machine, as a static
-# library in build/test-host. It is built again when the kernel or spinel's pin changes.
+# library in build/test-host. It is built again when the kernel or a pin of it changes.
 module LogicLibrary
   ROOT = File.expand_path('..', __dir__)
   GEM = File.join(ROOT, 'mrbgems/picoruby-stackchan_logic')
@@ -17,16 +17,16 @@ module LogicLibrary
 
   def cc_args
     build unless File.file?(LIBRARY) && File.read("#{LIBRARY}.stamp") == stamp
-    ["-I#{DIR}/gen/include", "-I#{GEM}/include", "#{GEM}/src/stackchan_desk.c", LIBRARY, '-lm', '-lpthread']
+    ["-I#{DIR}/gen/include", "-I#{GEM}/include", "-I#{AotKernels.multicore_dir(ROOT)}/include", "#{GEM}/src/stackchan_desk.c", LIBRARY, '-lm', '-lpthread']
   end
 
   def stamp
-    sources = Dir[File.join(KERNEL, '*.rb')].sort + [File.join(ROOT, 'aot/spinel-mrbgem.pin'), __FILE__]
+    sources = Dir[File.join(KERNEL, '*.rb')].sort + [File.join(ROOT, 'aot/spinel-mrbgem.pin'), File.join(ROOT, 'aot/multicore.pin'), __FILE__]
     Digest::SHA256.hexdigest(sources.map { |f| File.read(f) }.join("\0"))
   end
 
   def build
-    run(File.join(ROOT, 'tools/aot/setup.sh')) unless File.executable?(AotKernels.spinel(ROOT))
+    run(File.join(ROOT, 'tools/aot/setup.sh'))
     FileUtils.rm_rf(DIR)
     FileUtils.mkdir_p(File.join(DIR, 'obj'))
     lib = File.join(AotKernels.spinel_mrbgem_dir(ROOT), 'lib')

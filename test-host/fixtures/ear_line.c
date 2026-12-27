@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include "multicore_task.h"
 #include "../../mrbgems/picoruby-stackchan-sound/aec/include/stackchan_aec.h"
 #include "../../mrbgems/picoruby-stackchan-sound/engine/overlay/src/stackchan_voice_port.h"
 #include "../../mrbgems/picoruby-stackchan_logic/include/stackchan_desk.h"
@@ -22,8 +23,8 @@ bool stackchan_ear_port_sounding(void) { return sounding; }
 void stackchan_ear_port_duck(int on) { *(on ? &ducks : &releases) += 1; ducked = on; }
 void stackchan_ear_port_cut(void) { cuts++; sounding = 0; }
 void stackchan_ear_port_sleep_ms(int ms) { if (locked) exit(8); now_us += ms * 1000; }
-void stackchan_desk_port_lock(void) { if (locked) exit(9); locked = true; }
-void stackchan_desk_port_unlock(void) { locked = false; }
+void MULTICORE_lock(multicore_lock_t *lock) { (void)lock; if (locked) exit(9); locked = true; }
+void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; locked = false; }
 int64_t stackchan_ear_port_now_us(void) { return now_us += 7; }
 void stackchan_ear_port_line(char *out, size_t room) { snprintf(out, room, "isr_core:1"); }
 

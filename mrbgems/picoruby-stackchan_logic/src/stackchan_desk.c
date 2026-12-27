@@ -1,16 +1,18 @@
 #include <string.h>
 
+#include "multicore_task.h"
 #include "spinel_mrbgem/stackchan_logic.h"
 
 #include "../include/stackchan_desk.h"
 
+static multicore_lock_t lock;
 static uint8_t *desk;
 static int raises;
 
 void
 stackchan_desk_open(void *on_the_desk)
 {
-  stackchan_desk_port_lock();
+  MULTICORE_lock(&lock);
   stackchan_logic_init();
   desk = on_the_desk;
 }
@@ -20,7 +22,7 @@ stackchan_desk_close(int raised)
 {
   desk = NULL;
   if (raised) raises++;
-  stackchan_desk_port_unlock();
+  MULTICORE_unlock(&lock);
 }
 
 int

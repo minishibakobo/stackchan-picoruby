@@ -18,14 +18,15 @@ instance takes one call at a time.
 
 The ear, stream and camera tasks have another,
 `mrbgems/picoruby-stackchan_logic`, whose kernel is not here but in that gem. C tasks on core 1 call
-its typed entries directly, one at a time under a lock. The two run at the same
+its typed entries directly, one at a time under a lock; the tasks and
+the lock are picoruby-multicore's (`multicore_task.h`). The two run at the same
 time and share only libc: stdout among it, which the runtime writes without a
 lock on this board, so a kernel does not print.
 
 ## Build
 
 ```
-bin/picorake aot:setup       # spinel-mrbgem @ spinel-mrbgem.pin, spinel (matz/spinel) @ spinel-mrbgem's spinel.pin
+bin/picorake aot:setup       # spinel-mrbgem @ spinel-mrbgem.pin, spinel (matz/spinel) @ spinel-mrbgem's spinel.pin, picoruby-multicore @ multicore.pin
 bin/picorake aot:esp32       # build/aot/stackchan_aot.rb and build/aot/gems/picoruby-stackchan_aot
 bin/picorake aot:host        # host VM with the kernels -> build/host-aot
 ```
