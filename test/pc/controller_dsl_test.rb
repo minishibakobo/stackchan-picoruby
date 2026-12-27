@@ -256,6 +256,13 @@ class ControllerDslTest < Picotest::Test
     assert_equal ["OK face=joy"], @lines
   end
 
+  def test_an_action_sent_from_the_bridge_waits_where_the_scheduler_can_switch_tasks
+    @app = wire(app, radio: PassingRadio.new)
+    @app.__send__(:face, "joy")
+    @app.__send__(:calibrate, "begin")
+    assert_equal ["OK face=joy", "OK calibrate begin"], @lines
+  end
+
   def test_send_of_an_action_prints_busy
     @radio.advertising = false
     @app.__send__(:face, "joy")

@@ -25,8 +25,8 @@ helper does this.
 | `bin/picorake rigor:setup` | Install the tool gemset. Idempotent; the other tasks depend on it. |
 | `bin/picorake rigor:mcp` | Run rigor's MCP server over stdio. `.mcp.json` starts it as `rigor`, so a Claude Code session in this repo can call `rigor_type_of`, `rigor_check` and the other tools. The setup it runs first writes to stderr, so stdout carries only the protocol. |
 
-rigor needs Ruby 4.0, and `firmware.yml` builds inside `espressif/idf:v5.5.7`, whose apt Ruby is 3.2, so
-that workflow calls `bin/picorake picotest:run` and `test:host`. No CI job runs rigor.
+rigor runs on Ruby 4.0 alone, so the tasks of this repo do too; only the PicoRuby builds take the Ruby of
+`build_config/picoruby-build.ruby`. `firmware.yml` installs both.
 
 ## The snapshot
 

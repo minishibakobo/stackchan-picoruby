@@ -13,12 +13,10 @@ RIGOR_CMD      = [File.join(RIGOR_ROOT, "bin", "rigor"), "_#{RIGOR_VERSION}_"]
 RIGOR_ENV      = { "GEM_HOME" => RIGOR_ROOT, "GEM_PATH" => RIGOR_ROOT }
 RIGOR_SNAPSHOT = File.expand_path("rigor.baseline.json", ROOT)
 
-# rigor runs on its own gemset, so it must not inherit this script's bundler
 def unbundled(&blk)
   defined?(Bundler) ? Bundler.with_unbundled_env(&blk) : blk.call
 end
 
-# rigor reports source diagnostics with an absolute path while config-level
 def rigor_relativize(path) = path.delete_prefix("#{ROOT}/")
 def rigor_absolutize(path) = path.end_with?(".rb") ? File.join(ROOT, path) : path
 

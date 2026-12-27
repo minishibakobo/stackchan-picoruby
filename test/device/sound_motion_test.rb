@@ -71,6 +71,16 @@ class SoundMotionTest < Picotest::Test
     assert_equal [], @display.calls
   end
 
+  def test_the_loudest_sound_opens_the_mouth_all_the_way_on_a_cleared_band
+    face = StackChan::Robot::Face
+    @sound.sounding = true
+    @sound.sound_level = 100
+    @motion.tick(0)
+    band, mouth = @display.calls.select { |c| c.first == :draw_rect }.map(&:last)
+    assert_equal [face::MOUTH_BAND_X, face::MOUTH_BAND_Y, face::MOUTH_BAND_W, face::MOUTH_BAND_H, face::BACKGROUND_COLOR], band[0, 5]
+    assert_equal [face::MOUTH_CY - face::SURPRISED_MOUTH_HALF_H, face::SURPRISED_MOUTH_HALF_H * 2], [mouth[1], mouth[3]]
+  end
+
   def test_the_mouth_stays_inside_its_band
     face = StackChan::Robot::Face
     @sound.sounding = true

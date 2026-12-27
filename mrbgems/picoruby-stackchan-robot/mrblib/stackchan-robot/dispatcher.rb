@@ -46,7 +46,7 @@ module StackChan
         @current_face   = faces[:closed]
         @head_moves     = 0
         @heading        = 0
-        @robot_handle = Handle.new(dispatcher: self, display: display, led: led, head: head, speaker: speaker)
+        @robot_handle = Handle.new(dispatcher: self, display: display, led: led, speaker: speaker)
       end
 
       def handle(frame)

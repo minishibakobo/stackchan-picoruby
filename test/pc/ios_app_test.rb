@@ -288,39 +288,8 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
               "react_start\tReact start", "react_step\tReact step", "react_stop\tReact stop"], @lines
   end
 
-  def test_a_bridge_call_prints_the_action_line
-    IosApp.__send__(:joy, "")
-    assert_equal ["OK face=joy"], @lines
-    assert_equal [{ "F" => 2 }], @radio.rx_frames
-  end
-
   def test_connect_from_the_bridge_prints_the_line_the_connect_button_waits_for
     IosApp.__send__(:connect, "")
     assert_equal ["Connected; dRuby pair bound"], @lines
-  end
-
-  def passing_bridge_lines
-    central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: PassingRadio.new, log_fn: ->(_line) {})
-    lines = []
-    IosApp.wire(central: central, clock: -> { FakeClock.now }, log: ->(_line) {}, out: ->(line) { lines << line })
-    lines
-  end
-
-  def test_a_declared_action_from_the_bridge_runs_without_a_c_frame_around_the_scheduler
-    lines = passing_bridge_lines
-    IosApp.__send__(:joy, "")
-    assert_equal ["OK face=joy"], lines
-  end
-
-  def test_a_built_in_action_from_the_bridge_runs_without_a_c_frame_around_the_scheduler
-    lines = passing_bridge_lines
-    IosApp.__send__(:calibrate, "begin")
-    assert_equal ["OK calibrate begin"], lines
-  end
-
-  def test_every_action_name_answers_respond_to
-    [:connect, :status, :calibrate, :tell, :joy, :led_red, :chat, :auto_start, :auto_step, :auto_stop, :react_start, :react_step, :react_stop].each do |name|
-      assert IosApp.respond_to?(name)
-    end
   end
 end

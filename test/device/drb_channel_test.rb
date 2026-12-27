@@ -190,7 +190,7 @@ class DrbChannelTest < Picotest::Test
     subscribe
     lines = @remote.memory
     assert_equal 1, lines.size
-    assert_true lines[0].start_with?("<memory:")
+    assert_true lines[0].start_with?("<memory:TOTAL:")
     assert_true lines[0].end_with?(">\n")
     assert_equal StackChan::Robot::Remote::Lines, @front.memory.class
   end

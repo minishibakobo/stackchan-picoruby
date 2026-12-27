@@ -1,7 +1,6 @@
 module StackchanEar
   def self.reset
     @opened = []
-    @opens = true
     @listening = false
     @settings = {}
     @blocks = ""
@@ -29,13 +28,9 @@ module StackchanEar
     @tape = bytes
   end
 
-  def self.break_line
-    @opens = false
-  end
-
   def self.open(mclk)
     @opened << mclk
-    @opens
+    @accepts
   end
 
   def self.start

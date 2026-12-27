@@ -87,8 +87,8 @@ class EarTest < Picotest::Test
     assert_equal "a" * 1980, @remote.hear_read
     assert_equal "b" * 132, @remote.hear_read
     assert_equal "", @remote.hear_read
-    StackchanEar.hears("c" * 1980)
-    assert_equal 1980, @remote.hear_read(4000).bytesize
+    StackchanEar.hears("c" * 3000)
+    assert_equal [1980, 132], [4000, 132].map { |room| @remote.hear_read(room).bytesize }
   end
 
   def test_an_ear_nobody_reads_for_a_minute_stops
@@ -100,6 +100,14 @@ class EarTest < Picotest::Test
     ticks(200)
     assert_false StackchanEar.listening?
     assert_equal [:start, :stop], @chip.calls
+  end
+
+  def test_reading_the_tape_keeps_the_ear_open_too
+    @remote.hear_open
+    ticks(50_000)
+    @remote.hear_tape(0)
+    ticks(50_000)
+    assert_true StackchanEar.listening?
   end
 
   def test_the_ear_stops_when_the_central_goes
@@ -194,6 +202,7 @@ class EarTest < Picotest::Test
     remote = robot.wire(display: @display, led: @led, stdout: nil).remote
     assert_equal false, remote.hear_open
     assert_equal "", remote.hear_read
+    assert_equal false, remote.hear_set("barge", 1)
     assert_equal ["?\n"], remote.hear
     remote.central_gone
   end

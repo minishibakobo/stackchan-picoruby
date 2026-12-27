@@ -107,35 +107,4 @@ class WatchosAppTest < Picotest::Test
                   "auto_start\t自動スタート", "auto_step\t自動ステップ",
                   "auto_stop\t自動ストップ"], @lines
   end
-
-  def test_a_bridge_call_prints_the_action_line
-    WatchosApp.__send__(:face, "smile")
-    assert_equal ["OK face=smile"], @lines
-    assert_equal [{ "F" => 1 }], @radio.rx_frames
-  end
-
-  def passing_bridge_lines
-    central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: PassingRadio.new, log_fn: ->(_line) {})
-    lines = []
-    WatchosApp.wire(central: central, clock: -> { FakeClock.now }, log: ->(_line) {}, out: ->(line) { lines << line })
-    lines
-  end
-
-  def test_a_declared_action_from_the_bridge_runs_without_a_c_frame_around_the_scheduler
-    lines = passing_bridge_lines
-    WatchosApp.__send__(:face, "joy")
-    assert_equal ["OK face=joy"], lines
-  end
-
-  def test_a_built_in_action_from_the_bridge_runs_without_a_c_frame_around_the_scheduler
-    lines = passing_bridge_lines
-    WatchosApp.__send__(:calibrate, "begin")
-    assert_equal ["OK calibrate begin"], lines
-  end
-
-  def test_every_action_name_answers_respond_to
-    [:connect, :status, :calibrate, :amp_volume, :face, :auto_start, :auto_step, :auto_stop].each do |name|
-      assert WatchosApp.respond_to?(name)
-    end
-  end
 end

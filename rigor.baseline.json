@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "success": false,
-  "error_count": 22,
+  "error_count": 23,
   "diagnostics": [
     {
       "path": ".rigor.dist.yml",
@@ -313,6 +313,19 @@
       "method_name": "index",
       "evidence_tier": "high",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
+    },
+    {
+      "path": "test-host/source_rules_test.rb",
+      "line": 42,
+      "column": 52,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `compile' for singleton(RubyVM::InstructionSequence)",
+      "receiver_type": "singleton(RubyVM::InstructionSequence)",
+      "method_name": "compile",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
     }
   ],
   "fail_on": "error"

@@ -96,6 +96,16 @@ class CameraTest < Picotest::Test
     assert_equal [0x58, [0x03, 0b10000010]], @i2c.writes.last
   end
 
+  def test_a_camera_that_went_off_takes_the_sensor_out_of_reset_again
+    @remote.camera_start
+    @remote.camera_stop
+    StackchanCamera.state = :off
+    tick
+    @i2c.writes.clear
+    assert_equal true, @remote.camera_start
+    assert_equal [[0x58, [0x03, 0b10000010]], [0x58, [0x03, 0b10000011]]], @i2c.writes
+  end
+
   def test_the_camera_stops_by_itself_30_s_after_the_last_request
     @remote.camera_start
     StackchanCamera.state = :on
@@ -206,6 +216,18 @@ class CameraTest < Picotest::Test
     assert_equal 1, @moved.size
     assert_true @moved[0][0] < -50
     assert_equal 64, @moved[0][1]
+  end
+
+  def test_pictures_are_compared_every_200_ms
+    @remote.camera_start
+    StackchanCamera.state = :on
+    StackchanCamera.thumbnail = STILL
+    tick
+    StackchanCamera.thumbnail = picture_with_a_square(2)
+    ticks(150)
+    assert_equal [], @moved
+    tick
+    assert_equal 1, @moved.size
   end
 
   def test_a_picture_that_only_gets_brighter_is_no_motion

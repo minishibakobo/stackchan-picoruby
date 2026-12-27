@@ -105,8 +105,7 @@ module StackChan
 
       def power_off
         port1(SENSOR_IN_RESET)
-        @running  = false
-        @stopping = false
+        @running = false
         @badge.off
       end
 

@@ -35,4 +35,5 @@ begin
 rescue => e
   $stderr.write("[stackchand] FATAL #{e.class}: #{e.message}\n")
   $stderr.flush
+  exit 1
 end

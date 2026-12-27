@@ -3,7 +3,7 @@ module StackChan
     class Handle
       attr_accessor :ticker, :remote
 
-      def initialize(dispatcher:, display:, led:, head: nil, speaker: nil)
+      def initialize(dispatcher:, display:, led:, speaker: nil)
         @dispatcher = dispatcher
         @display    = display
         @led        = led

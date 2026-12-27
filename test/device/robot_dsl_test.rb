@@ -244,6 +244,10 @@ class RobotDslTest < Picotest::Test
     assert_equal ["?\n"], wire(full_robot).remote.screen
   end
 
+  def test_on_motion_without_a_block_raises
+    assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_motion } }
+  end
+
   def test_on_tap_with_an_area_that_is_no_range_raises
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_tap(x: 5) { |_r| } } }
     assert_raise(ArgumentError) { StackChan.robot { |bot| base_faces(bot); bot.on_tap(y: "0..5") { |_r| } } }
