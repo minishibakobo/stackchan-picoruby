@@ -113,7 +113,7 @@ class QemuGateTest < Test::Unit::TestCase
     application.write(<<~RUBY)
       require 'spi'
       require 'gpio'
-      require 'stackchan-protocol'
+      require 'scservo'
 
       StackChan.robot do |bot|
         bot.face :neutral
@@ -129,11 +129,11 @@ class QemuGateTest < Test::Unit::TestCase
 
     require_idx = source.index("require 'spi'")
     require2_idx = source.index("require 'gpio'")
-    require3_idx = source.index("require 'stackchan-protocol'")
+    require3_idx = source.index("require 'scservo'")
     gem_idx = source.index("class GemHelper")
     stub_idx = source.index("class StackChan::Robot\n  def run\n  end\nend")
     app_idx = source.index("StackChan.robot do |bot|")
-    wire_idx = source.index("FrameParser")
+    wire_idx = source.index("StackChan::Robot::Voice.new")
     marker_idx = source.index('puts "QEMU_PROBE_OK"')
 
     [require_idx, require2_idx, require3_idx, gem_idx, stub_idx, app_idx, wire_idx, marker_idx].each do |idx|
@@ -221,11 +221,6 @@ class QemuGateTest < Test::Unit::TestCase
     assert_equal "require 'top_level'", requires_section
   ensure
     application.unlink
-  end
-
-  def test_probe_wire_round_trip_raises_unless_frame_parser_returns_expected_array
-    source = QemuGate.probe_source(application: fixture_with_no_requires, gem_sources: [])
-    assert_match(/raise .* unless StackchanProtocol::FrameParser\.new\.feed\("<F:1>\\n"\) == \[\{"F"=>"1"\}\]/, source)
   end
 
   def test_probe_source_compiles_for_a_small_fixture

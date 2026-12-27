@@ -3,7 +3,6 @@ module StackChan
     class Session
       interface _Central
         def send: () { (SendBuilder) -> void } -> untyped
-        def raw_send: (String frame) -> untyped
         def last_detail_frame: () -> String?
         def stream_open: (?String? text) -> bool
         def stream_push: (String bytes) -> Integer
@@ -66,12 +65,12 @@ module StackChan
         log: ^(String) -> void
       ) -> void
 
-      def face: (Stackchan::BLE::FrameCodec::face_name | String name) -> nil
+      def face: (SendBuilder::face_name | String name) -> nil
 
       def led: (
-        Stackchan::BLE::FrameCodec::side side,
+        SendBuilder::side side,
         SendBuilder::color_name color,
-        ?mode: Stackchan::BLE::FrameCodec::led_mode
+        ?mode: SendBuilder::led_mode
       ) -> nil
 
       def servo: (
@@ -85,7 +84,7 @@ module StackChan
       def torque: (bool on) -> nil
       def selftest: () -> String?
       def read_pos: () -> Calibration::position
-      def text: (String s, ?face: Symbol | Integer | nil) -> nil
+      def text: (String s) -> nil
       def stream: (?String? text) { (Integer at) -> String? } -> nil
       def tell: (String text) -> bool
       def play: (String path, ?String? title) -> String

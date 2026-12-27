@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "success": false,
-  "error_count": 23,
+  "error_count": 22,
   "diagnostics": [
     {
       "path": ".rigor.dist.yml",
@@ -144,18 +144,6 @@
       "method_name": "read_pos",
       "evidence_tier": "medium",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-def-return-type-mismatch"
-    },
-    {
-      "path": "mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol/frame_parser.rb",
-      "line": 36,
-      "column": 12,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `split' is undefined on NilClass",
-      "method_name": "split",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
     {
       "path": "test/device/drb_channel_test.rb",
@@ -327,16 +315,5 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     }
   ],
-  "stats": {
-    "target_files": 167,
-    "rbs_classes_total": 1197,
-    "rbs_classes_project_sig": 56,
-    "rbs_classes_bundled": 1141,
-    "rbs_attribution_available": true,
-    "gem_walk_classes": 0,
-    "gem_walk_gems": 0,
-    "wall_seconds": 16.12795417799998,
-    "peak_rss_bytes": 368885760
-  },
   "fail_on": "error"
 }

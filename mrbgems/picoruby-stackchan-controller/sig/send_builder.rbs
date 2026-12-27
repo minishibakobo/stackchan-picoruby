@@ -1,20 +1,23 @@
 module StackChan
   class Controller
     class SendBuilder
+      type face_name = :neutral | :smile | :joy | :surprised | :sad | :angry
+      type side = :left | :right | :both
+      type led_mode = :solid | :blink | :breathing | :off
       type color_name = :red | :green | :blue | :yellow | :cyan | :magenta | :white | :off
+      type frame = Hash[String, Integer | String]
 
+      FACES: Hash[face_name, Integer]
+      SIDES: Hash[side, String]
+      MODES: Hash[led_mode, String]
       LED_COLORS: Hash[color_name, Array[Integer]]
 
-      @frames: Hash[untyped, String]
+      @frames: Hash[untyped, frame]
 
       def initialize: () -> void
-      def face: (Stackchan::BLE::FrameCodec::face_name name) -> String
-
-      def led: (
-        color_name color,
-        ?side: Stackchan::BLE::FrameCodec::side,
-        ?mode: Stackchan::BLE::FrameCodec::led_mode
-      ) -> String
+      def face: (face_name name) -> frame
+      def text: (String s) -> frame
+      def led: (color_name color, ?side: side, ?mode: led_mode) -> frame
 
       def head: (
         ?yaw_left: Integer?,
@@ -22,12 +25,16 @@ module StackChan
         ?pitch_up: Integer?,
         ?time_ms: Integer?,
         ?velocity: Integer?
-      ) -> String
+      ) -> frame
 
-      def torque: (on: bool) -> String
-      def selftest: () -> String
-      def read_pos: () -> String
-      def to_frames: () -> Array[String]
+      def torque: (on: bool) -> frame
+      def selftest: () -> frame
+      def read_pos: () -> frame
+      def to_frames: () -> Array[frame]
+
+      private
+
+      def fetch: [V] (Hash[untyped, V] table, untyped key, String what) -> V
     end
   end
 end

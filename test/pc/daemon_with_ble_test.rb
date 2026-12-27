@@ -113,7 +113,7 @@ class DaemonWithBleTest < Picotest::Test
   def test_a_second_caller_starts_only_after_the_first_body_ends
     ble = InterleavingBle.new
     run_two_face_calls(build_daemon(ble), "joy", "sad")
-    assert_equal [[:start, "<F:2>\n"], [:end, "<F:2>\n"], [:drain], [:start, "<F:4>\n"], [:end, "<F:4>\n"]], ble.log
+    assert_equal [[:start, { "F" => 2 }], [:end, { "F" => 2 }], [:drain], [:start, { "F" => 4 }], [:end, { "F" => 4 }]], ble.log
   end
 
   def test_a_second_caller_is_parked_on_the_token_while_the_first_holds_it
@@ -134,9 +134,9 @@ class DaemonWithBleTest < Picotest::Test
   end
 
   def test_a_second_caller_starts_only_after_the_first_body_raises
-    ble = InterleavingBle.new(raise_on: "<F:2>\n")
+    ble = InterleavingBle.new(raise_on: { "F" => 2 })
     run_two_face_calls(build_daemon(ble), "joy", "sad")
-    assert_equal [[:start, "<F:2>\n"], [:raise, "<F:2>\n"], [:drain], [:start, "<F:4>\n"], [:end, "<F:4>\n"]], ble.log
+    assert_equal [[:start, { "F" => 2 }], [:raise, { "F" => 2 }], [:drain], [:start, { "F" => 4 }], [:end, { "F" => 4 }]], ble.log
   end
 
   def test_a_tick_waits_for_the_action_that_holds_the_token
@@ -148,7 +148,7 @@ class DaemonWithBleTest < Picotest::Test
     t2 = Task.new(name: "tick") { daemon.tick }
     t1.join
     t2.join
-    assert_equal [[:drain], [:start, "<F:2>\n"], [:end, "<F:2>\n"], [:drain]], ble.log
+    assert_equal [[:drain], [:start, { "F" => 2 }], [:end, { "F" => 2 }], [:drain]], ble.log
   end
 
   def test_a_raising_tick_is_logged_and_the_next_tick_still_runs

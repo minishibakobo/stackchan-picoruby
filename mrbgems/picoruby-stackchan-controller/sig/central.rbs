@@ -14,7 +14,7 @@ module StackChan
       end
 
       interface _Front
-        def command: (Hash[String, String] frame) -> Array[String]
+        def command: (SendBuilder::frame frame) -> Array[String]
         def touches: () -> Array[Link::touch]?
         def stream_open: (?String? text) -> bool
         def stream_push: (String bytes) -> Integer
@@ -41,7 +41,6 @@ module StackChan
       @connected: bool
       @last_detail_frame: String?
       @lost: bool
-      @parser: StackchanProtocol::FrameParser
 
       attr_reader last_detail_frame: String?
 
@@ -57,7 +56,6 @@ module StackChan
       def reset_link: () -> nil
       def connect: () -> self
       def send: () { (SendBuilder) -> void } -> self
-      def raw_send: (String frame) -> self
       def keepalive: () -> Array[Link::touch]?
       def stream_open: (?String? text) -> bool
       def stream_push: (String bytes) -> Integer
@@ -78,7 +76,7 @@ module StackChan
       def subscribe_tx: () -> void
       def settle: (Integer ms) -> void
       def handle_notification: (Integer handle, String? value) -> void
-      def command_frame: (String frame) -> void
+      def command: (SendBuilder::frame frame) -> void
       def remote_call: [T] () { () -> T } -> T
     end
   end

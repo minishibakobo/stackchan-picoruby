@@ -496,7 +496,7 @@ class AcceptanceTest < Test::Unit::TestCase
 
   def test_firmware_inputs_covers_exactly_what_the_aot_build_reads
     assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
-                   tools/aot mrbgems/picoruby-stackchan-protocol mrbgems/picoruby-stackchan_logic mrbgems/picoruby-stackchan-sound
+                   tools/aot mrbgems/picoruby-stackchan_logic mrbgems/picoruby-stackchan-sound
                    mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig build_config/memory.sdkconfig lib/external_bss.rb], Acceptance::Runner::FIRMWARE_INPUTS
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot"
     assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/README.md"
@@ -524,7 +524,7 @@ class AcceptanceTest < Test::Unit::TestCase
     reloaded(t).check
     @ops.dirty[ROOT] = " M apps/robot/app.rb\n"
     assert_raise_message(/local changes/) { reloaded(t).check }
-    @ops.dirty[ROOT] = " M mrbgems/picoruby-stackchan-protocol/mrblib/frame_parser.rb\n"
+    @ops.dirty[ROOT] = " M mrbgems/picoruby-stackchan_logic/kernel/ear.rb\n"
     assert_raise_message(/local changes/) { reloaded(t).upload_app }
   end
 

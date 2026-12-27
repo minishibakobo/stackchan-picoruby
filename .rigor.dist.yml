@@ -29,7 +29,6 @@ signature_paths:
   - mrbgems/picoruby-ft6336/sig
   - mrbgems/picoruby-es7210/sig
   - mrbgems/picoruby-stackchan-led/sig
-  - mrbgems/picoruby-stackchan-protocol/sig
   - mrbgems/picoruby-stackchan-controller/sig
   - mrbgems/picoruby-stackchan_logic/sig
 

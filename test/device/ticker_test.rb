@@ -143,14 +143,14 @@ class TickerTest < Picotest::Test
     assert_equal [[5, 6]], @remote.touches
   end
 
-  def test_a_raising_tap_handler_is_logged_and_the_next_tap_still_arrives
+  def test_a_tap_reaches_the_controller_even_when_its_handler_raises
     panel = FakePanel.new
     t = ticker(screen: screen(panel, [[0..5, nil, ->(_r, _x, _y) { raise IOError, "led" }]]))
     panel.next_tap = [5, 6]
     t.tick(0)
     panel.next_tap = [6, 6]
     t.tick(50)
-    assert_equal [[6, 6]], @remote.touches
+    assert_equal [[5, 6], [6, 6]], @remote.touches
   end
 
   def test_the_screen_reports_what_it_read_and_the_slowest_read
@@ -278,14 +278,11 @@ class TickerTest < Picotest::Test
     assert_equal [0], @remote.touches
   end
 
-  def test_a_raising_touch_handler_is_logged_and_skips_the_notify
+  def test_a_touch_reaches_the_controller_even_when_its_handler_raises
     t = ticker(touch_handlers: { 0 => ->(_r) { raise IOError, "led" } })
     @touch.next_zone = 0
     t.tick(1000)
-    assert_equal [], @remote.touches
-    @touch.next_zone = 0
-    t.tick(1050)
-    assert_equal [], @remote.touches
+    assert_equal [0], @remote.touches
   end
 
   def test_led_ticks_every_50ms_with_the_current_time
@@ -382,6 +379,7 @@ class TickerTest < Picotest::Test
   def test_blink_reopens_on_the_real_face_with_its_eyes
     t = ticker(periodic: [[5000, ->(r) { r.blink(150) }]])
     t.tick(0)
+    @dispatcher.show_face(:neutral)
     @display.calls.clear
     t.tick(5000)
     assert_equal [:draw_rect, :draw_rect, :draw_line, :draw_line], @display.calls.map(&:first)

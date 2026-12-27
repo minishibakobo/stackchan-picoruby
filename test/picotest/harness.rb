@@ -41,9 +41,6 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
   AOT_KERNELS = Dir[File.join(REPO_ROOT, "aot", "kernels", "*.rb")].sort
   DRB_MRBLIB = %w[drb.rb drb_message.rb drb_object.rb].map { |f| File.join(PICORUBY_ROOT, "mrbgems", "picoruby-drb", "mrblib", f) }
   DRB_BLE_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-drb-ble", "mrblib", "*.rb")].sort
-  PROTOCOL_GEM_DIR = File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-protocol")
-  PROTOCOL_MRBLIB = [File.join(PROTOCOL_GEM_DIR, "mrblib", "stackchan-protocol.rb"),
-                      *Dir[File.join(PROTOCOL_GEM_DIR, "mrblib", "stackchan-protocol", "*.rb")].sort]
   CONTROLLER_GEM_DIR = File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-controller")
   CONTROLLER_MRBLIB = [File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller.rb"),
                         *Dir[File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "*.rb")].sort]
@@ -57,13 +54,12 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
       cruby: lambda {
         load DEVICE_STUBS_RB
         DEVICE_GEM_MRBLIB.each { |f| load f }
-        PROTOCOL_MRBLIB.each { |f| require f }
         ROBOT_MRBLIB.each { |f| load f }
         require "face_golden_hash"
       },
       load_files: lambda {
         extract_robot_app(ROBOT_APP_RB, EXTRACTED_ROBOT_APP_RB)
-        [DEVICE_STUBS_RB, *DEVICE_GEM_MRBLIB, *DRB_MRBLIB, *DRB_BLE_MRBLIB, *PROTOCOL_MRBLIB, *ROBOT_MRBLIB, FACE_GOLDEN_HASH_RB, ROBOT_TABLES_RB, *AOT_KERNELS, *DEVICE_FAKES, SCSERVO_RB, EXTRACTED_ROBOT_APP_RB]
+        [DEVICE_STUBS_RB, *DEVICE_GEM_MRBLIB, *DRB_MRBLIB, *DRB_BLE_MRBLIB, *ROBOT_MRBLIB, FACE_GOLDEN_HASH_RB, ROBOT_TABLES_RB, *AOT_KERNELS, *DEVICE_FAKES, SCSERVO_RB, EXTRACTED_ROBOT_APP_RB]
       },
     },
     "pc" => {
@@ -71,7 +67,6 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
       cruby: lambda {
         load PC_STUBS_RB
         DEVICE_FAKES.each { |f| load f }
-        PROTOCOL_MRBLIB.each { |f| require f }
         ROBOT_MRBLIB.each { |f| load f }
         CONTROLLER_MRBLIB.each { |f| load f }
         load PC_FAKE_RADIO_RB if File.exist?(PC_FAKE_RADIO_RB)
@@ -79,7 +74,7 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
       },
       load_files: lambda {
         # Real picoruby-drb first: the stubs then replace the parts the daemon tests observe.
-        files = [*DRB_MRBLIB, PC_STUBS_RB, *DEVICE_FAKES, *PROTOCOL_MRBLIB, *ROBOT_MRBLIB, ROBOT_TABLES_RB,
+        files = [*DRB_MRBLIB, PC_STUBS_RB, *DEVICE_FAKES, *ROBOT_MRBLIB, ROBOT_TABLES_RB,
                  *CONTROLLER_MRBLIB, *DRB_BLE_MRBLIB]
         files << PC_FAKE_RADIO_RB if File.exist?(PC_FAKE_RADIO_RB)
         files << PC_PASSING_RADIO_RB
@@ -103,11 +98,6 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
     dir: File.join(REPO_ROOT, "mrbgems", "picoruby-drb-ble", "test"),
     cruby: lambda {},
     load_files: lambda { [*DRB_MRBLIB, *DRB_BLE_MRBLIB] },
-  }
-  SUITES["stackchan-protocol"] = {
-    dir: File.join(PROTOCOL_GEM_DIR, "test"),
-    cruby: lambda { PROTOCOL_MRBLIB.each { |f| load f } },
-    load_files: lambda { PROTOCOL_MRBLIB },
   }
   DEVICE_GEMS.each do |gem|
     mrblib = Dir[File.join(gem, "mrblib", "*.rb")].sort

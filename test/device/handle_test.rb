@@ -34,7 +34,7 @@ class HandleTest < Picotest::Test
   def test_an_unknown_face_is_false_and_draws_nothing
     assert_equal false, @r.face(:wink)
     assert_equal [], @display.calls
-    assert_equal 0, @disp.current_face.mouth
+    assert_equal :closed, @disp.current_face.eyes
   end
 
   def test_led_without_flash_animates_the_side_in_the_mode
@@ -113,6 +113,7 @@ class HandleTest < Picotest::Test
   def test_blink_reopens_after_closed_ms_on_the_ticker
     ticker = StackChan::Robot::Ticker.new(display: @display, led: @led, touch: nil, dispatcher: @disp,
                                           remote: nil)
+    @disp.show_face(:neutral)
     ticker.tick(1000)
     @r.blink(200)
     @display.calls.clear

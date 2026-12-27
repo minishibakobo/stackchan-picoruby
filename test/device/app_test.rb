@@ -153,8 +153,14 @@ class AppTest < Picotest::Test
     assert_equal [2], @wiring.remote.touches
   end
 
+  def awake
+    @wiring.dispatcher.show_face(:neutral)
+    @display.calls.clear
+    FaceGoldenHash::FACE_CASES[:neutral]
+  end
+
   def test_a_tap_on_the_eyes_closes_them_for_300_ms
-    neutral = FaceGoldenHash::FACE_CASES[:neutral]
+    neutral = awake
     @panel.next_zone = [110, 100]
     @wiring.ticker.tick(0)
     assert_equal dump_of { |d| neutral.redraw_eyes_closed(d) }, FaceGoldenHash.canonical_dump(@display.calls)
@@ -200,7 +206,7 @@ class AppTest < Picotest::Test
   end
 
   def test_blink_closes_at_5000_ms_and_reopens_150_ms_later
-    neutral = FaceGoldenHash::FACE_CASES[:neutral]
+    neutral = awake
     @wiring.ticker.tick(0)
     @wiring.ticker.tick(4999)
     assert_equal [], @display.calls
@@ -211,5 +217,13 @@ class AppTest < Picotest::Test
     assert_equal [], @display.calls
     @wiring.ticker.tick(5150)
     assert_equal dump_of { |d| neutral.redraw_eyes_open(d) }, FaceGoldenHash.canonical_dump(@display.calls)
+  end
+
+  def test_eyes_closed_since_the_boot_stay_closed_through_a_blink
+    @wiring.ticker.tick(0)
+    @wiring.ticker.tick(5000)
+    @wiring.ticker.tick(5150)
+    assert_true @display.calls.size > 0
+    assert_equal [], @display.calls.select { |c| c.first == :draw_ellipse }
   end
 end

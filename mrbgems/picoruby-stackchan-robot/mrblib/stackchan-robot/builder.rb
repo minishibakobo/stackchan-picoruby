@@ -2,7 +2,7 @@ module StackChan
   class Robot
     class Builder
       TOUCH_ZONES = { back: 0, right: 1, left: 2 }
-      ENGINE_FRAME_KEYS = %w[torque selftest read F L text YL YR PU T V M S R G B A]
+      ENGINE_FRAME_KEYS = %w[torque selftest read F L text YL YR PU T V M S R G B]
 
       def initialize(robot)
         @robot = robot

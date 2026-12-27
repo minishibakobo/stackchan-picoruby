@@ -38,6 +38,11 @@ class TextDispatchTest < Picotest::Test
     assert_equal("あ" * StackChan::Robot::Dispatcher::SUBTITLE_MAX_CHARS, txt.last[2])
   end
 
+  def test_a_line_break_is_drawn_as_a_space
+    @dispatcher.handle({ "text" => "a\nb\rc" })
+    assert_equal "a b c", @display.calls.find { |c| c.first == :draw_text }.last[2]
+  end
+
   def test_face_draw_clears_only_face_region_not_band
     StackChan::Robot::Face.new.draw(@display)
     assert_false(@display.calls.any? { |c| c.first == :fill })

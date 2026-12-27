@@ -94,9 +94,8 @@ module StackChan
         parsed
       end
 
-      def text(s, face: nil)
-        index = face.is_a?(Symbol) ? Stackchan::BLE::FrameCodec::FACE_INDICES.fetch(face) : face
-        @engine.linked { @central.raw_send(Stackchan::AI::FrameText.build(face_index: index, text: s)) }
+      def text(s)
+        @engine.linked { @central.send { |b| b.text(s) } }
         nil
       end
 

@@ -41,22 +41,22 @@ class IosAppTest < Picotest::Test
     assert_equal ok("OK face=surprised"), @daemon.act("surprised", "")
     assert_equal ok("OK face=sad"), @daemon.act("sad", "")
     assert_equal ok("OK face=angry"), @daemon.act("angry", "")
-    assert_equal ["<F:0>\n", "<F:1>\n", "<F:2>\n", "<F:3>\n", "<F:4>\n", "<F:5>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 0 }, { "F" => 1 }, { "F" => 2 }, { "F" => 3 }, { "F" => 4 }, { "F" => 5 }], @radio.rx_frames
   end
 
   def test_each_led_button_sends_its_colour_solid_on_both_sides
-    frames = { "red" => "R:255,G:0,B:0", "green" => "R:0,G:255,B:0", "blue" => "R:0,G:0,B:255",
-               "yellow" => "R:255,G:255,B:0", "cyan" => "R:0,G:255,B:255", "magenta" => "R:255,G:0,B:255",
-               "white" => "R:255,G:255,B:255" }
+    frames = { "red" => [255, 0, 0], "green" => [0, 255, 0], "blue" => [0, 0, 255],
+               "yellow" => [255, 255, 0], "cyan" => [0, 255, 255], "magenta" => [255, 0, 255],
+               "white" => [255, 255, 255] }
     frames.each do |color, rgb|
       assert_equal ok("OK led=both/#{color}/solid"), @daemon.act("led_#{color}", "")
     end
-    assert_equal frames.values.map { |rgb| "<L:1,#{rgb},S:B,M:s>\n" }, @radio.rx_frames
+    assert_equal frames.values.map { |rgb| { "L" => 1, "R" => rgb[0], "G" => rgb[1], "B" => rgb[2], "S" => "B", "M" => "s" } }, @radio.rx_frames
   end
 
   def test_led_off_button_turns_both_sides_off
     assert_equal ok("OK led=both/off/off"), @daemon.act("led_off", "")
-    assert_equal ["<L:1,R:0,G:0,B:0,S:B,M:o>\n"], @radio.rx_frames
+    assert_equal [{ "L" => 1, "R" => 0, "G" => 0, "B" => 0, "S" => "B", "M" => "o" }], @radio.rx_frames
   end
 
   def test_no_button_answers_an_error_to_the_default_speech_sentence
@@ -101,7 +101,7 @@ class IosAppTest < Picotest::Test
   def test_chat_has_the_robot_speak_the_reply_itself
     FoundationModel::Session.choice = { "say" => "やっほー", "face" => "smile" }
     assert_equal ok("reply=やっほー"), @daemon.act("chat", "元気？")
-    assert_equal ["<F:1>\n", "<text:やっほー>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 1 }, { "text" => "やっほー" }], @radio.rx_frames
     assert_equal ["やっほー"], StackchanVoice.said
     assert_equal [], StackchanStream.played
     assert_equal [["元気？", 10_000]], FoundationModel::Session.prompts
@@ -133,7 +133,7 @@ class IosAppTest < Picotest::Test
     File.open(sound, "wb") { |f| f.write(clip) }
     assert_equal ok("OK play=わたしの 曲"), @daemon.act("play", "#{sound} わたしの 曲")
     assert_equal FakeRobotRadio.streamed(clip), StackchanStream.played
-    assert_equal ["<text:わたしの 曲>\n"], @radio.rx_frames
+    assert_equal [{ "text" => "わたしの 曲" }], @radio.rx_frames
   end
 
   def test_stop_ends_what_plays
@@ -144,14 +144,14 @@ class IosAppTest < Picotest::Test
 
   def test_auto_start_turns_the_torque_on_and_shows_neutral
     assert_equal ok("auto start"), @daemon.act("auto_start", "")
-    assert_equal ["<torque:on>\n", "<F:0>\n"], @radio.rx_frames
+    assert_equal [{ "torque" => "on" }, { "F" => 0 }], @radio.rx_frames
   end
 
   def test_the_first_auto_step_lights_shows_a_face_and_moves_the_head
     @daemon.act("auto_start", "")
     @radio.rx_frames.clear
     assert_equal ok(["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"]), @daemon.act("auto_step", "")
-    assert_equal ["<L:1,R:255,G:0,B:0,S:R,M:s>\n", "<L:1,R:0,G:0,B:255,S:L,M:s>\n", "<F:1>\n", "<YL:40,PU:10,T:600>\n"],
+    assert_equal [{ "L" => 1, "R" => 255, "G" => 0, "B" => 0, "S" => "R", "M" => "s" }, { "L" => 1, "R" => 0, "G" => 0, "B" => 255, "S" => "L", "M" => "s" }, { "F" => 1 }, { "YL" => 40, "PU" => 10, "T" => 600 }],
                  @radio.rx_frames
   end
 
@@ -169,8 +169,8 @@ class IosAppTest < Picotest::Test
     assert_equal "auto chat=来てくれた人にあいさつして", results[4][0]
     assert_equal ["auto ai face=joy", "auto say=こんにちは！"], results[5][0, 2]
     assert_equal [["今の状況:\n- 今の表情: sad\n\n問いかけ: 来てくれた人にあいさつして", 10_000]], FoundationModel::Session.prompts
-    shown = @radio.rx_frames.rindex("<F:1>\n")
-    assert_equal "<F:2>\n", @radio.rx_frames[shown + 1]
+    shown = @radio.rx_frames.rindex({ "F" => 1 })
+    assert_equal({ "F" => 2 }, @radio.rx_frames[shown + 1])
     assert_equal ["こんにちは！"], StackchanVoice.said
     assert_equal [], StackchanStream.played
   end
@@ -233,7 +233,7 @@ class IosAppTest < Picotest::Test
 
   def test_auto_stop_shows_neutral_and_turns_the_leds_off
     assert_equal ok("auto stop"), @daemon.act("auto_stop", "")
-    assert_equal ["<F:0>\n", "<L:1,R:0,G:0,B:0,S:B,M:o>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 0 }, { "L" => 1, "R" => 0, "G" => 0, "B" => 0, "S" => "B", "M" => "o" }], @radio.rx_frames
   end
 
   def test_head_buttons
@@ -241,17 +241,17 @@ class IosAppTest < Picotest::Test
     assert_equal ok("OK head=center <YR_actual:0,PU_actual:0>"), @daemon.act("center", "")
     assert_equal ok("OK head=right <YR_actual:40,PU_actual:0>"), @daemon.act("right", "")
     assert_equal ok("OK head=up <YR_actual:40,PU_actual:29>"), @daemon.act("up", "")
-    assert_equal ["<YL:40,T:400>\n", "<YL:0,PU:0,T:400>\n", "<YR:40,T:400>\n", "<PU:30,T:400>\n"], @radio.rx_frames
+    assert_equal [{ "YL" => 40, "T" => 400 }, { "YL" => 0, "PU" => 0, "T" => 400 }, { "YR" => 40, "T" => 400 }, { "PU" => 30, "T" => 400 }], @radio.rx_frames
   end
 
   def test_subtitle_sends_the_whole_text
     assert_equal ok("OK subtitle=やあ ねえ"), @daemon.act("subtitle", "やあ ねえ")
-    assert_equal ["<text:やあ ねえ>\n"], @radio.rx_frames
+    assert_equal [{ "text" => "やあ ねえ" }], @radio.rx_frames
   end
 
   def test_selftest
     assert_equal ok("OK selftest detail=\"#{DETAIL}\\n\""), @daemon.act("selftest", "")
-    assert_equal ["<selftest:run>\n"], @radio.rx_frames
+    assert_equal [{ "selftest" => "run" }], @radio.rx_frames
   end
 
   def test_amp_volume_buttons_step_the_robot_amp_by_3_db
@@ -291,7 +291,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
   def test_a_bridge_call_prints_the_action_line
     IosApp.__send__(:joy, "")
     assert_equal ["OK face=joy"], @lines
-    assert_equal ["<F:2>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 2 }], @radio.rx_frames
   end
 
   def test_connect_from_the_bridge_prints_the_line_the_connect_button_waits_for

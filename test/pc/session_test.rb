@@ -143,7 +143,7 @@ class SessionTest < Picotest::Test
     face("neutral")
     @radio.touch(0)
     tick_until(FakeClock.now + 1_000)
-    assert_equal ["<F:0>\n", "<F:2>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 0 }, { "F" => 2 }], @radio.rx_frames
     assert_equal 1, token.size
   end
 
@@ -193,14 +193,14 @@ class SessionTest < Picotest::Test
     @daemon.on_reply { |_s, text| seen << [text, @radio.rx_frames.dup] }
     face("neutral")
     assert_equal "hello", chat("hi", speak: true)[:out]
-    assert_equal [["hello", ["<F:0>\n"]]], seen
-    assert_equal ["<F:0>\n", "<text:hello>\n"], @radio.rx_frames
+    assert_equal [["hello", [{ "F" => 0 }]]], seen
+    assert_equal [{ "F" => 0 }, { "text" => "hello" }], @radio.rx_frames
   end
 
   def test_chat_without_on_reply_sends_no_text_frame
     face("neutral")
     assert_equal "hello", chat("hi", speak: false)[:out]
-    assert_equal ["<F:0>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 0 }], @radio.rx_frames
   end
 
   def test_respond_runs_once_with_the_token_handed_back
@@ -337,7 +337,7 @@ class SessionTest < Picotest::Test
     build(radio: PlayLoggingRadio)
     face("neutral")
     play("hello")
-    assert_equal ["<F:0>\n", "stream_open", "<text:hello>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 0 }, "stream_open", { "text" => "hello" }], @radio.rx_frames
   end
 
   def test_a_handler_whose_link_is_replaced_while_it_waits_for_the_voice_stops_writing
@@ -357,7 +357,7 @@ class SessionTest < Picotest::Test
     t0 = FakeClock.now
     tick_until(t0 + 1_500)
     assert_equal 1, runs
-    assert_equal ["<F:0>\n", "<F:4>\n", "<F:2>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 0 }, { "F" => 4 }, { "F" => 2 }], @radio.rx_frames
     assert_equal [], @radio.writes_after_drop
     assert_equal 2, @radio.connect_and_discover_calls
     assert_true @logs.any? { |l| l.start_with?("every StackChan::Controller::LinkChanged") }

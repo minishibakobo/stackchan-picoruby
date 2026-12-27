@@ -143,7 +143,7 @@ class AutoDemoTest < Picotest::Test
   end
 
   def head_frames(frames)
-    frames.select { |f| f.start_with?("<Y") || f.start_with?("<PU") }
+    frames.select { |f| f.key?("YL") || f.key?("YR") || f.key?("PU") }
   end
 
   def servo_line(lines)
@@ -154,7 +154,7 @@ class AutoDemoTest < Picotest::Test
     result = nil
     frames = frames_of { result = out(:auto_start) }
     assert_equal "auto start", result
-    assert_equal ["<torque:on>\n", "<F:0>\n"], frames
+    assert_equal [{ "torque" => "on" }, { "F" => 0 }], frames
   end
 
   def test_a_step_sets_both_leds_then_the_face_then_moves_the_head
@@ -162,7 +162,7 @@ class AutoDemoTest < Picotest::Test
     result = nil
     frames = frames_of { result = step }
     assert_equal ["auto led=red/blue/solid face=smile", "auto servo=yaw_left=40 pitch_up=10"], result
-    assert_equal ["<L:1,R:255,G:0,B:0,S:R,M:s>\n", "<L:1,R:0,G:0,B:255,S:L,M:s>\n", "<F:1>\n", "<YL:40,PU:10,T:600>\n"], frames
+    assert_equal [{ "L" => 1, "R" => 255, "G" => 0, "B" => 0, "S" => "R", "M" => "s" }, { "L" => 1, "R" => 0, "G" => 0, "B" => 255, "S" => "L", "M" => "s" }, { "F" => 1 }, { "YL" => 40, "PU" => 10, "T" => 600 }], frames
   end
 
   def test_the_head_moves_only_after_the_move_and_the_rest_have_passed
@@ -220,7 +220,7 @@ class AutoDemoTest < Picotest::Test
     result = nil
     frames = frames_of { result = step }
     assert_equal ["auto chat=ひとつめ", "auto led=green/yellow/blink face=joy", "auto servo=yaw_right=20"], result
-    assert_equal ["<YR:20,T:600>\n"], head_frames(frames)
+    assert_equal [{ "YR" => 20, "T" => 600 }], head_frames(frames)
   end
 
   def test_the_reply_comes_on_a_later_step_and_the_next_chat_waits_ai_every_steps_from_it
@@ -311,7 +311,7 @@ class AutoDemoTest < Picotest::Test
     result = nil
     frames = frames_of { result = out(:auto_stop) }
     assert_equal "auto stop", result
-    assert_equal ["<F:0>\n", "<L:1,R:0,G:0,B:0,S:B,M:o>\n"], frames
+    assert_equal [{ "F" => 0 }, { "L" => 1, "R" => 0, "G" => 0, "B" => 0, "S" => "B", "M" => "o" }], frames
   end
 
   def build_with_camera
@@ -360,7 +360,7 @@ class AutoDemoTest < Picotest::Test
     frames = frames_of { result = step }
     assert_equal [SEEN, GREET, "auto led=red/blue/solid face=neutral"], result[0, 3]
     assert_equal "auto servo=yaw_left=0 pitch_up=10", order(result[3])
-    assert_equal ["<YL:0,PU:10,T:600>\n"], head_frames(frames)
+    assert_equal [{ "YL" => 0, "PU" => 10, "T" => 600 }], head_frames(frames)
     assert_equal "auto say=いいね", step[1]
   end
 
@@ -463,7 +463,7 @@ class AutoDemoTest < Picotest::Test
     @camera.text = "Ruby"
     @camera.faces = [face(0.4).merge({ turn: -0.3 })]
     frames = frames_of { 3.times { step } }
-    assert_equal ["<YL:30,PU:10,T:600>\n"], head_frames(frames)
+    assert_equal [{ "YL" => 30, "PU" => 10, "T" => 600 }], head_frames(frames)
   end
 
   def test_text_wins_over_an_arriving_face
@@ -497,7 +497,7 @@ class AutoDemoTest < Picotest::Test
     result = nil
     frames = frames_of { result = step }
     assert_equal [WATCHING, "auto fixed=リハーサル後", read_prompt("リハーサル後")], result
-    assert_equal 1, frames.select { |f| f.include?("text:リハーサル後") }.size
+    assert_equal 1, frames.select { |f| f["text"] == "リハーサル後" }.size
   end
 
   def test_a_failed_or_empty_correction_keeps_the_text_as_read
@@ -535,7 +535,7 @@ class AutoDemoTest < Picotest::Test
     result = nil
     frames = frames_of { result = step }
     assert_equal ["auto expression=smile open:10 smile:6 brow:10 turn:0", "auto led=red/blue/solid face=smile"], result[0, 2]
-    assert_equal ["<F:1>\n"], frames.select { |f| f.start_with?("<F:") }
+    assert_equal [{ "F" => 1 }], frames.select { |f| f.key?("F") }
   end
 
   def test_without_a_face_in_view_the_camera_mode_only_watches
@@ -583,7 +583,7 @@ class AutoDemoTest < Picotest::Test
     result = nil
     frames = frames_of { result = step }
     assert_equal [SEEN, "auto ai face=joy", "auto say=いいね"], result
-    assert_equal ["<F:2>\n"], frames.select { |f| f.start_with?("<F:") }
+    assert_equal [{ "F" => 2 }], frames.select { |f| f.key?("F") }
     assert_equal [], head_frames(frames)
   end
 

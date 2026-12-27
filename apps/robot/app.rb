@@ -5,7 +5,6 @@ require 'machine'
 require 'uart'
 require 'ili9342'
 require 'py32-io-expander'
-require 'stackchan-protocol'
 require 'scservo'
 require 'ble'
 

@@ -241,7 +241,7 @@ class LoggingRemote < StackChan::Robot::Remote
   end
 
   def command(frame)
-    @log << Stackchan::BLE::FrameCodec.encode_pairs(frame)
+    @log << frame
     super
   end
 end

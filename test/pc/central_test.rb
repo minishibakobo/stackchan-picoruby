@@ -96,6 +96,6 @@ class CentralTest < Picotest::Test
 
   def test_not_connected_raises
     central = build_central(FakeRadio.new(services: gatt_services))
-    assert_raise(StackChan::Controller::ConnectionError) { central.raw_send("<F:2>\n") }
+    assert_raise(StackChan::Controller::ConnectionError) { central.send { |b| b.face(:joy) } }
   end
 end

@@ -39,7 +39,7 @@ module StackChan
         @faces          = faces
         @face_index     = face_index
         @frame_handlers = frame_handlers
-        @current_face   = faces[:neutral]
+        @current_face   = faces[:closed]
         @head_moves     = 0
         @heading        = 0
         @robot_handle = Handle.new(dispatcher: self, display: display, led: led, head: head, speaker: speaker)
@@ -82,7 +82,7 @@ module StackChan
 
       def draw_subtitle(text)
         return false unless text
-        text = text[0, SUBTITLE_MAX_CHARS]
+        text = text.tr("\r\n", "  ")[0, SUBTITLE_MAX_CHARS]
         @display.draw_rect(0, SUBTITLE_BAND_Y, 320, SUBTITLE_BAND_HEIGHT,
                            SUBTITLE_BG, fill: true)
         @display.draw_text(SUBTITLE_MARGIN_X, SUBTITLE_TEXT_Y, text,

@@ -41,12 +41,6 @@ class FakeBleClient
     self
   end
 
-  def raw_send(frame)
-    raise StackChan::Controller::ConnectionError, "not connected" unless @connected
-    write_frame(frame)
-    self
-  end
-
   def call_front(msg, args)
     raise StackChan::Controller::ConnectionError, "not connected" unless @connected
     $stderr.write("[fake_ble] remote #{msg} #{args.inspect}\n"); $stderr.flush
@@ -58,9 +52,9 @@ class FakeBleClient
   def write_frame(frame)
     $stderr.write("[fake_ble] write_frame #{frame.inspect}\n"); $stderr.flush
     @last_detail_frame =
-      if frame.start_with?("<read:")
+      if frame.key?("read")
         "<yaw_raw:0,pitch_raw:0>\n"
-      elsif frame.include?("YL:") || frame.include?("YR:") || frame.include?("PU:")
+      elsif frame.key?("YL") || frame.key?("YR") || frame.key?("PU")
         "<YL_actual:0,PU_actual:0>\n"
       else
         nil

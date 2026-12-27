@@ -95,12 +95,12 @@ class ControllerDslTest < Picotest::Test
 
   def test_an_action_writes_its_frames_and_answers_its_block_value
     assert_equal({ status: :ok, out: "OK face=joy", message: nil }, @app.act(:face, ["joy"]))
-    assert_equal ["<F:2>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 2 }], @radio.rx_frames
   end
 
   def test_an_action_name_given_as_a_string_is_the_same_action
     assert_equal :ok, @app.act("face", ["sad"])[:status]
-    assert_equal ["<F:4>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 4 }], @radio.rx_frames
   end
 
   def test_actions_lists_the_button_built_ins_then_the_declared_actions_in_order
@@ -252,7 +252,7 @@ class ControllerDslTest < Picotest::Test
   def test_send_of_an_action_name_prints_its_line_and_returns_the_result
     result = @app.__send__(:face, "joy")
     assert_equal :ok, result[:status]
-    assert_equal ["<F:2>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 2 }], @radio.rx_frames
     assert_equal ["OK face=joy"], @lines
   end
 
@@ -303,7 +303,7 @@ class ControllerDslTest < Picotest::Test
     settle
     assert_equal :DORMANT, task.status
     assert_nil task.value
-    assert_equal ["<F:2>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 2 }], @radio.rx_frames
   end
 
   class OrderRadio < FakeRobotRadio
@@ -492,7 +492,7 @@ class ControllerDslTest < Picotest::Test
     assert_equal :ok, @app.act(:calibrate, ["begin"])[:status]
     assert_equal({ yaw_raw: 482, pitch_raw: 633 }, @app.act(:calibrate, ["sample", "3"])[:out])
     assert_equal :ok, @app.act(:calibrate, ["end"])[:status]
-    assert_equal ["<torque:off>\n", "<read:pos>\n", "<read:pos>\n", "<read:pos>\n", "<torque:on>\n"], @radio.rx_frames
+    assert_equal [{ "torque" => "off" }, { "read" => "pos" }, { "read" => "pos" }, { "read" => "pos" }, { "torque" => "on" }], @radio.rx_frames
     assert_equal :error, @app.act(:calibrate, ["bogus"])[:status]
   end
 

@@ -60,6 +60,5 @@ MRuby::CrossBuild.new("watchos-stackchan-device") do |conf|
 
   conf.gem core: "picoruby-drb"
   conf.gem gemdir: File.expand_path("../mrbgems/picoruby-drb-ble", __dir__)
-  conf.gem gemdir: File.expand_path("../mrbgems/picoruby-stackchan-protocol", __dir__)
   conf.gem gemdir: File.expand_path("../mrbgems/picoruby-stackchan-controller", __dir__)
 end

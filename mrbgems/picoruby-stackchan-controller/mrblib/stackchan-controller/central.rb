@@ -24,7 +24,6 @@ module StackChan
         @connected          = false
         @last_detail_frame  = nil
         @lost               = false
-        @parser             = StackchanProtocol::FrameParser.new
       end
 
       def connected?
@@ -71,13 +70,7 @@ module StackChan
         raise ConnectionError, "not connected" unless @connected
         b = SendBuilder.new
         yield b
-        b.to_frames.each { |frame| command_frame(frame) }
-        self
-      end
-
-      def raw_send(frame)
-        raise ConnectionError, "not connected" unless @connected
-        command_frame(frame)
+        b.to_frames.each { |frame| command(frame) }
         self
       end
 
@@ -183,10 +176,8 @@ module StackChan
         @drb_inbox << value if handle == @drb_tx_handle
       end
 
-      def command_frame(frame)
-        @parser.reset
-        hash = @parser.feed(frame)[0] || {}
-        lines = remote_call { remote.command(hash) }
+      def command(frame)
+        lines = remote_call { remote.command(frame) }
         @last_detail_frame = lines[1]
         raise DeviceError, "device rejected #{frame.inspect}" if lines[0] == "?\n"
       end

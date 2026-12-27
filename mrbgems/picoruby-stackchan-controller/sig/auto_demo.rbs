@@ -1,7 +1,7 @@
 module StackChan
   class Controller
     class AutoDemo
-      type light = [SendBuilder::color_name, SendBuilder::color_name, Stackchan::BLE::FrameCodec::led_mode]
+      type light = [SendBuilder::color_name, SendBuilder::color_name, SendBuilder::led_mode]
       type pose = { ?yaw_left: Integer, ?yaw_right: Integer, ?pitch_up: Integer }
       type face_box = { x: Float, y: Float, width: Float, height: Float, ?mouth_open: Float, ?smile: Float, ?brow: Float, ?turn: Float }
       type snapshot = { state: String, faces: Array[face_box], text: String, seq: Integer }
@@ -29,9 +29,9 @@ module StackChan
       TURN_FULL: Float
       FACE_NAMES: Array[String]
 
-      def self.expression: (face_box face) -> Stackchan::BLE::FrameCodec::face_name
+      def self.expression: (face_box face) -> SendBuilder::face_name
 
-      @faces: Array[Stackchan::BLE::FrameCodec::face_name]
+      @faces: Array[SendBuilder::face_name]
       @lights: Array[light]
       @poses: Array[pose]
       @move_ms: Integer
@@ -62,7 +62,7 @@ module StackChan
       @chose: bool
 
       def initialize: (
-        faces: Array[Stackchan::BLE::FrameCodec::face_name],
+        faces: Array[SendBuilder::face_name],
         lights: Array[light],
         poses: Array[pose],
         ?move_ms: Integer,
