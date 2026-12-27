@@ -3,6 +3,9 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#define STACKCHAN_ASK(desk, entry) \
+  (stackchan_desk_open(desk), stackchan_desk_close(stackchan_logic_StackchanLogic_##entry))
+
 #ifdef __cplusplus
 extern "C" {
 #endif

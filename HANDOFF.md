@@ -119,6 +119,32 @@ or in QEMU.
    - The iOS app on the iPhone 16e: Speak, `Play a file…`, Stop, Chat, Auto, Listen,
      Look, Watch.
 6. After an app write, `acceptance:app` and `acceptance:check` again.
+7. Write down what the next design is decided from, in the report's vault note:
+   - `remote hear` while the robot speaks and listens for ten minutes: `aec_us_max` (of the
+     32,000 us of a block), `ear_drop`, `starved`, `ear_stack`, `internal_least`.
+   - `remote stream` over a whole song: `late` and `gone`.
+   - the ten delays of `hear_probe`, and how far apart they are.
+
+   No command tells how idle core 1 is; `aec_us_max`, `ear_drop` and `late` stand in for it.
+
+### After the robot passes: is the sound a library?
+
+Much of `picoruby-stackchan-sound` knows nothing of StackChan. A first drawing of the line, not a
+decision:
+
+| Could be a gem of its own | Stays with StackChan |
+|---|---|
+| I2S both ways at 48 kHz, its rings, clock and filters (`stackchan_duplex.c`, `stackchan_dma_clock.h`, most of `stackchan_line.c`) | the pins, which `stackchan_line.c` has written in |
+| the echo canceller (`aec/`) | the text to speech (`engine/`) |
+| ADPCM, the search for the delay | what counts as speech and as an interruption, and what the robot does about it |
+| | the mouth and the LEDs that follow the loudness |
+
+Weigh the cohesion before cutting. The canceller needs the very samples that were played, so the
+output and the microphone belong together; the judgement of speech reads the canceller's result and
+turns the output down, so it leans on both sides of the line. `picoruby-stackchan_logic` holds the
+ear, the stream and the camera in one instance under one lock, and a cut through it costs about
+18 KB of PSRAM and a second lock. One user is little to draw an interface from: a second one, such as
+a Wi-Fi speaker at a higher rate, would show which settings it needs.
 
 `claude/spinel-2026.12.22.1` of spinel-mrbgem stays off its `main` until a
 spinel release holds matz/spinel#17692. With 2026.12.22.1 its two rubicure

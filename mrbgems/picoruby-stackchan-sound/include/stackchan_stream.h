@@ -3,11 +3,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-#define STACKCHAN_STREAM_RING   32768
-#define STACKCHAN_STREAM_AHEAD  4096
-#define STACKCHAN_STREAM_REFILL 2048
-#define STACKCHAN_STREAM_GONE_MS 5000
-
 #ifdef __cplusplus
 extern "C" {
 #endif

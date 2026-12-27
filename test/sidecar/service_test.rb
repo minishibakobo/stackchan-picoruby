@@ -62,6 +62,7 @@ class SidecarServiceTest < Picotest::Test
     end
     parts = [0, 4, 8, 12].map { |at| service.music(path, at, 4) }
     assert_equal [[50, -100], [150, -200], [250], []], parts.map { |part| part.unpack("s<*") }
+    assert_equal parts[0], StackchanSidecar::StubService.new.music(path, 0, 4)
   end
 
   def test_the_stub_replies_with_the_prompt_cut_to_19_characters

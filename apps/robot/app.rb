@@ -8,7 +8,6 @@ require 'py32-io-expander'
 require 'stackchan-protocol'
 require 'scservo'
 require 'ble'
-require 'i2s'
 
 StackChan.robot do |bot|
   bot.face :neutral

@@ -56,19 +56,16 @@ void
 stackchan_ear_chunk(const int16_t *mic, const int16_t *reference)
 {
   intptr_t turn = -1;
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_turn(&turn));
+  STACKCHAN_ASK(NULL, ear_turn(&turn));
   if (turn < 0) return;
   if (turn & FRESH) fresh_filters();
   stackchan_resample(&mic_down, mic, STACKCHAN_EAR_LINE_FRAMES, frames->mic);
   stackchan_resample(&reference_down, reference, STACKCHAN_EAR_LINE_FRAMES, frames->reference);
-  stackchan_desk_open(frames);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_before());
+  STACKCHAN_ASK(frames, ear_before());
   cancel_echo(turn & AEC);
   stackchan_resample(&half_down, frames->voice, FRAMES, frames->half);
   const bool sounding = stackchan_ear_port_sounding();
-  stackchan_desk_open(frames->voice);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_after(sounding));
+  STACKCHAN_ASK(frames->voice, ear_after(sounding));
 }
 
 bool
@@ -77,8 +74,7 @@ stackchan_ear_start(void)
   bool started = false;
   if (!frames) frames = stackchan_ear_port_alloc(sizeof *frames, true);
   if (!frames) return false;
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_start(&started));
+  STACKCHAN_ASK(NULL, ear_start(&started));
   return started;
 }
 
@@ -86,16 +82,14 @@ void
 stackchan_ear_stop(void)
 {
   bool stopped;
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_stop(&stopped));
+  STACKCHAN_ASK(NULL, ear_stop(&stopped));
 }
 
 bool
 stackchan_ear_listening(void)
 {
   bool answer = false;
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_listening(&answer));
+  STACKCHAN_ASK(NULL, ear_listening(&answer));
   return answer;
 }
 
@@ -103,8 +97,7 @@ size_t
 stackchan_ear_read(uint8_t *out, size_t room)
 {
   intptr_t bytes = 0;
-  stackchan_desk_open(out);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_read(room, &bytes));
+  STACKCHAN_ASK(out, ear_read(room, &bytes));
   return bytes;
 }
 
@@ -112,8 +105,7 @@ bool
 stackchan_ear_set(const char *name, int value)
 {
   bool answer = false;
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_set(name, strlen(name), value, &answer));
+  STACKCHAN_ASK(NULL, ear_set(name, strlen(name), value, &answer));
   return answer;
 }
 
@@ -121,8 +113,7 @@ bool
 stackchan_ear_record(int samples)
 {
   bool answer = false;
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_record(samples, &answer));
+  STACKCHAN_ASK(NULL, ear_record(samples, &answer));
   return answer;
 }
 
@@ -130,8 +121,7 @@ size_t
 stackchan_ear_tape(size_t at, uint8_t *out, size_t room)
 {
   intptr_t bytes = 0;
-  stackchan_desk_open(out);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_tape(at, room, &bytes));
+  STACKCHAN_ASK(out, ear_tape(at, room, &bytes));
   return bytes;
 }
 
@@ -139,8 +129,7 @@ static bool
 probe_heard(void)
 {
   bool heard = false;
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_probe_heard(&heard));
+  STACKCHAN_ASK(NULL, probe_heard(&heard));
   return heard;
 }
 
@@ -148,12 +137,10 @@ static void
 find_delay(void)
 {
   for (int lag = 0; lag <= STACKCHAN_EAR_LONGEST_DELAY; lag++) {
-    stackchan_desk_open(NULL);
-    stackchan_desk_close(stackchan_logic_StackchanLogic_probe_lag(lag));
+    STACKCHAN_ASK(NULL, probe_lag(lag));
     if (lag % 64 == 63) stackchan_ear_port_sleep_ms(1);
   }
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_probe_score());
+  STACKCHAN_ASK(NULL, probe_score());
 }
 
 static void
@@ -161,12 +148,10 @@ probe(void)
 {
   int16_t noise[NOISE_SAMPLES];
   bool recording = false;
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_probe_begin(&recording));
+  STACKCHAN_ASK(NULL, probe_begin(&recording));
   if (recording) {
     for (int sent = 0; sent < PROBE_NOISE; sent += NOISE_SAMPLES) {
-      stackchan_desk_open(noise);
-      stackchan_desk_close(stackchan_logic_StackchanLogic_probe_noise());
+      STACKCHAN_ASK(noise, probe_noise());
       if (!stackchan_voice_port_write(noise, NOISE_SAMPLES, 24000)) break;
     }
     stackchan_voice_port_finish();
@@ -177,8 +162,7 @@ probe(void)
     }
     if (probe_heard()) find_delay();
   }
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_probe_end());
+  STACKCHAN_ASK(NULL, probe_end());
 }
 
 bool
@@ -186,12 +170,10 @@ stackchan_ear_probe(void)
 {
   bool started = false;
   const bool sounding = stackchan_ear_port_sounding();
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_ear_probe(sounding, &started));
+  STACKCHAN_ASK(NULL, ear_probe(sounding, &started));
   if (!started) return false;
   if (stackchan_voice_port_run(probe)) return true;
-  stackchan_desk_open(NULL);
-  stackchan_desk_close(stackchan_logic_StackchanLogic_probe_end());
+  STACKCHAN_ASK(NULL, probe_end());
   return false;
 }
 

@@ -25,7 +25,11 @@ module StackchanSidecar
     end
   end
 
-  class StubService
+  class StubService < Service
+    def initialize
+      super(mind: nil)
+    end
+
     def respond(prompt, ctx = {})
       "stub返答:#{prompt}"[0, 19]
     end
