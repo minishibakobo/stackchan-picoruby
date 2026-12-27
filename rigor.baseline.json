@@ -316,7 +316,7 @@
     },
     {
       "path": "test-host/source_rules_test.rb",
-      "line": 42,
+      "line": 44,
       "column": 52,
       "severity": "error",
       "rule": "call.undefined-method",

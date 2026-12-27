@@ -18,8 +18,8 @@ VISION_REF    = ENV["PICORUBY_VISION_REF"]    || "main"
 VISION_GEMDIR = ENV["PICORUBY_VISION_GEMDIR"] || File.expand_path("vendor/picoruby-vision", __dir__)
 
 namespace :vendor do
-  desc "Fetch the vendored build trees (R2P2-ESP32, R2P2-darwin, picoruby-foundation-model, picoruby-vision)"
-  task setup: ["vendor:r2p2_esp32:setup", "vendor:r2p2_darwin:setup", "vendor:foundation_model:setup", "vendor:vision:setup"]
+  desc "Fetch the vendored build trees (bin/picorake has fetched R2P2-ESP32 to run at all; R2P2-darwin, picoruby-foundation-model, picoruby-vision)"
+  task setup: ["vendor:r2p2_darwin:setup", "vendor:foundation_model:setup", "vendor:vision:setup"]
 
   namespace :foundation_model do
     desc "Clone PICORUBY_FOUNDATION_MODEL_REPO@REF into PICORUBY_FOUNDATION_MODEL_GEMDIR for the iOS VM and app (skip if present)"
@@ -32,15 +32,6 @@ namespace :vendor do
     desc "Clone PICORUBY_VISION_REPO@REF into PICORUBY_VISION_GEMDIR for the iOS VM and app (skip if present)"
     task :setup do
       sh "git", "clone", "--branch", VISION_REF, VISION_REPO, VISION_GEMDIR unless Dir.exist?(VISION_GEMDIR)
-    end
-  end
-
-  namespace :r2p2_esp32 do
-    desc "Clone R2P2_ESP32_REPO@R2P2_ESP32_REF into vendor/R2P2-ESP32 (skip if present)"
-    task :setup do
-      next if Dir.exist?(R2P2_ROOT)
-      sh "git", "clone", "--filter=blob:none", "--branch", R2P2_ESP32_REF, R2P2_ESP32_REPO, R2P2_ROOT
-      sh "git", "-C", R2P2_ROOT, "submodule", "update", "--init", "--recursive", "--filter=blob:none", "--jobs", "8"
     end
   end
 

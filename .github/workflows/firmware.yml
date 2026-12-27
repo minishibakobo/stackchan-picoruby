@@ -59,7 +59,7 @@ jobs:
           bundle install --jobs 4
 
       - name: Fetch the firmware tree at the ref the Rakefile pins
-        run: bin/picorake vendor:r2p2_esp32:setup
+        run: bin/picorake -T
 
       - name: Set the target and generate sdkconfig from the CoreS3 fragments
         env:
@@ -122,7 +122,7 @@ jobs:
           bundle install --jobs 4
 
       - name: Fetch the firmware tree at the ref the Rakefile pins
-        run: bin/picorake vendor:r2p2_esp32:setup
+        run: bin/picorake -T
 
       - name: Install the QEMU boot gate's shared libraries
         run: apt-get install -y -qq libsdl2-2.0-0 libslirp0

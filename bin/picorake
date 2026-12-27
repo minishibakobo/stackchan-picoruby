@@ -14,7 +14,8 @@ default_of() {
 if [ ! -d "$r2p2" ]; then
   repo=${R2P2_ESP32_REPO:-$(default_of R2P2_ESP32_REPO)}
   ref=${R2P2_ESP32_REF:-$(default_of R2P2_ESP32_REF)}
-  git clone --recursive --branch "$ref" "$repo" "$r2p2" >&2
+  git clone --filter=blob:none --branch "$ref" "$repo" "$r2p2" >&2
+  git -C "$r2p2" submodule update --init --recursive --filter=blob:none --jobs 8 >&2
 fi
 
 want="$(git hash-object "$config") $(git -C "$picoruby" rev-parse HEAD)"
