@@ -8,11 +8,11 @@ module StackChan
       @index: Integer
 
       def initialize: () -> void
-      def encode: (String ulaw) -> String
+      def encode: (String pcm) -> String
 
       private
 
-      def sample: (Integer byte) -> Integer
+      def sample: (String pcm, Integer at) -> Integer
       def code: (Integer sample) -> Integer
     end
   end

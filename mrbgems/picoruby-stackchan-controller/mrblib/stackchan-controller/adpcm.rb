@@ -47,14 +47,13 @@ module StackChan
         @index = 0
       end
 
-      def encode(ulaw)
-        pairs = (ulaw.bytesize + 1) / 2
+      def encode(pcm)
+        pairs = (pcm.bytesize + 3) / 4
         out = "\0" * pairs
         i = 0
         while i < pairs
-          low = code(sample(ulaw.getbyte(2 * i)))
-          byte = ulaw.getbyte(2 * i + 1)
-          out.setbyte(i, low | (code(byte ? sample(byte) : 0) << 4))
+          low = code(sample(pcm, 4 * i))
+          out.setbyte(i, low | (code(sample(pcm, 4 * i + 2)) << 4))
           i += 1
         end
         out
@@ -62,10 +61,11 @@ module StackChan
 
       private
 
-      def sample(byte)
-        u = byte ^ 0xFF
-        t = (((u & 0x0F) << 3) + 0x84) << ((u & 0x70) >> 4)
-        (u & 0x80) == 0 ? t - 0x84 : 0x84 - t
+      def sample(pcm, at)
+        high = pcm.getbyte(at + 1)
+        return 0 unless high
+        value = pcm.getbyte(at) | (high << 8)
+        value > 32767 ? value - 65536 : value
       end
 
       def code(sample)

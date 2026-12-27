@@ -363,7 +363,7 @@ daemon  ── BLE central, dRuby over BLE ──▶ StackChan
    │ picoruby-drb TCP :8788
    ▼
 sidecar ── Apple Foundation Models (chat reply)
-        └─ 8 kHz WAV → mu-law (a sound file)
+        └─ 8 kHz WAV → quieter samples (a sound file)
 ```
 
 The daemon and the sidecar are two launchd jobs on the Mac VM. The daemon
@@ -372,7 +372,7 @@ serves the action table of `apps/mac/app.rb` through the controller gem
 (`pc/sidecar`) returns data only: `respond(prompt, ctx)` asks one
 `FoundationModel::Session` (picoruby-foundation-model, the persona as its
 instructions) and returns the reply or nil after 60 s; `music(path, at, count)`
-returns a part of a WAV file as mu-law; `transcribe(blocks)`
+returns a part of a WAV file, made quieter; `transcribe(blocks)`
 turns what the robot heard into Japanese text with `build/pc/transcribe` (Speech
 framework, built by `bin/picorake pc:transcriber`); `see(jpeg)` describes the faces and
 the text of a photo with picoruby-vision or returns nil.
@@ -514,7 +514,7 @@ pc/stackchan-pico/bin/stackchan calibrate --samples 5 --format ruby   # full 5-p
 Sound reaches the speaker in two ways.
 
 **Streamed from outside.** `stackchan play FILE` (any file `afconvert` reads) and
-the iPhone's `Play a file…` make 8 kHz mono mu-law on the controller. The controller turns each part of 4096 samples into
+the iPhone's `Play a file…` make 8 kHz mono 16-bit samples on the controller. The controller turns each part of 4096 samples into
 2048 bytes of 4-bit IMA ADPCM and sends it with `stream_push`, which answers how
 many bytes the robot's 32 KB ring still has room for; the controller waits when
 a part does not fit. The robot starts to play once 4096 bytes (1 s) are there or
@@ -550,7 +550,7 @@ GPIO0. It is opened once at boot, both ways, at 48 kHz, and never closed: the
 Two settings set the loudness:
 
 - **Sample gain**, on the controller: the factor applied to the samples before
-  mu-law encoding. It is 0.05 on the Mac. On the iPhone it is the
+  they are encoded. It is 0.05 on the Mac. On the iPhone it is the
   `Sound gain` slider (0.07 until changed). It is for sound files only.
 - **Amp volume**, on the robot: the AW88298 volume register in dB, from 0 (full)
   to -96, in 0.5 dB steps. `bot.speaker volume_db: -3` in `apps/robot/app.rb`

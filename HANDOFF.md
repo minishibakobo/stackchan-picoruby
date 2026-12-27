@@ -80,32 +80,35 @@ launches it only while the iPhone is unlocked.
 
 ## Next
 
-One firmware write takes all of this to the CoreS3 (it needs the owner's go). The
-order below adds one part at a time; stop at the first that fails and look for the
-cause on the host or in QEMU.
+What is left is on the robot; one firmware write takes all of this to the CoreS3 (it
+needs the owner's go). Stop at the first that fails and look for the cause on the host
+or in QEMU.
 
-1. `r2p2:qemu_check`, then `acceptance:deploy` (the app partition grows to 9 MB and
-   storage moves to `0x910000`, so the whole flash layout is written), then `pc:vm_build`, `pc:app_bundle`
-   and `pc:up`.
-2. Sound at 48 kHz: `tell` (also with 「検知」 and an emoji), `play`, `stop` half-way. `remote voice` and
-   `remote stream` answer `late:0`, `remote hear` answers `isr_core:1`, `starved:0`.
-3. GPIO0 carries MCLK: ten resets, one flash read-back, one power-cycle. If one does
+1. `acceptance:deploy` (it runs `r2p2:qemu_check` first; the app partition grows to 9 MB
+   and storage moves to `0x910000`, so the whole flash layout is written), then
+   `pc:vm_build`, `pc:app_bundle` and `pc:up`.
+2. GPIO0 carries MCLK: ten resets, one flash read-back, one power-cycle. If one does
    not boot, `MCLK_PIN` in `boot.rb` goes to -1 (an app write).
-4. Touch panel: the four corners, both sides and the middle of the face, three times
-   each, with `touch listen`; `remote screen` answers `fails:0`.
-5. Microphone alone: `hear_set aec 0`, `hear_set barge 0`, `hear_open`, `hear_record`,
-   `hear_tape`. Then `hear_probe` ten times; its delay goes to `bot.hear delay:`.
-6. `hear_set aec 1` while the robot speaks: `aec_us_max` at most 16000, `late:0`,
-   `internal_least` at least 70000.
-7. `hear_set barge 1`: the robot alone for ten minutes never cuts itself; a person
-   cuts it within 0.6 s. `leak`, `over_echo` and `over_noise` move the threshold.
-8. `talk`, then a conversation with interruptions.
-9. Camera: `photo` (`remote camera` answers `init_ms` under 1000), `look`, start and stop twenty
-   times, a photo while the robot speaks (`late:0`), then `watch`. If the head turns away from what moves, the sign
-   in `apps/robot/app.rb` changes (an app write).
-10. The iOS app on the iPhone 16e: Speak, `Play a file…`, Stop, Chat, Auto, Listen,
-    Look, Watch.
-11. `/stackchan-device-acceptance`.
+3. `acceptance:check`. It covers sound at 48 kHz, the microphone, the echo canceller's
+   time and RAM, what the Mac says turned into words, a photo, the touch panel, and
+   what it covered before. Its first run on this firmware is also the first time the
+   echo canceller computes anything. If a step fails, take the parts apart with
+   `remote hear_set aec 0` and `hear_set barge 0`.
+4. `remote hear_probe` ten times with the microphone open; the delay goes to
+   `bot.hear delay:` (an app write).
+5. By hand, since no machine step judges them:
+   - `tell` with an emoji, and `stop` half-way through `play`.
+   - The four corners, both sides and the middle of the screen, three times each, with
+     `touch listen`.
+   - `talk` with interruptions: a person cuts the robot within 0.6 s, and the robot
+     alone for ten minutes never cuts itself. `leak`, `over_echo` and `over_noise` move
+     the threshold.
+   - The camera: start and stop twenty times, a photo while the robot speaks
+     (`late:0`), then `watch`. If the head turns away from what moves, the sign in
+     `apps/robot/app.rb` changes (an app write).
+   - The iOS app on the iPhone 16e: Speak, `Play a file…`, Stop, Chat, Auto, Listen,
+     Look, Watch.
+6. After an app write, `acceptance:app` and `acceptance:check` again.
 
 picoruby-multicore has no caller on the robot (only `bench/aot_ab.rb` uses
 `AW88298#play_ulaw`). The motion kernel is in both the VM and its table.

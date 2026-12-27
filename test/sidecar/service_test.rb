@@ -60,9 +60,8 @@ class SidecarServiceTest < Picotest::Test
       f.write("RIFF" + [0].pack("V") + "WAVE" + "fmt " + [16, 1, 1, 8000, 16000, 2, 16].pack("VvvVVvv") +
               "FLLR" + [6].pack("V") + "\0" * 6 + "data" + [pcm.bytesize].pack("V") + pcm)
     end
-    parts = [0, 2, 4, 6].map { |at| service.music(path, at, 2) }
-    want = StackchanSidecar::Ulaw.encode_pcm(pcm, StackchanSidecar::DEFAULT_GAIN)
-    assert_equal [want.byteslice(0, 2), want.byteslice(2, 2), want.byteslice(4, 1), ""], parts
+    parts = [0, 4, 8, 12].map { |at| service.music(path, at, 4) }
+    assert_equal [[50, -100], [150, -200], [250], []], parts.map { |part| part.unpack("s<*") }
   end
 
   def test_the_stub_replies_with_the_prompt_cut_to_19_characters

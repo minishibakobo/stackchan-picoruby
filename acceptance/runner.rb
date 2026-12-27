@@ -8,7 +8,8 @@
 #
 # ops: git(dir, *args) / rake(dir, *tasks, env:, limit:) -> [ok, output, seconds]
 #      cli(root, *args, env:, stdin:) -> [ok, output, seconds, exitstatus]
-#      read(path) / exist?(path) / prompt(question) -> "y" | "n" | nil
+#      read(path) / write(path, bytes) / exist?(path) / speak_later(text, seconds)
+#      prompt(question) -> "y" | "n" | nil
 #      sleep(seconds) / notice(text) / now -> seconds / tty?
 #
 # A question nobody answers (no TTY) stays nil; `bin/picorake acceptance:answer` asks it
@@ -31,6 +32,22 @@ module Acceptance
     SUBTITLE = "スタックチャン字幕の描画時間を測ります"
     TELL_TEXT = "こんにちは。顔が検知されて、うれしいな。"
     BOOT_CAPTURE_S = 25
+    WORK_DIR = "/tmp/stackchan-picoruby-debug/acceptance"
+    MELODY = "#{WORK_DIR}/melody.wav"
+    MELODY_HZ = [523, 587, 659, 698, 784, 880, 988, 1047].freeze
+    NOTE_MS = 600
+    PHOTO = "#{WORK_DIR}/photo.jpg"
+    PROBE_SCORE = 20
+    PROBE_TRIES = 10
+    ECHO_US = 16_000
+    INTERNAL_FLOOR = 70_000
+    SPOKEN_TEXT = "こんにちは、スタックチャン。今日はいい天気です。"
+    SPOKEN_WORD = "天気"
+    SPOKEN_AFTER_S = 3
+    CAMERA_INIT_MS = 1000
+    TALK_TRIES = 18
+    TALK_WAIT_S = 5
+    OPTIONAL = ["touch listen", "screen"].freeze
     DETAIL = /<Y[LR]_actual:\d+,PU_actual:\d+>/
     STACK_FLOOR = 512
     VERIFY_TOLERANCE = 3
@@ -45,7 +62,9 @@ module Acceptance
     QUESTIONS = [["servo", "サーボが指示どおりに動いた"],
                  ["subtitle", "字幕が欠けずに描画された"],
                  ["audio", "tell の声が最後まで途切れずに鳴った"],
-                 ["distortion", "tell の声が割れずに鳴った"]].freeze
+                 ["distortion", "tell の声が割れずに鳴った"],
+                 ["music", "送った曲（8つの音の音階）が最後まで途切れずに鳴った"],
+                 ["photo", "#{PHOTO} に、robotの前にあるものが写っている"]].freeze
 
     attr_reader :report
 
@@ -91,10 +110,16 @@ module Acceptance
        ["servo detail", -> { detail!(cli!("servo", "--yaw-left", "50", "--pitch-up", "30", "--time", "500")) }],
        ["servo health", -> { servo_health }],
        ["tell", -> { tell }],
+       ["play", -> { play }],
+       ["microphone", -> { microphone }],
+       ["voice over the microphone", -> { voice_over_microphone }],
+       ["listen", -> { listen }],
+       ["camera", -> { camera }],
        ["timings", -> { measure }],
        ["quiet wait", -> { @quiet = quiet_wait_s; "#{@quiet} s" }],
        ["selftest detail", -> { detail!(cli!("selftest")) }],
        ["touch listen", -> { touch }],
+       ["screen", -> { screen }],
        ["calibrate", -> { calibrate }],
        ["release and reconnect", -> { release_and_reconnect }],
        ["stack high-water", -> { stack_high_water }],
@@ -284,15 +309,16 @@ module Acceptance
     def run_touch
       c = @report["check"]
       raise Stop, "report #{@report['stamp']} has no check; run acceptance:check" unless c
-      fresh = { "steps" => [] }
-      begin
-        step(fresh, "touch listen") { touch }
-      rescue Stop
-        nil
+      check_plan.select { |name, _| OPTIONAL.include?(name) }.each do |name, body|
+        fresh = { "steps" => [] }
+        begin
+          step(fresh, name, &body)
+        rescue Stop
+          nil
+        end
+        i = c["steps"].index { |s| s["name"] == name }
+        i ? c["steps"][i] = fresh["steps"].first : c["steps"] << fresh["steps"].first
       end
-      touched = fresh["steps"].first
-      i = c["steps"].index { |s| s["name"] == touched["name"] }
-      i ? c["steps"][i] = touched : c["steps"] << touched
       @report["verdict"] = verdict
       @report
     end
@@ -312,7 +338,7 @@ module Acceptance
       return "fail" if answers.include?("n")
       ran = c ? c["steps"].map { |s| s["name"] } : []
       complete = deployed? && (check_plan.map(&:first) - ran).empty? &&
-                 answers.all?("y") && all_steps.all? { |s| s["ok"] || s["name"] == "touch listen" }
+                 answers.all?("y") && all_steps.all? { |s| s["ok"] || (s["ok"].nil? && OPTIONAL.include?(s["name"])) }
       complete ? "pass" : "incomplete"
     end
 
@@ -438,6 +464,98 @@ module Acceptance
       "spoken"
     end
 
+    def counts(name)
+      out = cli!("remote", name)
+      body = out[/<#{name}:(.*)>/, 1]
+      raise Stop, "no `<#{name}:` line in #{out.inspect}" unless body
+      body.split(",").to_h { |pair| k, v = pair.split(":", 2); v ? [k, v] : ["state", k] }
+    end
+
+    def holds!(name, got, wants)
+      wrong = wants.reject { |_, ok| ok }.keys
+      raise Stop, "#{name}: want #{wrong.join(', ')}; got #{got}" unless wrong.empty?
+    end
+
+    def melody
+      rate = 8000
+      samples = MELODY_HZ.flat_map do |hz|
+        Array.new(rate * NOTE_MS / 1000) { |i| (20_000 * Math.sin(2 * Math::PI * hz * i / rate)).round }
+      end
+      pcm = samples.pack("s<*")
+      "RIFF".b + [36 + pcm.bytesize].pack("V") + "WAVEfmt " + [16, 1, 1, rate, rate * 2, 2, 16].pack("VvvVVvv") +
+        "data" + [pcm.bytesize].pack("V") + pcm
+    end
+
+    def play
+      @ops.write(MELODY, melody)
+      out = cli!("play", MELODY, "melody")
+      raise Stop, "no `OK play` in #{out.inspect}" unless out.include?("OK play=")
+      got = counts("stream")
+      length = MELODY_HZ.size * NOTE_MS
+      holds!("stream", got, "idle" => got["state"] == "idle", "late:0" => got["late"] == "0", "gone:0" => got["gone"] == "0",
+                            "cut:0" => got["cut"] == "0", "played_ms of #{length}" => got["played_ms"].to_i >= length)
+      "#{got['played_ms']} ms, none late"
+    end
+
+    def with_ear
+      raise Stop, "the robot did not open its microphone" unless cli!("remote", "hear_open").strip == "true"
+      yield
+    ensure
+      @ops.cli(@root, "remote", "hear_stop")
+    end
+
+    def microphone
+      with_ear do
+        delay = counts("hear").fetch("delay")
+        raise Stop, "the robot did not start its probe" unless cli!("remote", "hear_probe").strip == "true"
+        got = probed
+        cli!("remote", "hear_set", "delay", delay)
+        holds!("hear", got, "probe of #{PROBE_SCORE}" => got["probe"].to_i >= PROBE_SCORE, "isr_core:1" => got["isr_core"] == "1",
+                            "starved:0" => got["starved"] == "0")
+        "it hears its own noise: score #{got['probe']}, delay #{got['delay']}"
+      end
+    end
+
+    def probed
+      PROBE_TRIES.times do
+        got = counts("hear")
+        return got unless got["state"] == "probing"
+        @ops.sleep(1)
+      end
+      raise Stop, "the probe did not end within #{PROBE_TRIES} s"
+    end
+
+    def voice_over_microphone
+      with_ear do
+        tell
+        voice = counts("voice")
+        hear = counts("hear")
+        raise Stop, "someone spoke, or the robot took its own voice for one: #{voice}" if voice["state"] == "cut"
+        holds!("voice", voice, "done" => voice["state"] == "done", "late:0" => voice["late"] == "0")
+        holds!("hear", hear, "aec:1" => hear["aec"] == "1", "aec_us_max up to #{ECHO_US}" => hear["aec_us_max"].to_i.between?(1, ECHO_US),
+                             "internal_least of #{INTERNAL_FLOOR}" => hear["internal_least"].to_i >= INTERNAL_FLOOR)
+        "aec_us_max #{hear['aec_us_max']}, internal_least #{hear['internal_least']}, none late"
+      end
+    end
+
+    def listen
+      @ops.speak_later(SPOKEN_TEXT, SPOKEN_AFTER_S)
+      heard = cli!("listen")[/^heard=(.*)$/, 1].to_s.strip
+      raise Stop, "the Mac said #{SPOKEN_TEXT.inspect}, the robot heard #{heard.inspect}" unless heard.include?(SPOKEN_WORD)
+      "heard=#{heard}"
+    end
+
+    def camera
+      out = cli!("photo", PHOTO)
+      bytes = out[/^OK photo=.* bytes=(\d+)$/, 1].to_i
+      jpeg = @ops.read(PHOTO).to_s.b
+      whole = bytes > 0 && jpeg.bytesize == bytes && jpeg.start_with?("\xFF\xD8".b) && jpeg.end_with?("\xFF\xD9".b)
+      raise Stop, "#{PHOTO} is not the whole JPEG of #{out.inspect}: #{jpeg.bytesize} bytes" unless whole
+      got = counts("camera")
+      holds!("camera", got, "error:none" => got["error"] == "none", "init_ms under #{CAMERA_INIT_MS}" => got["init_ms"].to_i.between?(1, CAMERA_INIT_MS - 1))
+      "#{bytes} bytes, init_ms #{got['init_ms']}"
+    end
+
     def servo_health
       _, out, = @ops.cli(@root, "remote", "servo_health")
       out.to_s.strip
@@ -492,13 +610,29 @@ module Acceptance
     end
 
     def touch
-      raise Pending, "no TTY, nobody to touch the head" unless @ops.tty?
-      @ops.notice("touch the back of the head")
+      touched("the back of the head", /^touch zone=\d.*/)
+    end
+
+    # A tap on the screen also starts a conversation on the Mac, which holds the
+    # link until nobody has spoken for 20 s.
+    def screen
+      got = counts("screen")
+      holds!("screen", got, "reads" => got["reads"].to_i > 0, "fails:0" => got["fails"] == "0")
+      tap = touched("the robot's screen, and stay silent", /^tap x=\d+ y=\d+/)
+      TALK_TRIES.times do
+        return tap if status["last_action"] == "talk"
+        @ops.sleep(TALK_WAIT_S)
+      end
+      raise Stop, "#{tap}, but no conversation ended within #{TALK_TRIES * TALK_WAIT_S} s"
+    end
+
+    def touched(what, answer)
+      raise Pending, "no TTY, nobody to touch #{what}" unless @ops.tty?
+      @ops.notice("touch #{what}")
       _, out, _, code = @ops.cli(@root, "touch", "listen", "--count", "1", "--timeout", "30")
-      zone = out[/touch zone=\d.*/]
       raise Pending, "not touched within 30 s" if code != 0 && out.include?("[touch] timed out")
-      raise Stop, "touch listen exit #{code}:\n#{out}" unless code == 0 && zone
-      zone.strip
+      raise Stop, "touch listen exit #{code}:\n#{out}" unless code == 0
+      out[answer]&.strip or raise Pending, "something else was touched: #{out.lines.last.to_s.strip}"
     end
 
     def calibrate

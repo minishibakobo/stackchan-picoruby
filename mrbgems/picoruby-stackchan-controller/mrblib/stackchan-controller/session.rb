@@ -1,7 +1,7 @@
 module StackChan
   class Controller
     class Session
-      STREAM_PART         = 4096
+      STREAM_PART         = 8192
       STREAM_YIELD_MS     = 10
       STREAM_WAIT_MS      = 200
       SOUND_POLL_MS       = 300

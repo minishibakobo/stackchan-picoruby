@@ -348,7 +348,7 @@ class ControllerDslTest < Picotest::Test
     wait_audio
     @app.results("")
     assert_equal ["=1", "OK clip"], @lines
-    assert_equal FakeRobotRadio.streamed("\x7f" * 4096), StackchanStream.played
+    assert_equal FakeRobotRadio.streamed("\x7f" * 8192), StackchanStream.played
   end
 
   def test_play_audio_is_not_an_action
@@ -378,7 +378,7 @@ class ControllerDslTest < Picotest::Test
     wait_audio
     order = @radio.order.select { |o| o == :begin || o == :play }
     assert_equal [:begin, :play, :begin, :play], order
-    assert_equal FakeRobotRadio.streamed("\x7f" * 8192, "\x01" * 8192), StackchanStream.played
+    assert_equal FakeRobotRadio.streamed("\x7f" * 16384, "\x01" * 16384), StackchanStream.played
   end
 
   def test_a_clip_whose_link_drops_while_it_is_sent_does_not_hold_back_the_next_clip
@@ -390,7 +390,7 @@ class ControllerDslTest < Picotest::Test
     StackchanStream.played.clear
     @app.later("2 clip 01 2")
     wait_audio
-    assert_equal FakeRobotRadio.streamed("\x01" * 8192), StackchanStream.played
+    assert_equal FakeRobotRadio.streamed("\x01" * 16384), StackchanStream.played
   end
 
   def test_later_prints_nothing_and_results_prints_the_finished_action_once

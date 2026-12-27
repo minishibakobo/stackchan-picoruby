@@ -288,7 +288,7 @@ struct ContentView: View {
         Task {
             defer { playing = false }
             do {
-                let sound = try await Task.detached { try SoundFile.muLaw(of: url, gain: gain) }.value
+                let sound = try await Task.detached { try SoundFile.pcm(of: url, gain: gain) }.value
                 defer { try? FileManager.default.removeItem(at: sound) }
                 output = await callVM("play", "\(sound.path) \(url.deletingPathExtension().lastPathComponent)")
             } catch {

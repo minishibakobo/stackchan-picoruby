@@ -304,7 +304,8 @@ namespace :pc do
   task :transcriber do
     out = File.expand_path("build/pc/transcribe", __dir__)
     sh "mkdir", "-p", File.dirname(out)
-    sh "/usr/bin/swiftc", "-O", "-o", out, File.expand_path("pc/sidecar/transcribe/main.swift", __dir__)
+    sh "/usr/bin/swiftc", "-O", "-o", out, File.expand_path("pc/sidecar/transcribe/main.swift", __dir__),
+       File.expand_path("apps/ios/Sources/Transcriber.swift", __dir__)
   end
 
   desc "(re)start the PC-side backends under launchd. STUB=1 / BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_SIDECAR_PORT= / STACKCHAN_LOGDIR= / NS="

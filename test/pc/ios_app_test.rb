@@ -127,8 +127,8 @@ class IosAppTest < Picotest::Test
     assert_equal [], @radio.rx_frames
   end
 
-  def test_play_streams_a_file_of_mu_law_under_its_title
-    sound = "/tmp/_ios_app_test_sound.ul"
+  def test_play_streams_a_file_of_samples_under_its_title
+    sound = "/tmp/_ios_app_test_sound.pcm"
     clip = "\x7f\x20\x33" * 4_000
     File.open(sound, "wb") { |f| f.write(clip) }
     assert_equal ok("OK play=わたしの 曲"), @daemon.act("play", "#{sound} わたしの 曲")

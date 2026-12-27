@@ -19,6 +19,12 @@ module Acceptance
     def exist?(path) = File.exist?(path) || File.symlink?(path)
     def read(path) = File.exist?(path) ? File.binread(path) : nil
 
+    def write(path, bytes) = File.binwrite(path, bytes)
+
+    def speak_later(text, seconds)
+      Process.detach(Process.spawn("sh", "-c", 'sleep "$1"; exec say "$2"', "sh", seconds.to_s, text))
+    end
+
     def git(dir, *args)
       out, status = Open3.capture2e("git", "-C", dir, *args)
       [status.success?, out, 0]

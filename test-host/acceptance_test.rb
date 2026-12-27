@@ -64,6 +64,10 @@ class AcceptanceTest < Test::Unit::TestCase
 
     def read(path) = @boot_log[path] || @files[path]
 
+    def write(path, bytes) = @files[path] = bytes
+
+    def speak_later(text, seconds) = @calls << [:speak_later, text, seconds]
+
     def tty? = @tty
 
     def sleep(seconds)
@@ -84,7 +88,7 @@ class AcceptanceTest < Test::Unit::TestCase
 
     def status_line
       r = @robot
-      "link=#{r[:a_link]} connects=#{r[:connects]} releases=0 last_connect_ms=1200 hold_ms=10000 ble_connected=#{r[:a_link] == 'held'}\n"
+      "link=#{r[:a_link]} connects=#{r[:connects]} releases=0 last_connect_ms=1200 hold_ms=10000 ble_connected=#{r[:a_link] == 'held'} last_action=talk\n"
     end
 
     def git(dir, *args)
@@ -176,7 +180,9 @@ class AcceptanceTest < Test::Unit::TestCase
         r.merge!(holder: :a, a_link: "held")
         "OK face=#{args[1]}\n"
       when "selftest" then "OK selftest detail=\"<YL_actual:50,PU_actual:29>\\n\"\n"
-      when "touch" then "[touch] listening (Ctrl-C to exit)...\ntouch zone=1 (back)\n"
+      when "touch"
+        head = @calls.reverse.find { |c| c[0] == :notice }[1].include?("head")
+        "[touch] listening (Ctrl-C to exit)...\n#{head ? 'touch zone=1 (back)' : 'tap x=160 y=100'}\n"
       when "calibrate" then CALIBRATION
       when "chat" then "reply=こんにちは！元気だよ\n"
       else "OK"
@@ -222,6 +228,19 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.cli_out["remote servo_health"] = "<yaw_err:none,yaw_status:0,pitch_err:none,pitch_status:0>\n"
     @ops.cli_out["tell"] = "OK tell"
     @ops.cli_out["remote stack_free"] = "<stack_free:2024>\n"
+    @ops.cli_out["play"] = "OK play=melody\n"
+    @ops.cli_out["remote stream"] = STREAM
+    @ops.cli_out["remote voice"] = VOICE
+    @ops.cli_out["remote hear"] = HEAR
+    @ops.cli_out["remote hear_open"] = "true\n"
+    @ops.cli_out["remote hear_probe"] = "true\n"
+    @ops.cli_out["remote camera"] = CAMERA
+    @ops.cli_out["remote screen"] = SCREEN
+    @ops.cli_out["listen"] = "heard=こんにちは、スタックちゃん。今日はいい天気です。\n"
+    @ops.cli_out["photo"] = lambda do |args, _env|
+      @ops.files[args[1]] = JPEG
+      "OK photo=#{args[1]} bytes=#{JPEG.bytesize}\n"
+    end
     @ops.answers = %w[y] * 20
     @ops.files[File.join(ROOT, "apps/robot/app.rb")] = File.read(File.expand_path("../apps/robot/app.rb", __dir__))
   end
@@ -255,14 +274,20 @@ class AcceptanceTest < Test::Unit::TestCase
   def cli_call?(c, *args, env: {}) = c[0] == :cli && c[2] == args && c[3] == env
   def rake_call?(c, task, env) = c[0] == :rake && c[2] == task && c[3] == env
 
+  JPEG = ("\xFF\xD8".b + "picture" * 100 + "\xFF\xD9".b).freeze
+  STREAM = "<stream:idle,late:0,gone:0,played_ms:4800,cut:0>\n"
+  VOICE = "<voice:done,error:,kana_ms:40,first_ms:300,speech_ms:5000,spent_ms:2700,late:0,stack_free:9000,internal_free:90000,internal_least:80000>\n"
+  HEAR = "<hear:on,aec:1,barge:1,delay:37,probe:85,aec_us:9000,aec_us_max:11000,e:20,r:0,n:20,cuts:0,lost:0,isr_core:1,skip:0,resync:0,starved:0,ear_drop:0,ear_stack:3000,internal_least:80000>\n"
+  CAMERA = "<camera:off,error:none,init_ms:320,frames:6,dropped:0,frame_ms:40,jpeg_ms:90,jpeg_bytes:704,stack_free:9000,internal_free:90000,internal_least:80000>\n"
+  SCREEN = "<screen:reads:900,fails:0,taps:0,x:-1,y:-1,slowest_us:1400>\n"
   DEPLOY_STEPS = ["pin trees", "pins hold before setup", "r2p2:setup", "pins hold after setup", "r2p2:build_flash",
                   "pins hold after build", "app upload", "flash identity", "boot"].freeze
   WRITES = Acceptance::Runner::FIRMWARE_WRITES + Acceptance::Runner::APP_WRITES
   APP_STEPS = DEPLOY_STEPS.dup.insert(DEPLOY_STEPS.index("app upload"), "pins hold", "qemu gate").freeze
   GATE_ENV = { "QEMU_PROBE_APP" => "apps/robot/app.rb" }.freeze
   CHECK_STEPS = ["flash identity", "boot", "pc:up", "torque on", "face neutral", "led", "servo detail",
-                 "servo health", "tell", "timings", "quiet wait",
-                 "selftest detail", "touch listen", "calibrate", "release and reconnect", "stack high-water",
+                 "servo health", "tell", "play", "microphone", "voice over the microphone", "listen", "camera", "timings", "quiet wait",
+                 "selftest detail", "touch listen", "screen", "calibrate", "release and reconnect", "stack high-water",
                  "questions", "torque off", "chat"].freeze
 
   # --- deploy and check -----------------------------------------------------
@@ -834,8 +859,8 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal [842], t.report["check"]["timings"]["connect ms"]
   end
 
-  def test_the_questions_are_servo_subtitle_audio_and_distortion
-    assert_equal %w[servo subtitle audio distortion], checked.report["check"]["human"].keys
+  def test_the_questions_are_what_only_eyes_and_ears_can_tell
+    assert_equal %w[servo subtitle audio distortion music photo], checked.report["check"]["human"].keys
   end
 
   def test_unanswered_questions_leave_it_incomplete_until_answered
@@ -861,9 +886,125 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal "fail", t.report["verdict"]
   end
 
+  # --- sound, microphone, camera, screen ----------------------------------------
+
+  def clis = @ops.calls.select { |c| c[0] == :cli }.map { |c| c[2] }
+
+  def assert_stops(name, why)
+    s = failed(checked.report["check"])
+    assert_equal name, s && s["name"]
+    assert_match why, s["detail"]
+    setup
+  end
+
+  def test_each_sense_passes_with_its_machine_answer
+    r = checked.report
+    assert_equal "4800 ms, none late", step(r, "play")["detail"]
+    assert_equal "it hears its own noise: score 85, delay 37", step(r, "microphone")["detail"]
+    assert_equal "aec_us_max 11000, internal_least 80000, none late", step(r, "voice over the microphone")["detail"]
+    assert_equal "heard=こんにちは、スタックちゃん。今日はいい天気です。", step(r, "listen")["detail"]
+    assert_equal "704 bytes, init_ms 320", step(r, "camera")["detail"]
+    assert_equal "tap x=160 y=100", step(r, "screen")["detail"]
+  end
+
+  def test_the_melody_is_a_whole_8_khz_wave_file_of_eight_notes
+    checked
+    wav = @ops.files[Acceptance::Runner::MELODY]
+    assert_equal ["RIFF", wav.bytesize - 8, "WAVEfmt ", 16, 1, 1, 8000, 16_000, 2, 16, "data", wav.bytesize - 44], wav.unpack("a4Va8VvvVVvva4V")
+    assert_equal 8 * 600 * 8, (wav.bytesize - 44) / 2
+  end
+
+  def test_a_sound_that_was_late_cut_or_short_stops_the_check
+    { "late:0" => "late:1", "gone:0" => "gone:1", "cut:0" => "cut:1", "played_ms:4800" => "played_ms:3000" }.each do |good, bad|
+      @ops.cli_out["remote stream"] = STREAM.sub(good, bad)
+      assert_stops "play", /want #{good[/\w+/]}/
+    end
+  end
+
+  def test_the_probe_is_waited_for_and_leaves_the_delay_as_it_was
+    answers = [HEAR.sub("delay:37", "delay:5"), HEAR.sub("hear:on", "hear:probing"), HEAR]
+    @ops.cli_out["remote hear"] = ->(_args, _env) { answers.size > 1 ? answers.shift : answers.first }
+    assert step(checked.report, "microphone")["ok"]
+    assert_include clis, %w[remote hear_set delay 5]
+    assert_include @ops.calls, [:sleep, 1]
+  end
+
+  def test_a_microphone_that_does_not_hear_the_speaker_stops_the_check_and_is_closed
+    @ops.cli_out["remote hear"] = HEAR.sub("probe:85", "probe:7")
+    assert_equal "microphone", failed(checked.report["check"])["name"]
+    assert_equal %w[remote hear_stop], clis.last
+    setup
+    @ops.cli_out["remote hear_open"] = "false\n"
+    assert_stops "microphone", /did not open/
+    @ops.cli_out["remote hear_probe"] = "false\n"
+    assert_stops "microphone", /did not start its probe/
+    @ops.cli_out["remote hear"] = HEAR.sub("hear:on", "hear:probing")
+    assert_stops "microphone", /did not end within 10 s/
+  end
+
+  def test_an_echo_canceller_that_is_off_late_or_leaves_too_little_ram_stops_the_check
+    { "aec:1," => "aec:0,", "aec_us_max:11000" => "aec_us_max:16001", "internal_least:80000" => "internal_least:69999" }.each do |good, bad|
+      @ops.cli_out["remote hear"] = HEAR.sub(good, bad)
+      assert_stops "voice over the microphone", /want #{good[/\w+/]}/
+    end
+    @ops.cli_out["remote voice"] = VOICE.sub("late:0", "late:2")
+    assert_stops "voice over the microphone", /want late:0/
+    @ops.cli_out["remote voice"] = VOICE.sub("voice:done", "voice:cut")
+    assert_stops "voice over the microphone", /took its own voice/
+  end
+
+  def test_the_mac_speaks_while_the_robot_listens
+    checked
+    said = index_of { |c| c == [:speak_later, Acceptance::Runner::SPOKEN_TEXT, 3] }
+    assert cli_call?(@ops.calls[said + 1], "listen")
+    setup
+    ["heard=(nothing)\n", "heard=こんにちは\n"].each do |out|
+      @ops.cli_out["listen"] = out
+      assert_stops "listen", /the robot heard/
+    end
+  end
+
+  def test_a_photo_that_is_not_the_whole_jpeg_or_a_slow_camera_stops_the_check
+    [JPEG[0..-3], "".b, JPEG + "x"].each do |file|
+      @ops.cli_out["photo"] = ->(args, _env) { @ops.files[args[1]] = file; "OK photo=#{args[1]} bytes=#{JPEG.bytesize}\n" }
+      assert_stops "camera", /not the whole JPEG/
+    end
+    @ops.cli_out["remote camera"] = CAMERA.sub("init_ms:320", "init_ms:3039")
+    assert_stops "camera", /init_ms under 1000/
+  end
+
+  def test_a_touch_panel_that_fails_a_read_stops_the_check_and_an_untouched_one_does_not
+    @ops.cli_out["remote screen"] = SCREEN.sub("fails:0", "fails:3")
+    assert_stops "screen", /want fails:0/
+    @ops.cli_out["touch"] = [1, "[touch] listening (Ctrl-C to exit)...\n[touch] timed out\n"]
+    assert_equal "pass", checked.report["verdict"]
+  end
+
+  def test_a_head_touched_in_place_of_the_screen_leaves_the_screen_open
+    @ops.cli_out["touch"] = "[touch] listening (Ctrl-C to exit)...\ntouch zone=0 (back)\n"
+    t = checked
+    assert_nil step(t.report, "screen")["ok"]
+    assert_match(/something else was touched/, step(t.report, "screen")["detail"])
+  end
+
+  def test_the_conversation_a_tap_starts_is_waited_for
+    line = @ops.status_line
+    talks = 0
+    @ops.cli_out["status"] = lambda do |_args, _env|
+      tapped = @ops.calls.any? { |c| c == [:notice, "touch the robot's screen, and stay silent"] }
+      talks += 1 if tapped
+      tapped && talks < 3 ? @ops.status_line.sub("talk", "remote") : @ops.status_line
+    end
+    assert step(checked.report, "screen")["ok"]
+    assert_equal 2, @ops.calls.count([:sleep, 5])
+    setup
+    @ops.cli_out["status"] = line.sub("talk", "remote")
+    assert_stops "screen", /no conversation ended/
+  end
+
   # --- controller -------------------------------------------------------------
 
-  CONTROLLER_STEPS = ["quiet wait", "selftest detail", "touch listen", "calibrate", "release and reconnect"].freeze
+  CONTROLLER_STEPS = ["quiet wait", "selftest detail", "touch listen", "screen", "calibrate", "release and reconnect"].freeze
 
   def test_the_controller_steps_run_in_order_between_timings_and_stack_high_water
     n = names(checked.report["check"])
@@ -934,16 +1075,18 @@ class AcceptanceTest < Test::Unit::TestCase
     reloaded(t)
   end
 
-  def touch_steps(report) = report["check"]["steps"].select { |s| s["name"] == "touch listen" }
+  def touch_steps(report) = report["check"]["steps"].select { |s| Acceptance::Runner::OPTIONAL.include?(s["name"]) }
 
   def test_acceptance_touch_listens_and_completes_the_verdict
     later = run_without_a_tty
     @ops.tty = true
     @ops.calls.clear
     later.run_touch
-    assert_equal [[:notice, "touch the back of the head"],
-                  [:cli, ROOT, %w[touch listen --count 1 --timeout 30], {}, nil]], @ops.calls
-    assert_equal [{ "name" => "touch listen", "ok" => true, "detail" => "touch zone=1 (back)" }], touch_steps(later.report)
+    listen = [:cli, ROOT, %w[touch listen --count 1 --timeout 30], {}, nil]
+    assert_equal [[:notice, "touch the back of the head"], listen, [:cli, ROOT, %w[remote screen], {}, nil],
+                  [:notice, "touch the robot's screen, and stay silent"], listen, [:cli, ROOT, %w[status], {}, nil]], @ops.calls
+    assert_equal [{ "name" => "touch listen", "ok" => true, "detail" => "touch zone=1 (back)" },
+                  { "name" => "screen", "ok" => true, "detail" => "tap x=160 y=100" }], touch_steps(later.report)
     later.answer
     assert_equal "pass", later.report["verdict"]
     assert_match(/\| touch listen \| ok \| touch zone=1 \(back\) \|/, later.markdown)
@@ -955,8 +1098,7 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.cli_out["touch"] = [1, "[touch] listening (Ctrl-C to exit)...\n[touch] timed out\n"]
     later.run_touch
     steps = touch_steps(later.report)
-    assert_equal 1, steps.size
-    assert_nil steps.first["ok"]
+    assert_equal [nil, nil], steps.map { |s| s["ok"] }
     later.answer
     assert_equal "pass", later.report["verdict"]
   end
@@ -965,8 +1107,8 @@ class AcceptanceTest < Test::Unit::TestCase
     later = run_without_a_tty
     @ops.calls.clear
     later.run_touch
-    assert_empty @ops.calls.select { |c| c[0] == :cli }
-    assert_nil touch_steps(later.report).first["ok"]
+    assert_equal [%w[remote screen]], @ops.calls.select { |c| c[0] == :cli }.map { |c| c[2] }
+    assert_equal [nil, nil], touch_steps(later.report).map { |s| s["ok"] }
     assert_equal "incomplete", later.report["verdict"]
   end
 
@@ -1044,7 +1186,7 @@ class AcceptanceTest < Test::Unit::TestCase
   end
 
   def test_connects_that_do_not_grow_stop_the_check
-    @ops.cli_out["status"] = "link=held connects=1 releases=0 last_connect_ms=1 hold_ms=10000\n"
+    @ops.cli_out["status"] = "link=held connects=1 releases=0 last_connect_ms=1 hold_ms=10000 last_action=talk\n"
     t = checked
     assert_equal "release and reconnect", failed(t.report["check"])["name"]
     assert_match(/connects/, failed(t.report["check"])["detail"])
@@ -1188,7 +1330,7 @@ class AcceptanceTest < Test::Unit::TestCase
   end
 
   def test_a_mac_whose_connects_do_not_grow_fails_the_hand_off
-    @ops.cli_out["status"] = "link=held connects=3 releases=0 last_connect_ms=1 hold_ms=10000\n"
+    @ops.cli_out["status"] = "link=held connects=3 releases=0 last_connect_ms=1 hold_ms=10000 last_action=talk\n"
     r = run_darwin_only
     assert_equal "hand-off Mac → iPhone → Mac", darwin_failed(r)["name"]
     assert_match(/Mac connects 3 -> 3/, darwin_failed(r)["detail"])

@@ -21,7 +21,7 @@ module StackchanSidecar
     end
 
     def music(path, at, count)
-      Ulaw.encode_pcm(Wav.samples(path, at, count), DEFAULT_GAIN)
+      Wav.softened(Wav.samples(path, at, count), DEFAULT_GAIN)
     end
   end
 
@@ -72,10 +72,10 @@ module StackchanSidecar
           size = u32le(chunk, 4)
           pos += 8
           if chunk.byteslice(0, 4) == "data"
-            left = size - at * 2
+            left = size - at
             return "" if left <= 0
-            f.seek(pos + at * 2)
-            return f.read(left < count * 2 ? left : count * 2).to_s
+            f.seek(pos + at)
+            return f.read(left < count ? left : count).to_s
           end
           pos += size + (size % 2)
           f.seek(pos)
@@ -84,48 +84,22 @@ module StackchanSidecar
       end
     end
 
-    def self.u32le(s, off)
-      s.getbyte(off) | (s.getbyte(off + 1) << 8) | (s.getbyte(off + 2) << 16) | (s.getbyte(off + 3) << 24)
-    end
-  end
-
-  module Ulaw
-    BIAS = 0x84
-    CLIP = 32635
-
-    def self.exponent(v)
-      e = 0
-      while v > 1 && e < 7
-        v >>= 1
-        e += 1
-      end
-      e
-    end
-
-    def self.encode_sample(sample)
-      sample = -32768 if sample < -32768
-      sample = 32767 if sample > 32767
-      sign = sample < 0 ? 0x80 : 0x00
-      mag = sample < 0 ? -sample : sample
-      mag = CLIP if mag > CLIP
-      mag += BIAS
-      exp = exponent((mag >> 7) & 0xFF)
-      mantissa = (mag >> (exp + 3)) & 0x0F
-      (~(sign | (exp << 4) | mantissa)) & 0xFF
-    end
-
-    def self.encode_pcm(pcm_le16, gain = 1.0)
-      n = pcm_le16.bytesize / 2
-      out = "\0" * n
-      i = 0
-      while i < n
-        s = pcm_le16.getbyte(2 * i) | (pcm_le16.getbyte(2 * i + 1) << 8)
-        s -= 0x10000 if s >= 0x8000
-        s = (s * gain).to_i unless gain == 1.0
-        out.setbyte(i, encode_sample(s))
-        i += 1
+    def self.softened(pcm, gain)
+      out = "\0" * (pcm.bytesize / 2 * 2)
+      at = 0
+      while at < out.bytesize
+        sample = pcm.getbyte(at) | (pcm.getbyte(at + 1) << 8)
+        sample -= 65536 if sample > 32767
+        sample = (sample * gain).to_i
+        out.setbyte(at, sample & 255)
+        out.setbyte(at + 1, (sample >> 8) & 255)
+        at += 2
       end
       out
+    end
+
+    def self.u32le(s, off)
+      s.getbyte(off) | (s.getbyte(off + 1) << 8) | (s.getbyte(off + 2) << 16) | (s.getbyte(off + 3) << 24)
     end
   end
 end
