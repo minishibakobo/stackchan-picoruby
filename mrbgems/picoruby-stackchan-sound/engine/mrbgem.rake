@@ -2,7 +2,7 @@ require "#{ENV.fetch('C_MRBGEM_DIR')}/lib/c_mrbgem"
 require "#{ENV.fetch('C_MRBGEM_DIR')}/examples/kana/dictionary"
 
 kana = CMrbgem::Build.fetch('https://github.com/kyoro/kana-c-mini', '8f4153cf2f4f4c6256e4968104e1c68926b32a8f')
-koyori = CMrbgem::Build.fetch('https://github.com/yossy79/Koyori-TTS-Nano', '20dd6719bc9cc012eaf5203051fb491ab21a4272')
+koyori = CMrbgem::Build.fetch('https://github.com/yossy79/Koyori-TTS-Nano', '5c923f01cc77edd9ccd8f4e3f8e8b6beb5d91c88')
 
 work = CMrbgem::Build.dir('stackchan_voice')
 tree = File.join(work, 'koyori')

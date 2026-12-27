@@ -1,6 +1,8 @@
 require 'test/unit'
 require 'yaml'
 require 'json'
+require 'fileutils'
+require 'tmpdir'
 require_relative '../acceptance/runner'
 require_relative '../acceptance/ops'
 
@@ -494,13 +496,29 @@ class AcceptanceTest < Test::Unit::TestCase
     assert_equal "pass", later.report["verdict"]
   end
 
-  def test_firmware_inputs_covers_exactly_what_the_aot_build_reads
-    assert_equal %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin aot/c-mrbgem.pin lib/aot_kernels.rb
-                   tools/aot mrbgems/picoruby-stackchan_logic mrbgems/picoruby-stackchan-sound
-                   mrbgems/picoruby-stackchan-camera build_config/camera.sdkconfig build_config/memory.sdkconfig lib/external_bss.rb], Acceptance::Runner::FIRMWARE_INPUTS
-    assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot"
-    assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/README.md"
-    assert_not_include Acceptance::Runner::FIRMWARE_INPUTS, "aot/test"
+  def test_every_firmware_input_is_in_the_repository_and_the_kernels_tests_are_not_one
+    FirmwareInputs::PATHS.each { |path| assert_path_exist File.expand_path("../#{path}", __dir__) }
+    assert_empty FirmwareInputs::PATHS & %w[aot aot/README.md aot/test]
+  end
+
+  def test_the_firmware_digest_follows_a_file_a_commit_and_an_uncommitted_edit
+    Dir.mktmpdir do |root|
+      FirmwareInputs::PATHS.each { |path| FileUtils.mkdir_p(File.dirname(File.join(root, path))); File.write(File.join(root, path), path) }
+      tree = File.join(root, "tree")
+      git = ->(*args) { assert system("git", "-C", tree, "-c", "user.name=t", "-c", "user.email=t@example.invalid", *args, out: File::NULL) }
+      FileUtils.mkdir_p(tree)
+      File.write(File.join(tree, "a"), "1")
+      git.("init", "-q"); git.("add", "a"); git.("commit", "-qm", "one")
+      seen = [FirmwareInputs.digest(root, trees: [tree])]
+      assert_equal seen[0], FirmwareInputs.digest(root, trees: [tree])
+      File.write(File.join(tree, "a"), "2")
+      seen << FirmwareInputs.digest(root, trees: [tree])
+      git.("commit", "-qam", "two")
+      seen << FirmwareInputs.digest(root, trees: [tree])
+      File.write(File.join(root, "aot/multicore.pin"), "other")
+      seen << FirmwareInputs.digest(root, trees: [tree]) << FirmwareInputs.digest(root, trees: [tree], extra: ["idf"])
+      assert_equal seen, seen.uniq
+    end
   end
 
   def test_a_changed_app_input_stops_the_check_until_acceptance_app_sends_it
@@ -618,7 +636,7 @@ class AcceptanceTest < Test::Unit::TestCase
 
   def dependencies_lock(version: "2.2.0", hash: "0f38")
     YAML.dump("dependencies" => { "espressif/esp32-camera" => { "component_hash" => hash, "version" => version },
-                                  "idf" => { "version" => "5.5.4" } })
+                                  "idf" => { "version" => "5.5.7" } })
   end
 
   def deployed_with_components(lock_file)

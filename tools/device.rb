@@ -8,6 +8,7 @@ require_relative "tasks"
 require_relative "../lib/build_paths"
 require_relative "../lib/deploy/picomodem"
 require_relative "../lib/qemu_gate"
+require_relative "../lib/firmware_inputs"
 require_relative "../lib/esp_port"
 require_relative "../lib/device_lock"
 
@@ -25,7 +26,8 @@ def newest_esp_python
     .max_by { |p| File.basename(File.dirname(File.dirname(p))).scan(/\d+/).map(&:to_i) }
 end
 
-ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.4/export.sh')
+PICORUBY_BUILD = File.expand_path('tools/picoruby_build.sh', ROOT)
+ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.7/export.sh')
 ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
              File.expand_path('~/.espressif/python_env/idf5.5_py3.12_env/bin/python')
 
@@ -51,7 +53,7 @@ end
 
 def in_r2p2(cmd)
   abort "vendor/R2P2-ESP32 not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(R2P2_ROOT)
-  sh %Q{bash -c '. #{ESP_IDF_EXPORT} && export #{r2p2_build_env} && cd #{R2P2_ROOT} && #{cmd}'}
+  sh %Q{#{PICORUBY_BUILD} bash -c '. #{ESP_IDF_EXPORT} && export #{r2p2_build_env} && cd #{R2P2_ROOT} && #{cmd}'}
 end
 
 def r2p2_build_cmd(*targets, port: nil)
@@ -171,7 +173,7 @@ task "aot:host" do
   sh(AotKernels.env(ROOT).merge(
        "MRUBY_CONFIG"    => File.expand_path("build_config/picoruby-aot-host.rb", ROOT),
        "MRUBY_BUILD_DIR" => File.expand_path("build", ROOT)),
-     "rake", "-C", PICORUBY_ROOT, "-j8")
+     PICORUBY_BUILD, "rake", "-C", PICORUBY_ROOT, "-j8")
 end
 
 QEMU_ROOT = File.expand_path("build/qemu", ROOT)
@@ -273,13 +275,16 @@ def qemu_write_efuse_image(path)
   File.binwrite(path, QemuGate.efuse_image)
 end
 
-def qemu_run_and_poll(flash:, efuse:, log:, timeout: 900)
-  argv = QemuGate.argv(qemu: qemu_binary_path, flash: flash, efuse: efuse, log: log)
+def qemu_run_and_poll(flash:, efuse:, log:, timeout: 120)
+  argv = QemuGate.argv(qemu: qemu_binary_path, flash: flash, efuse: efuse)
   stderr_log = "#{log}.stderr"
-  pid = Process.spawn(*argv, out: File::NULL, err: stderr_log)
+  keyboard, terminal = IO.pipe
+  pid = Process.spawn(*argv, in: keyboard, out: log, err: stderr_log)
   deadline = Time.now + timeout
+  answered = 0
   loop do
-    verdict = QemuGate.verdict(File.exist?(log) ? File.binread(log) : '')
+    shown = File.binread(log)
+    verdict = QemuGate.verdict(shown)
     return verdict if verdict.decided
     _, status = Process.wait2(pid, Process::WNOHANG)
     if status
@@ -287,10 +292,14 @@ def qemu_run_and_poll(flash:, efuse:, log:, timeout: 900)
       return QemuGate::Verdict.new(false, "qemu exited (#{status}) before a verdict: #{File.read(stderr_log).strip}", true)
     end
     return QemuGate::Verdict.new(false, "#{verdict.message} within #{timeout} s", true) if Time.now >= deadline
-    sleep 1
+    answers = QemuGate.terminal_answers(shown)
+    terminal.write(answers.drop(answered).join)
+    answered = answers.size
+    sleep 0.1
   end
 ensure
   qemu_stop(pid) if pid
+  [keyboard, terminal].each { |io| io&.close }
 end
 
 def qemu_stop(pid)
@@ -345,8 +354,17 @@ task "r2p2:flash" do
   build_then_flash!(espport)
 end
 
-task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
-  in_r2p2 "rake native:setup" unless File.executable?(HOST_MRBC)
+def firmware_digest
+  trees = [R2P2_ROOT, PICORUBY_ROOT, *Dir[File.join(PICORUBY_ROOT, 'build', 'repos', 'esp32-picoruby', '*')]]
+  FirmwareInputs.digest(ROOT, trees: trees, extra: [File.realpath(ESP_IDF_EXPORT), File.read(QEMU_CONSOLE_FRAGMENT), ENV['USE_WIFI'], ENV['PICORB_DEBUG']])
+end
+
+# The firmware is built from nothing when anything it is made of has changed, and not at all otherwise.
+def qemu_build_firmware
+  stamp = File.join(QEMU_BUILD_DIR, 'stackchan.inputs')
+  if File.exist?(stamp) && File.exist?(File.join(QEMU_BUILD_DIR, 'flash_args')) && File.read(stamp) == firmware_digest
+    return puts "[r2p2:qemu_check] nothing the firmware is made of has changed; booting the last build"
+  end
   clean_picoruby_build!
   rm_rf QEMU_BUILD_DIR if Dir.exist?(QEMU_BUILD_DIR)
   project_sdkconfig = "#{R2P2_ROOT}/sdkconfig"
@@ -356,6 +374,12 @@ task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
   after = File.exist?(project_sdkconfig) ? Digest::SHA256.file(project_sdkconfig).hexdigest : nil
   abort "[r2p2:qemu_check] the QEMU build changed #{project_sdkconfig}" unless before == after
   abort "[r2p2:qemu_check] #{QEMU_BUILD_DIR}/sdkconfig missing" unless File.exist?("#{QEMU_BUILD_DIR}/sdkconfig")
+  File.write(stamp, firmware_digest)
+end
+
+task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
+  in_r2p2 "rake native:setup" unless File.executable?(HOST_MRBC)
+  qemu_build_firmware
 
   mkdir_p QEMU_RUN_DIR
   probe_app = File.expand_path(ENV.fetch('QEMU_PROBE_APP', 'apps/robot/app.rb'), ROOT)
@@ -367,14 +391,19 @@ task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
   qemu_merged_flash_image(flash_bin)
   qemu_overwrite_storage(flash_bin, storage_bin)
 
-  efuse_bin = File.join(QEMU_RUN_DIR, 'efuse.bin')
-  qemu_write_efuse_image(efuse_bin)
+  debug = '/tmp/stackchan-picoruby-debug'
+  mkdir_p debug
+  log = File.join(debug, "qemu-#{Time.now.strftime('%Y%m%d-%H%M%S')}")
+  boots = Array.new(QemuGate::BOOTS) do |i|
+    flash = File.join(QEMU_RUN_DIR, "flash-#{i}.bin")
+    efuse = File.join(QEMU_RUN_DIR, "efuse-#{i}.bin")
+    cp flash_bin, flash
+    qemu_write_efuse_image(efuse)
+    Thread.new { qemu_run_and_poll(flash: flash, efuse: efuse, log: "#{log}-#{i}.log") }
+  end
+  verdict = QemuGate.overall(boots.map(&:value))
 
-  mkdir_p '/tmp/stackchan-picoruby-debug'
-  log = "/tmp/stackchan-picoruby-debug/qemu-#{Time.now.strftime('%Y%m%d-%H%M%S')}.log"
-  verdict = qemu_run_and_poll(flash: flash_bin, efuse: efuse_bin, log: log)
-
-  puts "[r2p2:qemu_check] #{verdict.pass ? 'PASS' : 'FAIL'} — #{verdict.message} — log: #{log}"
+  puts "[r2p2:qemu_check] #{verdict.pass ? 'PASS' : 'FAIL'} — #{verdict.message} — log: #{log}-*.log"
   abort "[r2p2:qemu_check] FAIL" unless verdict.pass
 end
 

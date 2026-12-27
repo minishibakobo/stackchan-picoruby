@@ -20,7 +20,7 @@ fi
 want="$(git hash-object "$config") $(git -C "$picoruby" rev-parse HEAD)"
 if [ ! -x "$bin" ] || [ "$(cat "$build/stamp" 2>/dev/null)" != "$want" ]; then
   rm -rf "$build"
-  MRUBY_CONFIG="$config" MRUBY_BUILD_DIR="$build" rake -C "$picoruby" >&2
+  MRUBY_CONFIG="$config" MRUBY_BUILD_DIR="$build" "$root/tools/picoruby_build.sh" rake -C "$picoruby" >&2
   echo "$want" > "$build/stamp"
 fi
 

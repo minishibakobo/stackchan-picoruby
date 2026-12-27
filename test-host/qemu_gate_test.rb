@@ -8,10 +8,10 @@ class QemuGateTest < Test::Unit::TestCase
 
   def test_pins_cover_the_four_platforms_with_url_and_sha256
     expected = {
-      "x86_64-linux" => "588bfaccd0f929650655d10a580f020c6ba9c131712d8fa519280081b8d126eb",
-      "aarch64-linux" => "317f6e0fd1dba0886d8110709823d909593ef29438822a14f81ebe19d72ce7cd",
-      "x86_64-darwin" => "00b9dbc2124cf7633cb86f264fbc524226ad4001bce68bbdba43c9bdc4eb026e",
-      "arm64-darwin" => "aa92e337461d482f5d9f31cd8efc0bd67b3de8fcfcfb567289cb43a59c184651",
+      "x86_64-linux" => "fbc3bffa9fa71192847969a627a584aabe2e86d85bed4902a096ff06c2b8a815",
+      "aarch64-linux" => "dad4a8f44b5649b1f110963d479a77edb0ad2484cde79403e3a19c50efdd5281",
+      "x86_64-darwin" => "f0d0e055fb4e190cc2c652f0591f74ea00e543acd7b88cde7e34d24f51f87d11",
+      "arm64-darwin" => "35d0b68908c90697f997543e0c604d4462b46abff7c4bcb07ba513dcc300c792",
     }
     expected.each do |platform, sha256|
       pin = QemuGate::PINS.fetch(platform)
@@ -23,13 +23,13 @@ class QemuGateTest < Test::Unit::TestCase
 
   def test_pin_url_carries_the_release_platform_slug
     assert_equal(
-      "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817/" \
-      "qemu-xtensa-softmmu-esp_develop_9.2.2_20250817-x86_64-linux-gnu.tar.xz",
+      "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20261109/" \
+      "qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz",
       QemuGate::PINS.fetch("x86_64-linux").fetch(:url)
     )
     assert_equal(
-      "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817/" \
-      "qemu-xtensa-softmmu-esp_develop_9.2.2_20250817-aarch64-apple-darwin.tar.xz",
+      "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20261109/" \
+      "qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-aarch64-apple-darwin.tar.xz",
       QemuGate::PINS.fetch("arm64-darwin").fetch(:url)
     )
   end
@@ -72,9 +72,21 @@ class QemuGateTest < Test::Unit::TestCase
     end
   end
 
+  def test_the_terminal_answers_what_the_shell_asks_in_order
+    assert_equal ["\e[0n", "\e[24;80R"], QemuGate.terminal_answers("ok\e[5n\e[2J\e[6n\xFF".b)
+    assert_empty QemuGate.terminal_answers("\e[2J")
+  end
+
+  def test_one_failed_boot_fails_the_gate
+    good = QemuGate::Verdict.new(true, "ready", true)
+    bad = QemuGate::Verdict.new(false, "panic", true)
+    assert_equal bad, QemuGate.overall([good, bad, good])
+    assert QemuGate.overall([good, good]).pass
+  end
+
   def test_argv_builds_the_exact_qemu_invocation
     argv = QemuGate.argv(qemu: "/build/qemu/bin/qemu-system-xtensa", flash: "/tmp/flash.bin",
-                          efuse: "/tmp/efuse.bin", log: "/tmp/qemu-42.log")
+                          efuse: "/tmp/efuse.bin")
     assert_equal(
       [
         "/build/qemu/bin/qemu-system-xtensa",
@@ -85,11 +97,8 @@ class QemuGateTest < Test::Unit::TestCase
         "-global", "driver=nvram.esp32s3.efuse,property=drive,value=efuse",
         "-global", "driver=timer.esp32s3.timg,property=wdt_disable,value=true",
         "-display", "none",
-        "-serial", "file:/tmp/qemu-42.log",
+        "-serial", "stdio",
         "-monitor", "none",
-        "-icount", "shift=2,align=off,sleep=off",
-        "-seed", "1",
-        "-rtc", "clock=vm",
       ],
       argv
     )

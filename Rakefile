@@ -3,13 +3,13 @@ require "#{__dir__}/lib/build_paths"
 # Build trees fetched by `bin/picorake vendor:setup` (gitignored). ENV-overridable so a
 # fork or branch swap needs no edit here.
 R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/bash0C7/R2P2-ESP32.git"
-R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/stackchan-4.1.0"
+R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/sleepy-hamilton-7z5dp1"
 
 R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/minishibakobo/R2P2-darwin.git"
 R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/stackchan-4.1.0"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
 DARWIN_PICORUBY_REPO = ENV["PICORUBY_REPO"] || "https://github.com/bash0C7/picoruby.git"
-DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "claude/stackchan-4.1.0"
+DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "claude/sleepy-hamilton-7z5dp1"
 
 FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/minishibakobo/picoruby-foundation-model.git"
 FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
@@ -57,6 +57,7 @@ namespace :vendor do
   end
 end
 
+PICORUBY_BUILD = File.expand_path("tools/picoruby_build.sh", __dir__)
 PICORUBY_VM = File.join(PICORUBY_ROOT, "build", "host-picotest", "bin", "picoruby")
 
 def run(*argv)
@@ -117,6 +118,13 @@ namespace :test do
   end
 end
 
+namespace :theorems do
+  desc "Prove theorems/ and compare its models with the real classes (needs Lean: elan, or LEAN_BIN=)"
+  task :check do
+    tool "theorems", "theorems:check"
+  end
+end
+
 namespace :face do
   desc "Write spec/golden/face_<NAME>.dump. FACE=neutral|smile|joy|surprised|sad|angry|closed"
   task :register_golden do
@@ -134,7 +142,7 @@ namespace :picotest do
   task :build do
     raise "picoruby tree not found: #{PICORUBY_ROOT}\n  set PICORUBY_ROOT, or run `bin/picorake vendor:setup`." unless File.directory?(PICORUBY_ROOT)
     config = File.expand_path('build_config/picoruby-test.rb', __dir__)
-    sh "env", "MRUBY_CONFIG=#{config}", "rake", "all", chdir: PICORUBY_ROOT
+    sh PICORUBY_BUILD, "env", "MRUBY_CONFIG=#{config}", "rake", "all", chdir: PICORUBY_ROOT
   end
 
   task :ensure_vm do
@@ -279,7 +287,7 @@ namespace :pc do
     darwin = R2P2_DARWIN_ROOT
     src    = File.join(darwin, "vendor", "picoruby")
     raise "#{src} not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(src)
-    sh "env", "MRUBY_BUILD_DIR=#{File.join(darwin, 'build')}",
+    sh PICORUBY_BUILD, "env", "MRUBY_BUILD_DIR=#{File.join(darwin, 'build')}",
        "MRUBY_CONFIG=#{File.expand_path('build_config/darwin-stackchan-pc.rb', __dir__)}",
        "rake", "-C", src
   end
@@ -339,7 +347,7 @@ end
 def apple_app_rake(platform, task, env = {})
   raise "#{R2P2_DARWIN_ROOT} not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(R2P2_DARWIN_ROOT)
   vars = apple_app_env(platform).merge(env).map { |k, v| "#{k}=#{v}" }
-  run "env", *vars, "rake", "-C", R2P2_DARWIN_ROOT, "#{platform}:app:#{task}"
+  run PICORUBY_BUILD, "env", *vars, "rake", "-C", R2P2_DARWIN_ROOT, "#{platform}:app:#{task}"
 end
 
 APPLE_APPS.each_key do |platform|

@@ -11,12 +11,17 @@ module LogicLibrary
   GEM = File.join(ROOT, 'mrbgems/picoruby-stackchan_logic')
   KERNEL = File.join(GEM, 'kernel')
   DIR = File.join(ROOT, 'build/test-host/logic')
+  CC = system('ccache', '--version', out: File::NULL) ? %w[ccache cc] : %w[cc]
   LIBRARY = File.join(DIR, 'liblogic.a')
 
   module_function
 
   def cc_args
-    build unless File.file?(LIBRARY) && File.read("#{LIBRARY}.stamp") == stamp
+    FileUtils.mkdir_p(File.dirname(DIR))
+    File.open("#{DIR}.lock", "w") do |lock|
+      lock.flock(File::LOCK_EX)
+      build unless File.file?(LIBRARY) && File.read("#{LIBRARY}.stamp") == stamp
+    end
     ["-I#{DIR}/gen/include", "-I#{GEM}/include", "-I#{AotKernels.multicore_dir(ROOT)}/include", "#{GEM}/src/stackchan_desk.c", LIBRARY, '-lm', '-lpthread']
   end
 
@@ -44,7 +49,7 @@ module LogicLibrary
     Array.new(Etc.nprocessors) do
       Thread.new do
         while (source = sources.pop)
-          run('cc', '-std=gnu17', '-O2', '-w', *defines.map { |d| "-D#{d}" }, *includes.map { |i| "-I#{i}" }, *flags.flat_map(&:split),
+          run(*CC, '-std=gnu17', '-O2', '-w', *defines.map { |d| "-D#{d}" }, *includes.map { |i| "-I#{i}" }, *flags.flat_map(&:split),
               '-c', source, '-o', File.join(DIR, 'obj', "#{File.basename(source, '.c')}.o"))
         end
       end

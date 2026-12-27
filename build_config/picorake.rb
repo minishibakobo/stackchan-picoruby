@@ -20,5 +20,5 @@ MRuby::Build.new("picorake") do |conf|
   mruby_gems = "#{MRUBY_ROOT}/mrbgems/picoruby-mruby/lib/mruby/mrbgems"
   %w[mruby-errno mruby-exit mruby-process mruby-struct mruby-signal].each { |g| conf.gem gemdir: "#{mruby_gems}/#{g}" }
   conf.gem core: "picoruby-digest"
-  conf.gem github: "minishibakobo/picorake", path: "mrbgems/picorake-bin", checksum_hash: "911b1a8d7b87d8a402867af4c6c472e08fe8403b"
+  conf.gem github: "minishibakobo/picorake", path: "mrbgems/picorake-bin", checksum_hash: "b46d1ea6fadda20aecd093066ad37ca58671a7b5"
 end
