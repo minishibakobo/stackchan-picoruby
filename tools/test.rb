@@ -24,15 +24,15 @@ def host_jobs
   end
 end
 
-def rigor_job
-  JobPool::Job.new("rigor", -> { system(RbConfig.ruby, File.join(ROOT, "tools", "rigor.rb"), "rigor:check") })
+def rigor_job(task = "rigor:check")
+  JobPool::Job.new("rigor", -> { system(RbConfig.ruby, File.join(ROOT, "tools", "rigor.rb"), task) })
 end
 
 def theorems_job
   JobPool::Job.new("theorems", -> { system(RbConfig.ruby, File.join(ROOT, "tools", "theorems.rb"), "theorems:check") })
 end
 
-def every_job = [rigor_job, theorems_job, *host_jobs, *picotest_jobs]
+def every_job(rigor: rigor_job) = [rigor, theorems_job, *host_jobs, *picotest_jobs]
 
 def qemu_job
   JobPool::Job.new("qemu_check", -> { Bundler.with_unbundled_env { system(File.join(ROOT, "bin", "picorake"), "r2p2:qemu_check") } })
@@ -73,7 +73,8 @@ def explain(choice, chosen, all)
   choice.changed.sort_by { |path, count| [-count, path] }.each do |path, count|
     puts "changed: #{path} (#{choice.unknown.include?(path) ? 'no check is known to read it, so every check runs' : "read by #{count}"})"
   end
-  puts "#{choice.unproven.size} have not passed here with these build trees and tools" unless choice.unproven.empty?
+  unproven = chosen.count { |job| choice.unproven.include?(job.name) }
+  puts "#{unproven} have not passed here with these build trees and tools" if unproven.positive?
   puts "runs #{chosen.size} of #{all.size} checks"
 end
 
@@ -84,7 +85,7 @@ end
 
 task "test:changed" do
   abort "test:changed picks the checks itself; SUITE= and FILTER= belong to test" if ENV["SUITE"] || ENV["FILTER"]
-  all = every_job
+  all = every_job(rigor: rigor_job("rigor:check_changed"))
   choice = inputs.choose
   chosen = all.select { |job| choice.runs.include?(job.name) }
   explain(choice, chosen, all)

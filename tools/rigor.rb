@@ -55,13 +55,31 @@ task "rigor:assert_signatures" do
   MSG
 end
 
-task "rigor:check", ["rigor:assert_signatures"] do
+def rigor_diff(*options)
   absolute = JSON.parse(File.read(RIGOR_SNAPSHOT))
   absolute["diagnostics"].each { |d| d["path"] = rigor_absolutize(d["path"]) }
   Tempfile.create(["rigor-baseline", ".json"]) do |f|
     f.write(JSON.generate(absolute))
     f.flush
-    unbundled { sh RIGOR_ENV, *RIGOR_CMD, "diff", f.path }
+    unbundled { sh RIGOR_ENV, *RIGOR_CMD, "diff", f.path, *options }
+  end
+end
+
+def rigor_report(*options)
+  json = unbundled { IO.popen(RIGOR_ENV, [*RIGOR_CMD, "check", "--format=json", *options], &:read) }
+  abort "rigor check produced no JSON" if json.nil? || json.strip.empty?
+  json
+end
+
+task "rigor:check", ["rigor:assert_signatures"] do
+  rigor_diff
+end
+
+task "rigor:check_changed", ["rigor:assert_signatures"] do
+  Tempfile.create(["rigor-current", ".json"]) do |f|
+    f.write(rigor_report("--incremental"))
+    f.flush
+    rigor_diff "--current=#{f.path}"
   end
 end
 
@@ -78,9 +96,7 @@ task "rigor:mcp" do
 end
 
 task "rigor:snapshot" do
-  json = unbundled { IO.popen(RIGOR_ENV, [*RIGOR_CMD, "check", "--format=json"], &:read) }
-  abort "rigor check produced no JSON" if json.nil? || json.strip.empty?
-  report = JSON.parse(json)
+  report = JSON.parse(rigor_report)
   report["diagnostics"].each { |d| d["path"] = rigor_relativize(d["path"]) }
   File.write(RIGOR_SNAPSHOT, JSON.pretty_generate(report) + "\n")
   puts "wrote #{RIGOR_SNAPSHOT} (#{report["diagnostics"].size} diagnostics)"
