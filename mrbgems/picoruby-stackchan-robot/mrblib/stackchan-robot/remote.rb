@@ -5,10 +5,11 @@ module StackChan
                    :selftest, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop,
                    :stream, :sounding, :servo_health, :amp_volume, :memory, :say, :voice, :screen,
                    :camera_start, :camera_stop, :camera_shoot, :camera_size, :camera_part, :camera,
-                   :hear_open, :hear_read, :hear_stop, :hear_set, :hear_probe, :hear_record, :hear_tape, :hear]
+                   :hear_open, :hear_read, :hear_stop, :hear_set, :hear_probe, :hear_record, :hear_tape, :hear, :pace]
 
       TOUCH_QUEUE_CAP = 16
       TOUCH_KEPT_MS   = 3000
+      SLOW_MS         = 100
 
       class Lines < Array
         def write(s)
@@ -29,6 +30,8 @@ module StackChan
         @ear          = ear
         @touch_queue  = []
         @touched_at   = []
+        @paced_at     = nil
+        count_pace_afresh
         names = remote_handlers.keys
         i = 0
         while i < names.size
@@ -196,6 +199,21 @@ module StackChan
         lines
       end
 
+      def paced(now_ms)
+        took = @paced_at ? now_ms - @paced_at : 0
+        @paced_at = now_ms
+        @rounds += 1
+        @slowest = took if took > @slowest
+        @slow += 1 if took > SLOW_MS
+      end
+
+      def pace
+        lines = Lines.new
+        lines.write("<pace:rounds:#{@rounds},slowest_ms:#{@slowest},over_#{SLOW_MS}_ms:#{@slow}>\n")
+        count_pace_afresh
+        lines
+      end
+
       def central_gone
         hear_stop
       rescue => e
@@ -270,6 +288,12 @@ module StackChan
       end
 
       private
+
+      def count_pace_afresh
+        @rounds  = 0
+        @slowest = 0
+        @slow    = 0
+      end
 
       def forget_first_touch
         @touch_queue.shift

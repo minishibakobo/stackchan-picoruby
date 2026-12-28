@@ -20,11 +20,19 @@ class StackchanEarLogic
   PROBE_CLEAR   = 20
   NOISE_SAMPLES = 128
 
-  HALF_DELAY = 32
-  LAG_STEP   = 3
+  HALF_DELAY    = 32
+  LAG_STEP      = 3
+  COMPARE_EVERY = 2
 
   IDLE  = -1
   FRESH = 2
+
+  AFTER_VM  = 0
+  BESIDE_VM = 4
+  AHEAD_VM  = 8
+  BEHIND_MS = 110
+
+  LONGEST_FILTER = 4
 
   def initialize
     @heard = IO::Buffer.new(BLOCKS * BLOCK_BYTES)
@@ -36,6 +44,9 @@ class StackchanEarLogic
     @listening = false
     @fresh = false
     @aec = false
+    @filter = LONGEST_FILTER
+    @ahead = false
+    @waited = 0
     @barging = false
     @delay = 0
     @first = 0
@@ -54,11 +65,12 @@ class StackchanEarLogic
     @aligned = 0
     @louder = false
     @alike = 0
+    @voice = 0.0
     @cuts = 0
     @lost = 0
   end
 
-  attr_reader :listening, :probing
+  attr_reader :listening, :probing, :filter
 
   def start
     return true if @listening
@@ -80,9 +92,10 @@ class StackchanEarLogic
     true
   end
 
-  def turn
+  def turn(waited_ms)
     return IDLE unless @listening
-    want = @aec ? 1 : 0
+    @waited = waited_ms if waited_ms > @waited || @fresh
+    want = (@aec ? 1 : 0) + rank(waited_ms)
     return want unless @fresh
     @fresh = false
     @past.clear
@@ -117,28 +130,23 @@ class StackchanEarLogic
     from = @aligned + 2 * (1 - HALF_DELAY - LAG_STEP * step)
     both = 0
     both_low = 0
-    mine = 0
-    mine_low = 0
     played = 0
     played_low = 0
     i = 0
     while i < BLOCK_SAMPLES
-      a = @frame.get_value(:s16, 2 * i)
-      b = @past.get_value(:s16, from + 4 * i)
-      square = a * b
-      both += square >> 14
-      both_low += square & 16_383
-      square = a * a
-      mine += square >> 14
-      mine_low += square & 16_383
-      square = b * b
-      played += square >> 14
-      played_low += square & 16_383
-      i += 1
+      sample = @past.get_value(:s16, from + 4 * i)
+      product = @frame.get_value(:s16, 2 * i) * sample
+      both += product >> 14
+      both_low += product & 16_383
+      product = sample * sample
+      played += product >> 14
+      played_low += product & 16_383
+      i += COMPARE_EVERY
     end
+    @voice = voice_weight if step == 0
     sum = whole(both, both_low)
     sum = -sum if sum < 0.0
-    alike = (sum * 100.0 / (Math.sqrt(whole(mine, mine_low)) * Math.sqrt(whole(played, played_low)) + 1.0)).to_i
+    alike = (sum * 100.0 / (@voice * Math.sqrt(whole(played, played_low)) + 1.0)).to_i
     @alike = alike if alike > @alike
     @alike < StackchanBarge::ALIKE
   end
@@ -168,6 +176,12 @@ class StackchanEarLogic
     when "aec"
       return false if value > 1
       @aec = value == 1
+    when "filter"
+      return false if value < 1 || value > LONGEST_FILTER
+      @filter = value
+    when "ahead"
+      return false if value > 1
+      @ahead = value == 1
     when "barge"
       return false if value > 1
       @barging = value == 1
@@ -257,13 +271,33 @@ class StackchanEarLogic
     @probing = false
   end
 
-  def report(aec, aec_us, aec_us_max, port)
+  def report(aec, aec_us, aec_us_max, chunk_us, chunk_us_max, port)
     state = @probing ? "probing" : (@listening ? "on" : "off")
     "#{state},aec:#{aec},barge:#{@barging ? 1 : 0},delay:#{@delay},probe:#{@score},aec_us:#{aec_us},aec_us_max:#{aec_us_max}," \
+      "chunk_us:#{chunk_us},chunk_us_max:#{chunk_us_max},filter:#{@filter},ahead:#{@ahead ? 1 : 0},wait_ms_max:#{@waited}," \
       "e:#{@cleaned},r:#{@reference},n:#{@barge.noise},cuts:#{@cuts},lost:#{@lost},#{port}"
   end
 
   private
+
+  def rank(waited_ms)
+    return AHEAD_VM if @ahead
+    waited_ms < BEHIND_MS ? AFTER_VM : BESIDE_VM
+  end
+
+  def voice_weight
+    high = 0
+    low = 0
+    i = 0
+    while i < BLOCK_SAMPLES
+      sample = @frame.get_value(:s16, 2 * i)
+      square = sample * sample
+      high += square >> 14
+      low += square & 16_383
+      i += COMPARE_EVERY
+    end
+    Math.sqrt(whole(high, low))
+  end
 
   def loudness(buffer, at)
     high = 0

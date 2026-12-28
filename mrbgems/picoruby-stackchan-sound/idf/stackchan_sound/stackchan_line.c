@@ -23,6 +23,7 @@
 #define BLOCK_US        5000
 #define PIECE           128
 #define FULL_WAIT_MS    10
+#define VM_PRIORITY     2
 
 static stackchan_duplex_t duplex;
 static stackchan_dma_clock_t sent_clock, received_clock;
@@ -91,6 +92,7 @@ hear(void)
 bool
 stackchan_line_open(int mclk_pin)
 {
+  if (uxTaskPriorityGet(NULL) < VM_PRIORITY) vTaskPrioritySet(NULL, VM_PRIORITY);
   if (is_open) return stackchan_tasks_start_ear(hear);
   if (opened != NULL) return false;
   const uint32_t psram = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
@@ -166,6 +168,19 @@ bool
 stackchan_ear_port_sounding(void)
 {
   return is_open && !stackchan_duplex_drained(&duplex);
+}
+
+int
+stackchan_ear_port_waited_ms(void)
+{
+  return ((int)stackchan_duplex_ready(&duplex) + STACKCHAN_EAR_LINE_FRAMES) / (STACKCHAN_DUPLEX_RATE / 1000);
+}
+
+void
+stackchan_ear_port_rank(int rank)
+{
+  const UBaseType_t priority = VM_PRIORITY - 1 + rank;
+  if (uxTaskPriorityGet(NULL) != priority) vTaskPrioritySet(NULL, priority);
 }
 
 void

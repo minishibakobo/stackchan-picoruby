@@ -13,6 +13,7 @@
 #define FRAMES        STACKCHAN_EAR_FRAMES
 #define AEC           1
 #define FRESH         2
+#define RANK_SHIFT    2
 #define NOISE_SAMPLES 128
 #define PROBE_NOISE   12000
 #define PROBE_WAIT_MS 2000
@@ -25,11 +26,20 @@ typedef struct {
 static frames_t *frames;
 static stackchan_resampler_t mic_down, reference_down, half_down;
 static bool aec_open;
-static int aec_us, aec_us_max;
+static int aec_us, aec_us_max, chunk_us, chunk_us_max;
+
+static int
+took(int64_t from, int *most)
+{
+  const int us = (int)(stackchan_ear_port_now_us() - from);
+  if (us > *most) *most = us;
+  return us;
+}
 
 static void
-fresh_filters(void)
+start_afresh(void)
 {
+  aec_us_max = chunk_us_max = 0;
   stackchan_resample_init(&mic_down, STACKCHAN_RESAMPLE_48K_TO_16K);
   stackchan_resample_init(&reference_down, STACKCHAN_RESAMPLE_48K_TO_16K);
   stackchan_resample_init(&half_down, STACKCHAN_RESAMPLE_16K_TO_8K);
@@ -38,7 +48,11 @@ fresh_filters(void)
 static void
 cancel_echo(bool wanted)
 {
-  if (wanted && !aec_open) aec_open = stackchan_aec_open(1);
+  if (wanted && !aec_open) {
+    intptr_t filter = 0;
+    STACKCHAN_ASK(NULL, ear_filter(&filter));
+    aec_open = stackchan_aec_open(1, (int)filter);
+  }
   if (!wanted && aec_open) {
     stackchan_aec_close();
     aec_open = false;
@@ -49,17 +63,19 @@ cancel_echo(bool wanted)
   }
   const int64_t from = stackchan_ear_port_now_us();
   stackchan_aec_run(frames->mic, frames->reference, frames->voice);
-  aec_us = (int)(stackchan_ear_port_now_us() - from);
-  if (aec_us > aec_us_max) aec_us_max = aec_us;
+  aec_us = took(from, &aec_us_max);
 }
 
 void
 stackchan_ear_chunk(const int16_t *mic, const int16_t *reference)
 {
+  const int64_t from = stackchan_ear_port_now_us();
+  const int waited_ms = stackchan_ear_port_waited_ms();
   intptr_t turn = -1;
-  STACKCHAN_ASK(NULL, ear_turn(&turn));
+  STACKCHAN_ASK(NULL, ear_turn(waited_ms, &turn));
   if (turn < 0) return;
-  if (turn & FRESH) fresh_filters();
+  stackchan_ear_port_rank((int)turn >> RANK_SHIFT);
+  if (turn & FRESH) start_afresh();
   stackchan_resample(&mic_down, mic, STACKCHAN_EAR_LINE_FRAMES, frames->mic);
   stackchan_resample(&reference_down, reference, STACKCHAN_EAR_LINE_FRAMES, frames->reference);
   STACKCHAN_ASK(frames, ear_before());
@@ -70,6 +86,7 @@ stackchan_ear_chunk(const int16_t *mic, const int16_t *reference)
   STACKCHAN_ASK(frames->voice, ear_listen(sounding, &doubtful));
   for (int step = 0; doubtful && step < COMPARE_STEPS; step++) STACKCHAN_ASK(NULL, ear_compare(step, &doubtful));
   STACKCHAN_ASK(NULL, ear_after(sounding));
+  chunk_us = took(from, &chunk_us_max);
 }
 
 bool
@@ -186,13 +203,13 @@ stackchan_ear_probe(void)
 const char *
 stackchan_ear_report(void)
 {
-  static char line[320];
-  char port[140];
+  static char line[384];
+  char port[160];
   const char *report = "";
   size_t length = 0;
   stackchan_ear_port_line(port, sizeof port);
   stackchan_desk_open(NULL);
-  const int raised = stackchan_logic_StackchanLogic_ear_report(aec_open, aec_us, aec_us_max, port, strlen(port), &report, &length);
+  const int raised = stackchan_logic_StackchanLogic_ear_report(aec_open, aec_us, aec_us_max, chunk_us, chunk_us_max, port, strlen(port), &report, &length);
   snprintf(line, sizeof line, "%.*s,raised:%d", (int)length, report, stackchan_desk_raised());
   stackchan_desk_close(raised);
   return line;

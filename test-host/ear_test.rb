@@ -29,9 +29,9 @@ class EarTest < Test::Unit::TestCase
 
   def tape = File.join(self.class.dir, 'tape')
 
-  def listen(mic, reference: nil, reads: true, sounding: false, **settings)
+  def listen(mic, reference: nil, reads: true, sounding: false, waited_ms: 32, **settings)
     reference ||= [0] * mic.size
-    out, err, status = Open3.capture3({ 'TAPE' => tape }, self.class.bin, 'listen', reads ? '1' : '0', sounding ? '1' : '0',
+    out, err, status = Open3.capture3({ 'TAPE' => tape, 'WAITED_MS' => waited_ms.to_s }, self.class.bin, 'listen', reads ? '1' : '0', sounding ? '1' : '0',
                                       *settings.flat_map { |k, v| [k.to_s, v.to_s] },
                                       stdin_data: mic.zip(reference).flatten.pack('s<*'), binmode: true)
     assert status.success?, "#{status} #{err}"
@@ -113,6 +113,23 @@ class EarTest < Test::Unit::TestCase
     assert_match(/aec_runs:60/, err)
   end
 
+  def test_the_ear_leaves_its_core_to_the_vm_until_two_thirds_of_its_ring_wait
+    ranks = [32, 105, 110, 160].map { |ms| listen(tone(1), waited_ms: ms).last[/rank:(\d)/, 1].to_i }
+    assert_equal [0, 0, 1, 1], ranks
+    assert_match(/wait_ms_max:160,/, listen(tone(1), waited_ms: 160).last)
+  end
+
+  def test_the_ear_goes_ahead_of_the_vm_when_told_to
+    _, err = listen(tone(1), ahead: 1)
+    assert_match(/ahead:1,/, err)
+    assert_match(/rank:2,/, err)
+  end
+
+  def test_the_canceller_opens_with_the_filter_that_was_set
+    assert_match(/filter:4,.*taps:4$/, listen(tone(1), aec: 1).last)
+    assert_match(/filter:2,.*taps:2$/, listen(tone(1), filter: 2, aec: 1).last)
+  end
+
   def test_the_tape_holds_the_microphone_then_the_reference
     listen(tone(40), reference: tone(40, hz: 1000, peak: 2000))
     samples = File.binread(tape).unpack('s<*')
@@ -149,6 +166,15 @@ class EarTest < Test::Unit::TestCase
     end
   end
 
+  def test_its_own_sound_is_known_at_every_delay_it_looks_for_and_at_no_other
+    wave = noise(60, peak: 1000)
+    stops = [0, 3, 6, 24, 45, 90].map do |lag|
+      sound = through_the_air(wave, times: 0.5, lag: lag).each_with_index.map { |s, i| i < 40 * LINE ? s / 20 : s * 8 }
+      listen(sound, reference: wave, sounding: true, barge: 1).last[/cut_calls:(\d+)/, 1].to_i
+    end
+    assert_equal [0, 0, 0, 0, 0, 1], stops
+  end
+
   def test_someone_who_speaks_over_a_melody_stops_it
     wave = melody
     voice = noise(150, peak: 6000)
@@ -179,7 +205,7 @@ class EarTest < Test::Unit::TestCase
   end
 
   def test_an_unknown_setting_or_a_value_out_of_range_is_refused
-    [%w[nothing 1], %w[delay 1024], %w[aec 2]].each do |pair|
+    [%w[nothing 1], %w[delay 1024], %w[aec 2], %w[filter 0], %w[filter 5], %w[ahead 2]].each do |pair|
       _, _, status = Open3.capture3({ 'TAPE' => tape }, self.class.bin, 'listen', '1', '0', *pair, stdin_data: '')
       assert_equal 4, status.exitstatus
     end
