@@ -60,7 +60,7 @@ into `vendor/` (gitignored, never hand-placed):
 
 ```
 vendor/R2P2-ESP32/    bash0C7/R2P2-ESP32. Device firmware build tree; its own
-                      picoruby submodule carries picoruby-ble and picoruby-i2s.
+                      picoruby submodule carries picoruby-ble.
 vendor/R2P2-darwin/   minishibakobo/R2P2-darwin. Apple platform: builds the Mac
                       PicoRuby VM and the iOS / watchOS apps from this repo's
                       apps/ and build_config/ (vendors its own picoruby). See
@@ -74,7 +74,10 @@ PY32 I/O expander, servo) are separate `minishibakobo/picoruby-*` repos that con
 fetches straight from GitHub (`conf.gem github:`) — no local clone or
 vendoring needed for those. The AOT kernels and
 picoruby-multicore go in as gem dirs; R2P2-ESP32 compiles every listed gem's
-`ports/esp32` sources, multicore's among them.
+`ports/esp32` sources, multicore's among them. The board's settings are here too:
+`build_config/partitions.csv`, `build_config/*.sdkconfig`, and the ESP-IDF
+components in `mrbgems/picoruby-stackchan-{board,sound,camera}/idf`, which
+R2P2-ESP32 takes from `R2P2_EXTRA_COMPONENT_DIRS`.
 
 The robot's behaviour is one DSL file; the engine gem does everything else:
 
@@ -92,8 +95,10 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      picoruby-stackchan_logic (what the ear, stream and camera
                      tasks decide: Ruby that spinel compiles, called on core 1),
                      picoruby-stackchan-sound (I2S both ways, the voice, the
-                     stream, the echo canceller) and picoruby-stackchan-camera
-                     (the camera task), the three part of the firmware,
+                     stream, the echo canceller), picoruby-stackchan-camera
+                     (the camera task) and picoruby-stackchan-board (the task
+                     stack left, letting the BLE central go), the four part
+                     of the firmware,
                      picoruby-drb-ble (dRuby over BLE),
                      picoruby-stackchan-controller (the Mac-side engine:
                      `StackChan.controller` DSL, BLE central, link
@@ -730,31 +735,30 @@ those ways and asserts the guard says so.
 
 ## Related repositories
 
-### [R2P2-ESP32 fork](https://github.com/bash0C7/R2P2-ESP32)
+### The forks of R2P2-ESP32 and picoruby
 
-Adds on top of upstream master:
+[bash0C7/R2P2-ESP32](https://github.com/bash0C7/R2P2-ESP32) and
+[bash0C7/picoruby](https://github.com/bash0C7/picoruby) each have one branch for
+this repo, `stackchan-picoruby`: a straight line on upstream's master, rebased as
+upstream moves. It holds only what any user of upstream could want. What is about
+StackChan or its board is in this repo.
 
-- `sdkconfigs/cores3`: CoreS3 SoC overlay (Quad PSRAM 8MB, 16MB Flash,
-  USB-Serial-JTAG console).
-- `sdkconfigs/bt_nimble`: a NimBLE host task stack of 8 KB, and SW coex
-  disabled, which avoids a `LoadProhibited` panic in `coex_schm_lock` on
-  BLE-only builds on ESP32-S3.
-- `R2P2_BUILD_CONFIG` names an external picoruby build config in place of
-  `build_config/xtensa-esp-picoruby.rb`. The component links `esp_driver_i2s`
-  for the ESP32 port of `picoruby-i2s`.
-- `Machine.stack_high_water_mark` reports the picoruby task's lowest free stack.
-- A 16 MB flash with a 9 MB factory partition (storage at `0x910000`);
-  `rake flash_storage` writes `storage.bin` where the partition table puts it.
-- Points its `components/picoruby-esp32/picoruby` submodule at the picoruby
-  fork's line below.
+R2P2-ESP32:
 
-### [picoruby fork](https://github.com/bash0C7/picoruby)
+- `R2P2_BUILD_CONFIG` names an external picoruby build config,
+  `R2P2_EXTRA_COMPONENT_DIRS` external ESP-IDF component directories, and
+  `PICORB_VM` the VM of a fresh build directory.
+- `rake flash_storage` writes `storage.bin` where the partition table puts it.
+- The last commit points the `components/picoruby-esp32/picoruby` submodule at
+  the picoruby branch.
 
-One line for the firmware and the Apple builds: upstream master with a BLE
-peripheral that can drop its central, optional gems loaded through
-`extern(name, true)` so that `mrb_open` raises nothing on ESP32,
-`picoruby-i2s`, a DRb TCP server that keeps accepting after a client hangs
-up, and `blink_led` guarded for builds without `picoruby-shell`.
+picoruby:
+
+- A BLE peripheral on ESP32 reports a disconnection once.
+- Optional gems load through `extern(name, true)`, and the wasm build is told by
+  `const_defined?`, so `mrb_open` raises nothing on ESP32.
+- A DRb TCP server keeps accepting after a client hangs up.
+- `blink_led` is guarded for builds without `picoruby-shell`.
 
 ### [R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin)
 

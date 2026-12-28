@@ -27,7 +27,8 @@ ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.4
 ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
              File.expand_path('~/.espressif/python_env/idf5.5_py3.12_env/bin/python')
 
-SDKCONFIG_DEFAULTS_CORES3 = "sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/cores3;sdkconfigs/bt_nimble;#{File.expand_path('build_config/camera.sdkconfig', ROOT)};#{File.expand_path('build_config/memory.sdkconfig', ROOT)}"
+BOARD_SDKCONFIGS = %w[cores3 nimble camera memory].map { |name| File.expand_path("build_config/#{name}.sdkconfig", ROOT) }
+SDKCONFIG_DEFAULTS_CORES3 = ["sdkconfig.defaults", "sdkconfigs/usb_console", *BOARD_SDKCONFIGS].join(";")
 PICORUBY_BUILD_DIR = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/build/esp32-picoruby"
 R2P2_VM_BY_TASK = { 'picoruby' => 'mruby' }.freeze
 R2P2_VM_TASK = 'picoruby'
@@ -134,7 +135,7 @@ def deploy_application_and_wait(label)
 end
 
 ESP32_BUILD_CONFIG = File.expand_path("build_config/esp32-stackchan.rb", ROOT)
-ESP32_COMPONENT_DIRS = File.expand_path("mrbgems/picoruby-stackchan-camera/idf", ROOT)
+ESP32_COMPONENT_DIRS = %w[board camera sound].map { |part| File.expand_path("mrbgems/picoruby-stackchan-#{part}/idf", ROOT) }.join(";")
 
 def r2p2_build_env
   require_relative "../lib/aot_kernels"

@@ -26,7 +26,7 @@ paths:
 - **clean build必須**: `rake`は`libmruby.a`をobjectの一覧から作り直すため、sourceが動いた後の古いobjectが残る。`clean_picoruby_build`依存を外さない。undefined symbolはsource treeをgrepし、無ければobject陳腐化。
 - **picomodemの同期**: hostは`Starting shell`、ACK `0x06`の順に、deviceが出すbyteだけを合図に進む（`lib/deploy/picomodem.rb`）。shellは端末に問い合わせている間の入力を捨てるので、静かになってから`Ctrl-B`を送る。reset後0.5〜2秒でCDCが出直すため、resetを送ったhandleは開き直す。
 - **gem追加とshallow clone保護**: `build_config/esp32-stackchan.rb`にgemを足したら`r2p2:setup`が必要。`conf.gem`のgemは`build/repos/`に`--depth 1` cacheされ自動pullされない。ずれは`tools/check_deps_pushed.sh`が検出し戻れるcommit列（`git branch keep-<sha>`→`fetch --depth 1`→`checkout --detach`）を出す。`build/repos/`に`rm -rf`は使わない（PreToolUse hookでブロック）。
-- **sdkconfig**: fragment編集時は`tools/device.rb`の`ensure_sdkconfig_fresh`が処理する。CoreS3は`sdkconfigs/cores3`（Quad PSRAM）。BLE-only buildはcoexを全`n`にしないと`coex_schm_lock`でpanicする。
+- **sdkconfig**: fragment編集時は`tools/device.rb`の`ensure_sdkconfig_fresh`が処理する。CoreS3は`build_config/cores3.sdkconfig`（Quad PSRAM、16 MB flash、区画表の場所）、BLEは`build_config/nimble.sdkconfig`。区画表は`build_config/partitions.csv`で、storageの位置は`lib/build_paths.rb`と`picoruby-stackchan-board`の`project_include.cmake`にもあり、`test-host/board_settings_test.rb`が一致を見る。BLE-only buildはcoexを全`n`にしないと`coex_schm_lock`でpanicする。
 - **flashとstorage**: `idf.py flash`はstorage区画も焼くため`/home/app.mrb`が消える。flash後はuploadし直す。storage eraseはpartition table依存のため手打ちせず`r2p2:wipe_storage`を通す。
 - **ESP-IDF**: `~/esp/esp-idf-v5.5.4`を既定とする（`ESP_IDF_EXPORT`で変更）。versionはfirmware workflow image tagがpinし、python venvは名前でなくversionで探す。
 

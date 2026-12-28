@@ -439,6 +439,7 @@ class ControllerDslTest < Picotest::Test
   def test_later_prints_busy_and_error_lines_of_the_action
     @radio.advertising = false
     @app.later("3 face joy")
+    settle
     @app.later("4 nothing")
     settle
     @app.results("")

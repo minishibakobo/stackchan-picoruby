@@ -7,7 +7,7 @@ effort: high
 
 # `picoruby-ble` Lineage Switch & Firmware `picoruby` Rebase
 
-Use this procedure whenever moving `picoruby-ble` to a new lineage or rebasing the firmware `picoruby` branch onto upstream `picoruby/picoruby` master. The pins that work live in `acceptance/lock.yml`.
+Use this procedure whenever moving `picoruby-ble` to a new lineage or rebasing the forks' `stackchan-picoruby` branches (`bash0C7/picoruby`, then `bash0C7/R2P2-ESP32`) onto upstream master. Each branch stays one straight line on upstream's master and holds only what could be sent upstream; what is about StackChan goes into this repo. The pins that work live in `acceptance/lock.yml`.
 
 ## 1. Whole-Gem Migration (No Cherry-Picks)
 

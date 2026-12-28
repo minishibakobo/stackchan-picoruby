@@ -177,7 +177,7 @@ class DrbChannelTest < Picotest::Test
     assert_raise(NoMethodError) { front.wave(50) }
   end
 
-  def test_stack_free_is_unknown_when_the_machine_has_no_high_water_mark
+  def test_stack_free_is_unknown_without_the_board_gem
     subscribe
     assert_equal ["<stack_free:unknown>\n"], @remote.stack_free
   end

@@ -67,7 +67,7 @@ module StackChan
       end
 
       def stack_free
-        free = Machine.respond_to?(:stack_high_water_mark) ? Machine.stack_high_water_mark : "unknown"
+        free = Object.const_defined?(:StackchanBoard) ? StackchanBoard.stack_free : "unknown"
         lines = Lines.new
         lines.write("<stack_free:#{free}>\n")
         lines

@@ -79,7 +79,7 @@ class RakefileQemuVmTest < Test::Unit::TestCase
 
   def test_the_camera_component_and_its_settings_reach_every_firmware_build
     device = File.read(DEVICE)
-    assert_match(/^SDKCONFIG_DEFAULTS_CORES3 = .*camera\.sdkconfig/, device)
+    assert_match(/^BOARD_SDKCONFIGS = %w\[[^\]]*\bcamera\b/, device)
     assert_match(/R2P2_EXTRA_COMPONENT_DIRS=/, device[/^def r2p2_build_env\n.*?^end\n/m])
   end
 

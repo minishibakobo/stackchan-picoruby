@@ -8,18 +8,18 @@
 # after the build; a mismatch stops the run. Change a line here to try
 # something else.
 firmware:
-  R2P2-ESP32: b76165c9a7f35953193d2ea9b1b9997ac959d502           # claude/sleepy-hamilton-7z5dp1
-  picoruby: 8ad6e539c97679c5a1268bfb7aa876cef1ff174a             # claude/sleepy-hamilton-7z5dp1
+  R2P2-ESP32: 9426091f199be159ff3a00c039b4af31a95d2a63           # stackchan-picoruby
+  picoruby: bfec6a5d31270affe686abc2bfb436bec7cad793             # stackchan-picoruby
   repos:                                                         # build/repos/esp32-picoruby/<name>
-    picoruby-ili9342: 24931a4a2a78c4745f288e3991148bf4c0b9c3d7    # claude/latest-deps
-    picoruby-py32-io-expander: 8f8b3d3d9aab03ca4dac2b78004b36a0459366c9   # main
-    picoruby-scservo: 36281109f3051b510634c6ae3f3d521d197e9064   # main
-    picoruby-msgpack: a2d3845b2a09a3994d43d1bbd03668490a797745   # main
+    picoruby-ili9342: 265131509dfd268b11b69c916bd6eb3078dbf6b4    # main
+    picoruby-py32-io-expander: f0c22bc9e4f7fa175b27bc990e054fefb775abd7   # main
+    picoruby-scservo: e42620b9645a06094a69bd029c5db62ca6e4fa5d   # main
+    picoruby-msgpack: 05f47f9e8cee9d259e2ed52cf2a703a5a462ac4b   # main, at the commit picoruby-multicore's mrbgem.rake names
   aot:                                                           # build/aot/<name>
-    spinel-mrbgem: e8e6346112a242125c901a6427203309f290bb75      # claude/sleepy-hamilton-7z5dp1
-    spinel: 955e161b4b8b7ddd0b366c81505caae6a6588631             # 2026.12.22.1 (matz/spinel, spinel-mrbgem's spinel.pin)
-    picoruby-multicore: c7faa0e3cd985c512e8fd78913772f2c7f964581 # claude/sleepy-hamilton-7z5dp1
-    c-mrbgem: dcd33faf56bdb9b200a657b46f73de12a15b43111bc45ca6ba55c262c6043c63 # claude/sleepy-hamilton-7z5dp1
+    spinel-mrbgem: c5b55d6ee5a2e48f02e0fd56270b058248d6aadf      # main
+    spinel: e2347eceae2ec45ca8ef497f7d7be7ca81ed2d00             # matz/spinel, spinel-mrbgem's spinel.pin
+    picoruby-multicore: cd9f19ead8e712c320f947cb554c094d541d71dd # main
+    c-mrbgem: ab98862b8814c8085a2b4e9d44a4726d1d044f35134406e06b8142f8169b15b3 # main
   components:                                                    # vendor/R2P2-ESP32/dependencies.lock, components.espressif.com
     espressif/esp32-camera:
       version: 2.2.0
@@ -39,8 +39,8 @@ firmware:
 # firmware, and hands the robot Mac → iPhone → Mac. That run is optional; the
 # verdict does not need it.
 darwin:
-  R2P2-darwin: 772f682ca724aa9111e001ad9d9bdc67a323bc69             # claude/stackchan-4.1.0
-  picoruby: 8ad6e539c97679c5a1268bfb7aa876cef1ff174a                # claude/sleepy-hamilton-7z5dp1, vendor/R2P2-darwin/vendor/picoruby
+  R2P2-darwin: ebf976e844dee7bac3135e20e0c1678b3937bb3b             # main
+  picoruby: bfec6a5d31270affe686abc2bfb436bec7cad793                # stackchan-picoruby, vendor/R2P2-darwin/vendor/picoruby
   repos:                                                            # vendor/R2P2-darwin/build/repos/host/<name>
-    picoruby-foundation-model: 1835a4cfefdb14c0ddbae10f8b888a058d487318   # main
-    picoruby-vision: 4ba0de4a7a84feac5df26266b6ac1e2ade307ad9             # main
+    picoruby-foundation-model: ea415100f84dfc926b13b054bcbf4b827c93fd7d   # main
+    picoruby-vision: 44d478d94d0005bdce71a34835bebd67a93ee0dd             # main
