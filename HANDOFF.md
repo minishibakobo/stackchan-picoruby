@@ -9,9 +9,10 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 
 ## Now
 
-Everything is on `main`, here and in the libraries. What a machine without the robot can check
-passes on the Mac: `bin/picorake test`, `bin/picorake r2p2:qemu_check` and the Mac VM, and the
-iPhone and Watch apps link for a device. The robot has not run this tree.
+Everything is on `main`, here and in the libraries. The known problems of #56 are fixed as far as
+a machine without the robot can check: `bin/picorake test` and `bin/picorake r2p2:qemu_check`
+pass on Linux. The Mac VM and the Apple apps have not been built from this tree, and the robot has
+not run it. No library changed for it.
 
 It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
 matz/spinel at spinel-mrbgem's `spinel.pin`, prism 2.1.0 (the one picoruby vendors) and rigor
@@ -39,21 +40,20 @@ the iPhone 16e still makes its own voice for Speak, so this tree's build has to 
 installed. The watchOS app is on no device. The CoreS3 is on `/dev/cu.usbmodem1101`;
 on another Mac port it left USB several times in one evening.
 
-What QEMU says about the parts it can run: the ear's 32 ms of sound take 3.6 ms, a
-camera picture is made small in 20 ms, the lock is held for 0.11 ms at most, and
-`internal_least` is 191 KB with I2S, the ear, the canceller and the camera task open,
-without BLE and without camera frames.
+QEMU has no interrupt of I2S. With a task in its place and a wait of 28 ms in place of the
+canceller, the ear on core 0 leaves the voice in time, and on core 1 it does not. How fast the
+VM and the radio stay beside the real canceller is for the robot to show.
 
 ## Next
 
-#56 holds what the robot showed: speech breaks up while the microphone is open, `listen` gives
-no words, the first `look` fails, a tap shows no answer, the head touches answer unkindly, and
-steps of `acceptance:check` do not fit the robot.
+#56 has, for each problem, what was changed and what the robot has to show, with commands and
+values.
 
-1. Fix #56 off the robot, a failing test first. It says which items a cloud session can check, and
-   has what the Mac measured.
-2. Back on the Mac, `/stackchan-device-acceptance`: deploy, check, darwin. What it does is in its `SKILL.md`; what
-   it does not check yet is in #56.
+1. On the Mac, `bin/picorake pc:vm_build`, `bin/picorake pc:app_bundle` and `bin/picorake pc:up`: the
+   daemon has a new argument, and `look` runs `pc/stackchan-pico/app/boot_see.rb`.
+2. `/stackchan-device-acceptance`: deploy, check, darwin. A person says a sentence to the robot
+   when `listen` asks for it; the Mac makes no sound.
+3. What no step of it checks is listed in #56.
 
 ### After the robot passes: is the sound a library?
 

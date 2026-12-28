@@ -12,8 +12,10 @@ module StackChan
         @remote     = nil
       end
 
-      def face(name)
-        @dispatcher.show_face(name)
+      def face(name, back_to: nil, after: 0)
+        return false unless @dispatcher.show_face(name)
+        @ticker.show_face_after(back_to, after) if back_to
+        true
       end
 
       def led(side, rgb, mode: :solid, flash: nil)

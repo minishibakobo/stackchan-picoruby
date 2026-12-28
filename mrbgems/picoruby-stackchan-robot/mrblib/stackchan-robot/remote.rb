@@ -8,6 +8,7 @@ module StackChan
                    :hear_open, :hear_read, :hear_stop, :hear_set, :hear_probe, :hear_record, :hear_tape, :hear]
 
       TOUCH_QUEUE_CAP = 16
+      TOUCH_KEPT_MS   = 3000
 
       class Lines < Array
         def write(s)
@@ -27,6 +28,7 @@ module StackChan
         @camera       = camera
         @ear          = ear
         @touch_queue  = []
+        @touched_at   = []
         names = remote_handlers.keys
         i = 0
         while i < names.size
@@ -99,14 +101,20 @@ module StackChan
         command({ "selftest" => "run" })
       end
 
-      def push_touch(touch)
+      def push_touch(touch, now_ms)
         @touch_queue.push(touch)
-        @touch_queue.shift while @touch_queue.size > TOUCH_QUEUE_CAP
+        @touched_at.push(now_ms)
+        forget_first_touch while @touch_queue.size > TOUCH_QUEUE_CAP
+      end
+
+      def forget_touches(now_ms)
+        forget_first_touch while @touched_at.size > 0 && now_ms - @touched_at[0] >= TOUCH_KEPT_MS
       end
 
       def touches
         queued = @touch_queue
         @touch_queue = []
+        @touched_at  = []
         queued
       end
 
@@ -262,6 +270,11 @@ module StackChan
       end
 
       private
+
+      def forget_first_touch
+        @touch_queue.shift
+        @touched_at.shift
+      end
 
       def define_handler(name, handler)
         return if respond_to?(name, true)

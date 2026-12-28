@@ -1,27 +1,24 @@
 class MacMind < StackChan::Controller::Mind
-  MUSIC_GAIN      = 0.05
-  TRANSCRIBE_S    = 60
-  TRANSCRIBE_POLL = 50
+  MUSIC_GAIN   = 0.05
+  TRANSCRIBE_S = 60
+  SEE_S        = 120
+  ANSWER_POLL  = 50
 
-  def initialize(dir:, transcriber:)
+  def initialize(dir:, transcriber:, seer:)
     super(timeout_ms: 60_000)
     @dir = dir
     @transcriber = transcriber
-    @heard = 0
+    @seer = seer
+    @asked = 0
   end
 
   def transcribe(blocks)
-    @heard += 1
-    sound = "#{@dir}/heard-#{@heard}.wav"
-    words = "#{@dir}/heard-#{@heard}.txt"
-    File.delete(words) if File.exist?(words)
-    File.open(sound, "wb") { |f| f.write(StackChan::Controller::Hearing.wav(blocks)) }
-    in_background("perl -e 'alarm shift; exec @ARGV or exit 127' #{TRANSCRIBE_S} '#{@transcriber}' '#{sound}' > '#{words}.part'; " \
-                  "mv '#{words}.part' '#{words}'")
-    sleep_ms TRANSCRIBE_POLL until File.exist?(words)
-    File.open(words, "r") { |f| f.read }.to_s.strip
-  ensure
-    [sound, words].each { |path| File.delete(path) if File.exist?(path) }
+    answer_of([@transcriber], TRANSCRIBE_S, "heard", "wav", StackChan::Controller::Hearing.wav(blocks))
+  end
+
+  def see(jpeg)
+    seen = answer_of(@seer, SEE_S, "seen", "jpg", jpeg)
+    seen.empty? ? nil : seen
   end
 
   def music(path, at, count)
@@ -29,6 +26,20 @@ class MacMind < StackChan::Controller::Mind
   end
 
   private
+
+  def answer_of(command, seconds, name, kind, bytes)
+    @asked += 1
+    given = "#{@dir}/#{name}-#{@asked}.#{kind}"
+    words = "#{@dir}/#{name}-#{@asked}.txt"
+    File.delete(words) if File.exist?(words)
+    File.open(given, "wb") { |f| f.write(bytes) }
+    argv = [*command, given].map { |word| "'#{word}'" }.join(" ")
+    in_background("perl -e 'alarm shift; exec @ARGV or exit 127' #{seconds} #{argv} > '#{words}.part'; mv '#{words}.part' '#{words}'")
+    sleep_ms ANSWER_POLL until File.exist?(words)
+    File.open(words, "r") { |f| f.read }.to_s.strip
+  ensure
+    [given, words].each { |path| File.delete(path) if path && File.exist?(path) }
+  end
 
   def in_background(command)
     IO.popen("(#{command}) > /dev/null &").close

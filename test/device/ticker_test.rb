@@ -123,6 +123,25 @@ class TickerTest < Picotest::Test
     assert_equal [0, [10, 20], 2], @remote.touches
   end
 
+  def test_a_touch_nobody_fetches_is_forgotten_after_three_seconds
+    panel = FakePanel.new
+    t = ticker(screen: screen(panel))
+    panel.next_tap = [10, 20]
+    t.tick(0)
+    @touch.next_zone = 1
+    t.tick(1000)
+    t.tick(2950)
+    assert_equal [[10, 20], 1], @remote.touches
+    panel.next_tap = [10, 20]
+    t.tick(4000)
+    @touch.next_zone = 1
+    t.tick(5000)
+    t.tick(7000)
+    assert_equal [1], @remote.touches
+    t.tick(20_000)
+    assert_equal [], @remote.touches
+  end
+
   def test_a_failing_screen_leaves_the_head_working_and_is_counted
     panel = FakePanel.new
     s = screen(panel)

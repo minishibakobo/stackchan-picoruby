@@ -289,7 +289,7 @@ class LinkTest < Picotest::Test
     t0 = act_face(:joy)
     @radio.touch(1)
     tick_until(t0 + 1_000)
-    assert_equal [1], @link.touches
+    assert_equal [1], @link.touches.map(&:first)
     @radio.drop_link(event: true)
     tick_until(t0 + 1_250)
     assert_equal :released, @link.state

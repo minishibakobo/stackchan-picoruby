@@ -9,9 +9,10 @@ module LaunchAgent
   end
 
   def self.daemon_job(root:, vm_app:, port:, prefix:, ble_fake:, stub:, logdir:, ns: nil)
-    args = [File.join(vm_app, "Contents", "MacOS", "picoruby"),
+    vm = File.join(vm_app, "Contents", "MacOS", "picoruby")
+    args = [vm,
             File.join(root, "pc", "stackchan-pico", "app", "boot_daemon.rb"),
-            root, port.to_s, ble_fake ? "fake" : prefix, logdir]
+            root, port.to_s, ble_fake ? "fake" : prefix, logdir, vm]
     job(daemon_label(ns), args, logdir, "daemon").merge("EnvironmentVariables" => stub ? { "STACKCHAN_STUB" => "1" } : {})
   end
 

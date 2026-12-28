@@ -50,6 +50,10 @@ module StackchanLogic
     EAR.before
     nil
   end
+  #: (bool) -> bool
+  def self.ear_listen(sounding) = EAR.listen(sounding)
+  #: (Integer) -> bool
+  def self.ear_compare(step) = EAR.compare(step)
   #: (bool) -> void
   def self.ear_after(sounding)
     EAR.after(sounding)

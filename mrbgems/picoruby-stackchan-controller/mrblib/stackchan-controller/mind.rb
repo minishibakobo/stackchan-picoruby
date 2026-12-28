@@ -37,15 +37,19 @@ module StackChan
 
       SIGHT_TEXT_LIMIT = 80
 
-      def see(jpeg)
-        path = "#{ENV['TMPDIR'] || '/tmp'}/stackchan-sight-#{Machine.board_millis}.jpg"
-        File.open(path, "wb") { |f| f.write(jpeg) }
+      def self.sight(path)
         faces = Vision.detect_faces(path).size
         text = Vision.recognize_text(path).split("\n").join(" ")
         parts = []
         parts << "人の顔が#{faces}つ見える" if faces > 0
         parts << "「#{text[0, SIGHT_TEXT_LIMIT]}」という文字が見える" unless text.empty?
         parts.empty? ? nil : parts.join("。")
+      end
+
+      def see(jpeg)
+        path = "#{ENV['TMPDIR'] || '/tmp'}/stackchan-sight-#{Machine.board_millis}.jpg"
+        File.open(path, "wb") { |f| f.write(jpeg) }
+        Mind.sight(path)
       rescue Vision::Error, ArgumentError => e
         $stderr.write("[mind] see error: #{e.class}: #{e.message}\n")
         nil

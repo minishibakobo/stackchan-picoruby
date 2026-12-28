@@ -23,12 +23,16 @@ module StackChan
         @touch_at       = nil
         @led_at         = nil
         @open_at        = nil
+        @passing_face   = nil
+        @next_face      = nil
+        @next_face_at   = nil
       end
 
       def tick(now_ms)
         @now_ms = now_ms
         if due?(@touch_at, now_ms, TOUCH_PERIOD_MS)
           @touch_at = now_ms
+          @remote.forget_touches(now_ms)
           poll_touch
           poll_screen
           tick_senses
@@ -38,11 +42,18 @@ module StackChan
           @led.tick(now_ms) unless @motion.tick(now_ms)
         end
         reopen_eyes(now_ms)
+        end_passing_face(now_ms)
         run_periodic(now_ms)
       end
 
       def reopen_eyes_after(closed_ms)
         @open_at = @now_ms + closed_ms
+      end
+
+      def show_face_after(name, ms)
+        @passing_face = @dispatcher.current_face
+        @next_face    = name
+        @next_face_at = @now_ms + ms
       end
 
       private
@@ -55,7 +66,7 @@ module StackChan
         return unless @touch
         zone = @touch.poll
         return unless zone
-        @remote.push_touch(zone)
+        @remote.push_touch(zone, @now_ms)
         handler = @touch_handlers[zone]
         handler.call(@robot_handle) if handler
       rescue => e
@@ -66,7 +77,7 @@ module StackChan
         return unless @screen
         tap = @screen.poll
         return unless tap
-        @remote.push_touch(tap)
+        @remote.push_touch(tap, @now_ms)
         handler = @screen.handler_for(tap)
         handler.call(@robot_handle, tap[0], tap[1]) if handler
       rescue => e
@@ -84,6 +95,12 @@ module StackChan
         return unless @open_at && now_ms >= @open_at
         @open_at = nil
         @dispatcher.current_face.redraw_eyes_open(@display)
+      end
+
+      def end_passing_face(now_ms)
+        return unless @next_face_at && now_ms >= @next_face_at
+        @next_face_at = nil
+        @dispatcher.show_face(@next_face) if @dispatcher.current_face.equal?(@passing_face)
       end
 
       def run_periodic(now_ms)

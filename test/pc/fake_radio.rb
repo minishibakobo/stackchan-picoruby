@@ -295,7 +295,7 @@ class FakeRobotRadio < FakeRadio
 
   def touch(zone)
     return if link_dropped?
-    @remote.push_touch(zone)
+    @remote.push_touch(zone, FakeClock.now)
   end
 
   def before_pop

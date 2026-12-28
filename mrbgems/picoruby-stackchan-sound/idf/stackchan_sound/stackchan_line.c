@@ -73,14 +73,16 @@ open_i2s(void)
       && i2s_channel_enable(speaker) == ESP_OK;
 }
 
+static void
+open_line(void)
+{
+  is_open = open_i2s();
+  xSemaphoreGive(opened);
+}
+
 static bool
 hear(void)
 {
-  if (!is_open) {
-    is_open = open_i2s();
-    xSemaphoreGive(opened);
-    return is_open;
-  }
   while (stackchan_duplex_read(&duplex, line_mic, line_reference, STACKCHAN_EAR_LINE_FRAMES))
     stackchan_ear_chunk(line_mic, line_reference);
   return true;
@@ -89,7 +91,7 @@ hear(void)
 bool
 stackchan_line_open(int mclk_pin)
 {
-  if (is_open) return true;
+  if (is_open) return stackchan_tasks_start_ear(hear);
   if (opened != NULL) return false;
   const uint32_t psram = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
   int16_t *rings = heap_caps_calloc(3, STACKCHAN_DUPLEX_RING_BYTES, psram);
@@ -99,9 +101,9 @@ stackchan_line_open(int mclk_pin)
   if (!rings || !line_mic || !line_reference || !opened) return false;
   mclk = mclk_pin;
   stackchan_duplex_init(&duplex, rings, rings + STACKCHAN_DUPLEX_RING_SAMPLES, rings + 2 * STACKCHAN_DUPLEX_RING_SAMPLES, 0);
-  if (!stackchan_tasks_start_ear(hear)) return false;
+  if (!stackchan_voice_port_run(open_line)) return false;
   xSemaphoreTake(opened, portMAX_DELAY);
-  return is_open;
+  return is_open && stackchan_tasks_start_ear(hear);
 }
 
 static stackchan_resampler_t up;

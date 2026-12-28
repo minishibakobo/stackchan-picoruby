@@ -2,6 +2,7 @@ root = ARGV[0] || "."
 port = (ARGV[1] || "8787").to_i
 name_prefix = ARGV[2] || "StackChan"
 logdir = ARGV[3] || "/tmp"
+vm = ARGV[4] || "#{root}/vendor/R2P2-darwin/build/host/bin/picoruby"
 require "drb"
 load "#{root}/mrbgems/picoruby-drb-ble/mrblib/drb-ble.rb"
 load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller.rb"
@@ -31,7 +32,8 @@ load "#{root}/apps/mac/app.rb"
 mind = ENV["STACKCHAN_STUB"] == "1" ? StubMind : MacMind
 begin
   App.serve(port: port, host: "127.0.0.1", name_prefix: name_prefix,
-            voice: mind.new(dir: logdir, transcriber: "#{root}/build/pc/transcribe"))
+            voice: mind.new(dir: logdir, transcriber: "#{root}/build/pc/transcribe",
+                            seer: [vm, "#{root}/pc/stackchan-pico/app/boot_see.rb", root]))
 rescue => e
   $stderr.write("[stackchand] FATAL #{e.class}: #{e.message}\n")
   $stderr.flush

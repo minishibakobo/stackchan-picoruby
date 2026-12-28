@@ -4,6 +4,7 @@ module StackChan
       TICK_MS = 250
       TOUCH_ZONE_NAMES = { 0 => :back, 1 => :right, 2 => :left }
       LISTEN_CAP = 16
+      TAP_FRESH_MS = 3_000
       CALLERS = 2
       CONNECTED_LINE = "Connected; dRuby pair bound"
 
@@ -248,8 +249,9 @@ module StackChan
 
       def dispatch_touches
         return unless @acting == 0
-        while (touch = @link.touches.shift)
-          touch.is_a?(Array) ? tapped(touch[0], touch[1]) : touched(touch)
+        while (entry = @link.touches.shift)
+          touch, at = entry
+          touch.is_a?(Array) ? tapped(touch[0], touch[1], at) : touched(touch)
         end
       end
 
@@ -261,9 +263,10 @@ module StackChan
         end
       end
 
-      def tapped(x, y)
+      def tapped(x, y, at)
         heard({ tap: [x, y] })
         @session.state[:last_tap] = "#{x},#{y}"
+        return if @clock.call - at > TAP_FRESH_MS
         @tap_handlers.each do |h|
           handler("on_tap") { h.call(@session, x, y) }
         end

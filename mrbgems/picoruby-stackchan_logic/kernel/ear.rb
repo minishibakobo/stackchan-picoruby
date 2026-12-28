@@ -16,8 +16,12 @@ class StackchanEarLogic
 
   PROBE_SAMPLES = 12_800
   PROBE_WINDOW  = 8000
+  PROBE_SEARCH  = 1000
   PROBE_CLEAR   = 20
   NOISE_SAMPLES = 128
+
+  HALF_DELAY = 32
+  LAG_STEP   = 3
 
   IDLE  = -1
   FRESH = 2
@@ -47,6 +51,9 @@ class StackchanEarLogic
     @best_lag = 0
     @cleaned = 0
     @reference = 0
+    @aligned = 0
+    @louder = false
+    @alike = 0
     @cuts = 0
     @lost = 0
   end
@@ -91,17 +98,55 @@ class StackchanEarLogic
     @past.copy(@past, 0, PAST_BYTES - FRAME_BYTES, FRAME_BYTES)
     StackchanDesk.stackchan_desk_take(@past, PAST_BYTES - FRAME_BYTES, FRAME_BYTES, FRAME_BYTES)
     from = PAST_BYTES - FRAME_BYTES - 2 * later
+    @aligned = from
     @reference = loudness(@past, from)
     StackchanDesk.stackchan_desk_give(@past, from, FRAME_BYTES, FRAME_BYTES)
   end
 
-  def after(sounding)
-    return unless @listening
+  def listen(sounding)
+    return false unless @listening
     StackchanDesk.stackchan_desk_take(@frame, 0, FRAME_BYTES, 0)
     @cleaned = loudness(@frame, 0)
-    action = @barge.feed(@cleaned, @reference, sounding)
-    answer(action) if @barging && !@probing
     StackchanDesk.stackchan_desk_take(@frame, 0, BLOCK_SAMPLES * 2, FRAME_BYTES)
+    @alike = 0
+    @louder = @barge.hear(@cleaned, @reference)
+    @louder && sounding
+  end
+
+  def compare(step)
+    from = @aligned + 2 * (1 - HALF_DELAY - LAG_STEP * step)
+    both = 0
+    both_low = 0
+    mine = 0
+    mine_low = 0
+    played = 0
+    played_low = 0
+    i = 0
+    while i < BLOCK_SAMPLES
+      a = @frame.get_value(:s16, 2 * i)
+      b = @past.get_value(:s16, from + 4 * i)
+      square = a * b
+      both += square >> 14
+      both_low += square & 16_383
+      square = a * a
+      mine += square >> 14
+      mine_low += square & 16_383
+      square = b * b
+      played += square >> 14
+      played_low += square & 16_383
+      i += 1
+    end
+    sum = whole(both, both_low)
+    sum = -sum if sum < 0.0
+    alike = (sum * 100.0 / (Math.sqrt(whole(mine, mine_low)) * Math.sqrt(whole(played, played_low)) + 1.0)).to_i
+    @alike = alike if alike > @alike
+    @alike < StackchanBarge::ALIKE
+  end
+
+  def after(sounding)
+    return unless @listening
+    action = @barge.feed(@louder, @alike, sounding)
+    answer(action) if @barging && !@probing
     keep((@barge.speech ? SPEECH : 0) | (sounding ? SOUNDING : 0))
   end
 
@@ -173,14 +218,14 @@ class StackchanEarLogic
     i = 0
     while i < NOISE_SAMPLES
       @noise = (@noise * 25_173 + 13_849) & 65_535
-      @frame.set_value(:s16, 2 * i, (@noise >> 3) - 4096)
+      @frame.set_value(:s16, 2 * (BLOCK_SAMPLES + i), (@noise >> 3) - 4096)
       i += 1
     end
-    StackchanDesk.stackchan_desk_give(@frame, 0, NOISE_SAMPLES * 2, 0)
+    StackchanDesk.stackchan_desk_give(@frame, BLOCK_SAMPLES * 2, NOISE_SAMPLES * 2, 0)
   end
 
   def probe_heard?
-    return false unless @tape_length == PROBE_SAMPLES && @tape_at == PROBE_SAMPLES
+    return false unless taped?
     last = PROBE_SAMPLES - PROBE_WINDOW - LONGEST_DELAY - 1
     @from = 0
     @from += 1 while @from < last && @tape.get_value(:s16, 2 * (PROBE_SAMPLES + @from)) == 0
@@ -190,7 +235,8 @@ class StackchanEarLogic
   end
 
   def probe_lag(lag)
-    sum = product(@from + lag, PROBE_SAMPLES + @from)
+    return unless taped?
+    sum = product(@from + lag, PROBE_SAMPLES + @from, PROBE_SEARCH)
     sum = -sum if sum < 0.0
     return unless sum > @best
     @best = sum
@@ -198,9 +244,12 @@ class StackchanEarLogic
   end
 
   def probe_score
+    return unless taped?
     mic = @from + @best_lag
     reference = PROBE_SAMPLES + @from
-    @score = (@best * 100.0 / (Math.sqrt(product(mic, mic)) * Math.sqrt(product(reference, reference)) + 1.0)).to_i
+    sum = product(mic, reference, PROBE_WINDOW)
+    sum = -sum if sum < 0.0
+    @score = (sum * 100.0 / (Math.sqrt(product(mic, mic, PROBE_WINDOW)) * Math.sqrt(product(reference, reference, PROBE_WINDOW)) + 1.0)).to_i
     @delay = @best_lag if @score >= PROBE_CLEAR
   end
 
@@ -227,20 +276,24 @@ class StackchanEarLogic
       low += square & 16_383
       i += 1
     end
-    Math.sqrt((high.to_f * 16_384.0 + low.to_f) / FRAMES).to_i
+    Math.sqrt(whole(high, low) / FRAMES).to_i
   end
 
-  def product(a, b)
+  def whole(high, low) = high.to_f * 16_384.0 + low.to_f
+
+  def taped? = @tape_length == PROBE_SAMPLES && @tape_at == PROBE_SAMPLES
+
+  def product(a, b, count)
     high = 0
     low = 0
     i = 0
-    while i < PROBE_WINDOW
+    while i < count
       square = @tape.get_value(:s16, 2 * (a + i)) * @tape.get_value(:s16, 2 * (b + i))
       high += square >> 14
       low += square & 16_383
       i += 1
     end
-    high.to_f * 16_384.0 + low.to_f
+    whole(high, low)
   end
 
   def record
