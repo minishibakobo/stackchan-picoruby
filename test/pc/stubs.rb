@@ -228,6 +228,38 @@ end
 
 unless Object.const_defined?(:Vision)
   module Vision
+    class Error < StandardError; end
+
+    @seen = []
+    @found = []
+    @read = ""
+    @error = nil
+
+    def self.reset
+      @seen = []
+      @found = []
+      @read = ""
+      @error = nil
+    end
+
+    def self.seen = @seen
+
+    def self.finds(faces: [], text: "", error: nil)
+      @found = faces
+      @read = text
+      @error = error
+    end
+
+    def self.detect_faces(path)
+      @seen << [path, File.open(path, "rb") { |f| f.read }]
+      raise @error if @error
+      @found
+    end
+
+    def self.recognize_text(_path)
+      @read
+    end
+
     module Camera
       @faces = []
       @text = ""

@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "success": false,
-  "error_count": 25,
+  "error_count": 31,
   "diagnostics": [
     {
       "path": ".rigor.dist.yml",
@@ -13,21 +13,8 @@
       "message": "5 gem(s) in Gemfile.lock have no RBS available: drb, power_assert, rake, serialport, test-unit. Consider `rbs collection install` to fetch community RBS from `ruby/gem_rbs_collection`, ship `sig/` in the gem itself, or opt the gem into `dependencies.source_inference:` in `.rigor.yml`."
     },
     {
-      "path": "apps/ios/app.rb",
-      "line": 4,
-      "column": 11,
-      "severity": "error",
-      "rule": "call.argument-type-mismatch",
-      "source_family": "builtin",
-      "message": "argument type mismatch at parameter `obj' of `voice' on StackChan::Controller::Builder: expected StackChan::Controller::Session::_Voice, got StackChan::Controller::Mind",
-      "receiver_type": "StackChan::Controller::Builder",
-      "method_name": "voice",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-argument-type-mismatch"
-    },
-    {
       "path": "lib/deploy/picomodem.rb",
-      "line": 247,
+      "line": 231,
       "column": 36,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -39,7 +26,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 252,
+      "line": 236,
       "column": 13,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -51,7 +38,7 @@
     },
     {
       "path": "lib/deploy/picomodem.rb",
-      "line": 252,
+      "line": 236,
       "column": 30,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -99,7 +86,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 118,
+      "line": 162,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",
@@ -111,7 +98,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 208,
+      "line": 252,
       "column": 47,
       "severity": "error",
       "rule": "call.argument-type-mismatch",
@@ -124,7 +111,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb",
-      "line": 250,
+      "line": 294,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",
@@ -133,18 +120,6 @@
       "method_name": "parse_kw",
       "evidence_tier": "medium",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-def-return-type-mismatch"
-    },
-    {
-      "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/daemon.rb",
-      "line": 255,
-      "column": 34,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `>=' is undefined on NilClass",
-      "method_name": ">=",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/gatt.rb",
@@ -160,7 +135,7 @@
     },
     {
       "path": "mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/session.rb",
-      "line": 77,
+      "line": 87,
       "column": 11,
       "severity": "warning",
       "rule": "def.return-type-mismatch",
@@ -171,20 +146,8 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-def-return-type-mismatch"
     },
     {
-      "path": "mrbgems/picoruby-stackchan-protocol/mrblib/stackchan-protocol/frame_parser.rb",
-      "line": 36,
-      "column": 12,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `split' is undefined on NilClass",
-      "method_name": "split",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
-    },
-    {
       "path": "test/device/drb_channel_test.rb",
-      "line": 170,
+      "line": 172,
       "column": 61,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -232,8 +195,98 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
     {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 23,
+      "column": 27,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `parts' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "parts",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 55,
+      "column": 45,
+      "severity": "error",
+      "rule": "call.possible-nil-receiver",
+      "source_family": "builtin",
+      "message": "possible nil receiver: `compact_child_nodes' is undefined on NilClass",
+      "method_name": "compact_child_nodes",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 119,
+      "column": 29,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `name' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "name",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 120,
+      "column": 42,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `value' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "value",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 121,
+      "column": 36,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `value' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "value",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 122,
+      "column": 36,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `value' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "value",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
+      "path": "test-host/mac_boot_test.rb",
+      "line": 123,
+      "column": 43,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `value' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "value",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
+    },
+    {
       "path": "test-host/qemu_gate_test.rb",
-      "line": 142,
+      "line": 151,
       "column": 24,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -245,7 +298,7 @@
     },
     {
       "path": "test-host/qemu_gate_test.rb",
-      "line": 143,
+      "line": 152,
       "column": 25,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -257,7 +310,7 @@
     },
     {
       "path": "test-host/qemu_gate_test.rb",
-      "line": 144,
+      "line": 153,
       "column": 25,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -269,7 +322,7 @@
     },
     {
       "path": "test-host/qemu_gate_test.rb",
-      "line": 145,
+      "line": 154,
       "column": 20,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -281,7 +334,7 @@
     },
     {
       "path": "test-host/qemu_gate_test.rb",
-      "line": 146,
+      "line": 155,
       "column": 21,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -293,7 +346,7 @@
     },
     {
       "path": "test-host/qemu_gate_test.rb",
-      "line": 147,
+      "line": 156,
       "column": 20,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -305,7 +358,7 @@
     },
     {
       "path": "test-host/qemu_gate_test.rb",
-      "line": 148,
+      "line": 157,
       "column": 21,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -314,6 +367,19 @@
       "method_name": "<",
       "evidence_tier": "high",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
+    },
+    {
+      "path": "test-host/qemu_gate_test.rb",
+      "line": 176,
+      "column": 49,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `unescaped' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "unescaped",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
     },
     {
       "path": "test-host/r2p2_ref_test.rb",
@@ -350,6 +416,19 @@
       "method_name": "index",
       "evidence_tier": "high",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
+    },
+    {
+      "path": "test-host/source_rules_test.rb",
+      "line": 79,
+      "column": 57,
+      "severity": "error",
+      "rule": "call.undefined-method",
+      "source_family": "builtin",
+      "message": "undefined method `unescaped' for Prism::Node",
+      "receiver_type": "Prism::Node",
+      "method_name": "unescaped",
+      "evidence_tier": "high",
+      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
     }
   ],
   "fail_on": "error"

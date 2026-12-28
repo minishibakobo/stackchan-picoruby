@@ -12,6 +12,7 @@ module StackChan
         parts << "今の表情: #{ctx[:last_face]}"               if ctx[:last_face]
         parts << "自分が直前に言ったこと: 「#{ctx[:last_say]}」"   if ctx[:last_say]
         parts << "直前に相手から聞いた話: 「#{ctx[:last_heard]}」" if ctx[:last_heard]
+        parts << "さっき、画面の顔を指でつつかれた"           if ctx[:last_tap]
         parts.empty? ? "" : "今の状況:\n- " + parts.join("\n- ")
       end
 
@@ -33,6 +34,24 @@ module StackChan
       end
 
       attr_reader :last_choice
+
+      SIGHT_TEXT_LIMIT = 80
+
+      def see(jpeg)
+        path = "#{ENV['TMPDIR'] || '/tmp'}/stackchan-sight-#{Machine.board_millis}.jpg"
+        File.open(path, "wb") { |f| f.write(jpeg) }
+        faces = Vision.detect_faces(path).size
+        text = Vision.recognize_text(path).split("\n").join(" ")
+        parts = []
+        parts << "人の顔が#{faces}つ見える" if faces > 0
+        parts << "「#{text[0, SIGHT_TEXT_LIMIT]}」という文字が見える" unless text.empty?
+        parts.empty? ? nil : parts.join("。")
+      rescue Vision::Error, ArgumentError => e
+        $stderr.write("[mind] see error: #{e.class}: #{e.message}\n")
+        nil
+      ensure
+        File.delete(path) if File.exist?(path)
+      end
 
       def correct(text)
         FoundationModel::Session.new(instructions: CORRECT_INSTRUCTIONS).respond(text, timeout_ms: @correct_timeout_ms)

@@ -1,29 +1,29 @@
 require 'prism'
 
 module QemuGate
-  QEMU_VERSION = 'esp_develop_9.2.2_20250817'
-  QEMU_RELEASE_TAG = 'esp-develop-9.2.2-20250817'
+  QEMU_VERSION = 'esp_develop_9.2.2_20261109'
+  QEMU_RELEASE_TAG = 'esp-develop-9.2.2-20261109'
 
   PINS = {
     'x86_64-linux' => {
       url: "https://github.com/espressif/qemu/releases/download/#{QEMU_RELEASE_TAG}/" \
            "qemu-xtensa-softmmu-#{QEMU_VERSION}-x86_64-linux-gnu.tar.xz",
-      sha256: '588bfaccd0f929650655d10a580f020c6ba9c131712d8fa519280081b8d126eb',
+      sha256: 'fbc3bffa9fa71192847969a627a584aabe2e86d85bed4902a096ff06c2b8a815',
     },
     'aarch64-linux' => {
       url: "https://github.com/espressif/qemu/releases/download/#{QEMU_RELEASE_TAG}/" \
            "qemu-xtensa-softmmu-#{QEMU_VERSION}-aarch64-linux-gnu.tar.xz",
-      sha256: '317f6e0fd1dba0886d8110709823d909593ef29438822a14f81ebe19d72ce7cd',
+      sha256: 'dad4a8f44b5649b1f110963d479a77edb0ad2484cde79403e3a19c50efdd5281',
     },
     'x86_64-darwin' => {
       url: "https://github.com/espressif/qemu/releases/download/#{QEMU_RELEASE_TAG}/" \
            "qemu-xtensa-softmmu-#{QEMU_VERSION}-x86_64-apple-darwin.tar.xz",
-      sha256: '00b9dbc2124cf7633cb86f264fbc524226ad4001bce68bbdba43c9bdc4eb026e',
+      sha256: 'f0d0e055fb4e190cc2c652f0591f74ea00e543acd7b88cde7e34d24f51f87d11',
     },
     'arm64-darwin' => {
       url: "https://github.com/espressif/qemu/releases/download/#{QEMU_RELEASE_TAG}/" \
            "qemu-xtensa-softmmu-#{QEMU_VERSION}-aarch64-apple-darwin.tar.xz",
-      sha256: 'aa92e337461d482f5d9f31cd8efc0bd67b3de8fcfcfb567289cb43a59c184651',
+      sha256: '35d0b68908c90697f997543e0c604d4462b46abff7c4bcb07ba513dcc300c792',
     },
   }.freeze
 
@@ -35,7 +35,18 @@ module QemuGate
   Verdict = Struct.new(:pass, :message, :decided)
   FLASH_CONSOLE_DEFINE = "#define CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG 1"
 
+  BOOTS = 3
+  TERMINAL_ANSWERS = { "\e[5n" => "\e[0n", "\e[6n" => "\e[24;80R" }.freeze
+
   module_function
+
+  def terminal_answers(shown) = shown.scan(Regexp.union(TERMINAL_ANSWERS.keys)).map { |asked| TERMINAL_ANSWERS.fetch(asked) }
+
+  def overall(verdicts)
+    failed = verdicts.reject(&:pass)
+    return failed.first unless failed.empty?
+    Verdict.new(true, "#{verdicts.size} boots: #{verdicts.first.message}", true)
+  end
 
   def platform(host_os:, host_cpu:)
     os = case host_os
@@ -61,7 +72,7 @@ module QemuGate
     bytes.pack('C*')
   end
 
-  def argv(qemu:, flash:, efuse:, log:)
+  def argv(qemu:, flash:, efuse:)
     [
       qemu,
       '-M', 'esp32s3',
@@ -71,11 +82,8 @@ module QemuGate
       '-global', 'driver=nvram.esp32s3.efuse,property=drive,value=efuse',
       '-global', 'driver=timer.esp32s3.timg,property=wdt_disable,value=true',
       '-display', 'none',
-      '-serial', "file:#{log}",
+      '-serial', 'stdio',
       '-monitor', 'none',
-      '-icount', 'shift=2,align=off,sleep=off',
-      '-seed', '1',
-      '-rtc', 'clock=vm',
     ]
   end
 
@@ -105,7 +113,30 @@ module QemuGate
     sections << "class StackChan::Robot\n  def run\n  end\nend"
     sections << File.read(application)
     sections << <<~RUBY
-      raise "frame parser round trip failed" unless StackchanProtocol::FrameParser.new.feed("<F:1>\\n") == [{"F"=>"1"}]
+      sound = StackChan::Robot::Voice.new
+      raise "a sound plays before any was asked for" if sound.busy?
+      puts "sound level=\#{sound.level} voice=\#{sound.report} stream=\#{sound.stream_report}"
+    RUBY
+    sections << <<~RUBY
+      raise "a picture that stays the same moves" unless StackchanAot.motion("\\x40" * 1200, "\\x40" * 1200, 8) == 0
+      puts "camera \#{StackchanCamera.report}"
+      puts "ear \#{StackchanEar.report}"
+    RUBY
+    sections << <<~RUBY
+      echo = StackchanAec.rehearse
+      puts "echo \#{echo}"
+      raise "no echo canceller: \#{echo}" unless echo.start_with?("internal:")
+    RUBY
+    sections << <<~RUBY
+      deepest = Machine.stack_high_water_mark
+      late = 2_147_483_647
+      3000.times do |i|
+        late += 1000
+        raise "wrong" unless late / 1000 - 2_147_483 == i + 1
+      end
+      deeper = deepest - Machine.stack_high_water_mark
+      puts "bigint stack \#{deeper} of \#{deepest}"
+      raise "an Integer past 32 bits takes \#{deeper} bytes of stack" if deeper > 128
     RUBY
     sections << 'puts "QEMU_PROBE_OK"'
     sections.join("\n\n")

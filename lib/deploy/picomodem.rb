@@ -1,13 +1,10 @@
 # frozen_string_literal: true
 
-# PicoModem file uploader for R2P2 (PicoRuby shell), called from tools/device.rb.
-
 require "serialport"
 require_relative "../esp_port"
 
 module Deploy
   module Picomodem
-    # /home/app.mrb autostarts and never returns; retrying cannot help.
     class AutostartBlocked < StandardError; end
 
     class PortMissing < StandardError; end
@@ -26,7 +23,6 @@ module Deploy
     DSR_QUERY    = "\e[5n"
     DSR_REPLY    = "\e[0n"
 
-    # main_task.rb prints these, in this order, on every boot.
     APP_AUTOSTART = "Loading app.mrb"
     SHELL_BANNER  = "Starting shell"
 
@@ -34,12 +30,8 @@ module Deploy
     BOOT_TIMEOUT = 25.0
     ATTEMPTS     = 3
 
-    # The USB-Serial/JTAG CDC endpoint re-enumerates ~0.5-2 s after a reset,
-    # so the handle that issued the reset must be reopened.
     REENUMERATE_TIMEOUT = 15.0
 
-    # The shell discards input while probing the terminal (read_nonblock in
-    # io-console), so wait for quiescence before offering Ctrl-B.
     QUIET_SECONDS = 0.4
     QUIET_CAP     = 8.0
 
@@ -85,8 +77,6 @@ module Deploy
             "run `bin/picorake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
     end
 
-    # Pulses RTS, waits out re-enumeration, returns [serial, port] (the node
-    # can come back under another name).
     def reset_and_reopen(port, stdout)
       serial = EspPort.serial_of(EspPort.ioreg, port)
       pulse = SerialPort.new(port, BAUD, 8, 1, SerialPort::NONE)
@@ -122,8 +112,6 @@ module Deploy
             "Run `bin/picorake r2p2:boards`; a replug is for the CoreS3 serial missing from that list."
     end
 
-    # Reads the boot log until the shell announces itself, answering the
-    # editor's terminal queries throughout.
     def await_shell(serial, stdout)
       stdout.puts "[picomodem] waiting up to #{BOOT_TIMEOUT}s for the shell banner"
       seen      = +""
@@ -160,15 +148,11 @@ module Deploy
             "the board is enumerated but silent. Check the USB cable and power."
     end
 
-    # Every sync point is a byte the device emits: "Starting shell" before the
-    # editor loop that reads Ctrl-B, ACK 0x06 once PicoModem.session has a reader.
-    # Returns nil on success or a string describing where it stopped.
     def offer_file_write(serial, payload, stdout, attempt)
       drain(serial)
       serial.write [STX].pack("C")
       return "shell did not ACK Ctrl-B within 3s" unless wait_for_byte(serial, ACK, timeout: 3.0)
 
-      # PicoModem.session flips STDIN to raw right after writing that ACK.
       sleep 0.05
       serial.write make_frame(FILE_WRITE, payload)
       frame = recv_frame(serial, timeout: 5.0)
@@ -252,7 +236,6 @@ module Deploy
       [body.getbyte(0), body.byteslice(1, length - 1) || ""]
     end
 
-    # Answer terminal queries until the device has been quiet for QUIET_SECONDS.
     def settle(serial, stdout)
       pending  = +""
       replies  = 0
@@ -269,8 +252,6 @@ module Deploy
                   "(terminal queries answered: #{replies})"
     end
 
-    # Answers every \e[6n / \e[5n in buf, consuming what it answers.
-    # Returns how many replies were sent.
     def answer_queries(serial, buf)
       replies = 0
       while (i = buf.index(CURSOR_QUERY))
@@ -291,7 +272,6 @@ module Deploy
       return nil unless io.wait_readable(timeout)
       io.read_nonblock(512)
     rescue IO::WaitReadable, EOFError, SystemCallError
-      # CDC endpoint went away mid-read; let the caller's deadline diagnose it.
       nil
     end
 

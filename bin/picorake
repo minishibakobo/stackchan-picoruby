@@ -14,13 +14,14 @@ default_of() {
 if [ ! -d "$r2p2" ]; then
   repo=${R2P2_ESP32_REPO:-$(default_of R2P2_ESP32_REPO)}
   ref=${R2P2_ESP32_REF:-$(default_of R2P2_ESP32_REF)}
-  git clone --recursive --branch "$ref" "$repo" "$r2p2" >&2
+  git clone --filter=blob:none --branch "$ref" "$repo" "$r2p2" >&2
+  git -C "$r2p2" submodule update --init --recursive --filter=blob:none --jobs 8 >&2
 fi
 
 want="$(git hash-object "$config") $(git -C "$picoruby" rev-parse HEAD)"
 if [ ! -x "$bin" ] || [ "$(cat "$build/stamp" 2>/dev/null)" != "$want" ]; then
   rm -rf "$build"
-  MRUBY_CONFIG="$config" MRUBY_BUILD_DIR="$build" rake -C "$picoruby" >&2
+  MRUBY_CONFIG="$config" MRUBY_BUILD_DIR="$build" "$root/tools/picoruby_build.sh" rake -C "$picoruby" >&2
   echo "$want" > "$build/stamp"
 fi
 

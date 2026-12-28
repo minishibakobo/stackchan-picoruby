@@ -70,8 +70,8 @@ github_remotes() {
 }
 
 # Remote-tracking refs are only as fresh as the last fetch. Answering from them
-# first keeps the common case off the network; a miss is re-asked after a fetch,
-# so a stale ref can delay the answer but never fake one.
+# first keeps the common case off the network; a miss is asked of GitHub itself,
+# in a scratch repository that takes the commits and none of their files.
 reaches() { # dir sha
   for r in $(github_remotes "$1"); do
     if [ -n "$(git -C "$1" for-each-ref --contains "$2" --count=1 \
@@ -84,12 +84,14 @@ reaches() { # dir sha
 
 reachable_from_github() { # dir sha
   reaches "$1" "$2" && return 0
-  unshallow=""
-  [ "$(git -C "$1" rev-parse --is-shallow-repository 2>/dev/null)" = "true" ] && unshallow="--unshallow"
   for r in $(github_remotes "$1"); do
-    git -C "$1" fetch --quiet $unshallow "$r" 2>/dev/null || true
+    rm -rf "$WORK/commits"
+    git init --quiet --bare --object-format="$(git -C "$1" rev-parse --show-object-format)" "$WORK/commits"
+    git -C "$WORK/commits" fetch --quiet --filter=tree:0 "$(git -C "$1" remote get-url "$r")" \
+      '+refs/heads/*:refs/remotes/github/*' '+refs/tags/*:refs/tags/*' 2>/dev/null || continue
+    [ -n "$(git -C "$WORK/commits" for-each-ref --contains "$2" --count=1 2>/dev/null)" ] && return 0
   done
-  reaches "$1" "$2"
+  return 1
 }
 
 # Walk gitlinks the way `clone --recursive` resolves them: a submodule's own pins

@@ -55,8 +55,8 @@ class LinkTest < Picotest::Test
     end
   end
 
-  def act_frame(frame)
-    @link.act { @central.raw_send(frame) }
+  def act_face(name)
+    @link.act { @central.send { |b| b.face(name) } }
     FakeClock.now
   end
 
@@ -73,7 +73,7 @@ class LinkTest < Picotest::Test
   end
 
   def test_the_keepalive_fires_every_second_in_the_hold_then_quiet
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     tick_until(t0 + 9_750)
     assert_equal (1..9).map { |i| i * 1000 }, touches_offsets(t0)
     assert_equal :held, @link.state
@@ -85,17 +85,33 @@ class LinkTest < Picotest::Test
   end
 
   def test_an_action_in_quiet_restarts_the_keepalive
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     tick_until(t0 + 12_000)
-    act_frame("<F:3>\n")
+    act_face(:surprised)
     tick_until(t0 + 19_000)
     assert_equal 16, touches_offsets(t0).size
     assert_equal :held, @link.state
     assert_equal 1, @radio.connect_and_discover_calls
   end
 
+  def test_an_action_that_thinks_long_after_a_quiet_time_keeps_the_robot
+    @radio.release_after(15_000)
+    t0 = act_face(:joy)
+    tick_until(t0 + 12_000)
+    assert_equal :quiet, @link.state
+    @link.act do
+      while FakeClock.now < t0 + 40_000
+        sleep_ms TICK_MS
+        @link.tick(expire: false)
+      end
+    end
+    assert_equal :held, @link.state
+    assert_equal 0, @link.status[:releases]
+    assert_equal 1, @radio.connect_and_discover_calls
+  end
+
   def test_a_keepalive_timeout_on_a_link_not_known_lost_goes_quiet_and_never_reconnects
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     @radio.drop_link(event: false)
     tick_until(t0 + 60_000)
     assert_equal :quiet, @link.state
@@ -105,7 +121,7 @@ class LinkTest < Picotest::Test
 
   def test_a_keepalive_that_sees_the_link_drop_releases_it
     build(radio: DropOnTouchesRadio.new)
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     tick_until(t0 + 60_000)
     assert_equal :released, @link.state
     assert_equal [1_000], touches_offsets(t0)
@@ -114,13 +130,13 @@ class LinkTest < Picotest::Test
 
   def test_an_action_drains_a_release_no_tick_has_seen
     @radio.release_after(15_000)
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     tick_until(t0 + 21_750)
     assert_equal :quiet, @link.state
     sleep_ms 3_000
     FakeClock.sleeps.clear
     @radio.events.clear
-    act_frame("<F:3>\n")
+    act_face(:surprised)
     assert_equal 2, @radio.connect_and_discover_calls
     assert_equal StackChan::Controller::Central::SUBSCRIBE_SETTLE_MS, sleep_total
     assert_equal [[:descriptor, DCCCD], [:frame, "command"]], @radio.events
@@ -129,7 +145,7 @@ class LinkTest < Picotest::Test
 
   def test_the_robot_release_is_seen_by_packet_one_tick_after_its_quiet_time
     @radio.release_after(15_000)
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     FakeClock.sleeps.clear
     tick_until(t0 + 21_750)
     assert_equal :quiet, @link.state
@@ -141,11 +157,11 @@ class LinkTest < Picotest::Test
 
   def test_an_action_after_a_packet_release_reconnects_before_its_frame
     @radio.release_after(15_000)
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     tick_until(t0 + 24_250)
     FakeClock.sleeps.clear
     @radio.events.clear
-    act_frame("<F:3>\n")
+    act_face(:surprised)
     assert_equal 2, @radio.connect_and_discover_calls
     assert_equal StackChan::Controller::Central::SUBSCRIBE_SETTLE_MS, sleep_total
     assert_equal [[:descriptor, DCCCD], [:frame, "command"]], @radio.events
@@ -153,7 +169,7 @@ class LinkTest < Picotest::Test
   end
 
   def test_a_silent_drop_in_quiet_times_out_once_without_a_rescan
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     tick_until(t0 + 10_000)
     @radio.drop_link(event: false)
     FakeClock.sleeps.clear
@@ -161,7 +177,7 @@ class LinkTest < Picotest::Test
     assert_raise(StackChan::Controller::TimeoutError) do
       @link.act do
         runs += 1
-        @central.raw_send("<F:3>\n")
+        @central.send { |b| b.face(:surprised) }
       end
     end
     assert_equal 1, runs
@@ -171,21 +187,21 @@ class LinkTest < Picotest::Test
   end
 
   def test_an_ack_timeout_on_a_held_link_leaves_it_held
-    act_frame("<F:2>\n")
+    act_face(:joy)
     @radio.drop_link(event: false)
-    assert_raise(StackChan::Controller::TimeoutError) { act_frame("<F:3>\n") }
+    assert_raise(StackChan::Controller::TimeoutError) { act_face(:surprised) }
     assert_equal :held, @link.state
     assert_equal 0, @link.status[:releases]
   end
 
   def test_an_action_whose_link_is_lost_during_its_block_stays_released
-    act_frame("<F:2>\n")
+    act_face(:joy)
     @link.act { @link.lost! }
     assert_equal :released, @link.state
   end
 
   def test_an_action_whose_block_drains_a_drop_ends_released
-    act_frame("<F:2>\n")
+    act_face(:joy)
     @link.act do
       @radio.drop_link(event: true)
       @central.drain
@@ -195,15 +211,15 @@ class LinkTest < Picotest::Test
 
   def test_the_generation_counts_connects
     assert_equal 0, @link.generation
-    act_frame("<F:2>\n")
+    act_face(:joy)
     @radio.drop_link(event: true)
     @link.tick
-    act_frame("<F:3>\n")
+    act_face(:surprised)
     assert_equal 2, @link.generation
   end
 
   def test_a_tick_that_may_not_expire_the_hold_keeps_the_keepalive
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     while FakeClock.now < t0 + 2_500
       sleep_ms TICK_MS
       @link.tick(expire: false)
@@ -215,14 +231,14 @@ class LinkTest < Picotest::Test
   def test_a_loss_calls_on_lost
     calls = 0
     @link.on_lost = -> { calls += 1 }
-    act_frame("<F:2>\n")
+    act_face(:joy)
     @radio.drop_link(event: true)
     @link.tick
     assert_equal 1, calls
   end
 
   def test_a_connection_error_in_the_block_is_not_retried
-    act_frame("<F:2>\n")
+    act_face(:joy)
     runs = 0
     assert_raise(StackChan::Controller::ConnectionError) do
       @link.act do
@@ -232,7 +248,7 @@ class LinkTest < Picotest::Test
     end
     assert_equal 1, runs
     assert_equal :released, @link.state
-    act_frame("<F:3>\n")
+    act_face(:surprised)
     assert_equal 2, @radio.connect_and_discover_calls
   end
 
@@ -253,7 +269,7 @@ class LinkTest < Picotest::Test
 
   def test_without_hold_the_keepalive_never_stops
     build(hold: nil)
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     tick_until(t0 + 5_000)
     assert_equal [1_000, 2_000, 3_000, 4_000, 5_000], touches_offsets(t0)
     assert_equal :held, @link.state
@@ -261,16 +277,16 @@ class LinkTest < Picotest::Test
 
   def test_a_touch_while_released_is_never_delivered
     @radio.release_after(15_000)
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     tick_until(t0 + 24_250)
     @radio.touch(1)
     tick_until(t0 + 30_000)
-    act_frame("<F:3>\n")
+    act_face(:surprised)
     assert_equal [], @link.touches
   end
 
   def test_a_touch_queued_before_a_loss_is_cleared
-    t0 = act_frame("<F:2>\n")
+    t0 = act_face(:joy)
     @radio.touch(1)
     tick_until(t0 + 1_000)
     assert_equal [1], @link.touches
@@ -281,10 +297,10 @@ class LinkTest < Picotest::Test
   end
 
   def test_status_counts_connects_and_releases
-    act_frame("<F:2>\n")
+    act_face(:joy)
     @radio.drop_link(event: true)
     @link.tick
-    act_frame("<F:3>\n")
+    act_face(:surprised)
     status = @link.status
     assert_equal "held", status[:link]
     assert_equal 2, status[:connects]

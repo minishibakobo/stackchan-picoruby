@@ -3,10 +3,6 @@ class AW88298
     def write: (Integer i2c_adrs_7, *(Integer | String | Array[Integer]) outputs) -> Integer
   end
 
-  interface _Sink
-    def write: (String pcm) -> untyped
-  end
-
   AW88298_ADDR: Integer
   VOLUME_REG: Integer
   AW_RATE_TBL: Array[Integer]
@@ -15,26 +11,12 @@ class AW88298
   def self.volume_reg: (untyped db) -> Integer
   def self.aw88298_init_writes: (Integer sample_rate, ?(Integer | Float) volume_db) -> Array[Array[Integer]]
 
-  PIECE_MS: Integer
-  LEAD_MS: Integer
-  TAIL_MS: Integer
-
   @i2c: _Bus
-  @i2s: _Sink
-  @rate: Integer
   @volume_db: Integer | Float
-  @clock: ^() -> Integer
-  @nap: ^(Integer) -> untyped
-  @queued_until: Integer
 
   attr_reader volume_db: Integer | Float
 
-  def initialize: (i2c: _Bus, i2s: _Sink, ?rate: Integer, ?volume_db: Integer | Float, ?clock: ^() -> Integer, ?nap: ^(Integer) -> untyped) -> void
+  def initialize: (i2c: _Bus, ?volume_db: Integer | Float) -> void
   def init_amp: (Integer sample_rate) -> void
   def volume_db=: (Integer | Float db) -> (Integer | Float)
-  def play_ulaw: (String ulaw) -> void
-
-  private
-
-  def feed: (String pcm) -> void
 end

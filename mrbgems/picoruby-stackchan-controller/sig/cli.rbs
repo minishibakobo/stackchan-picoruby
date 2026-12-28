@@ -15,6 +15,8 @@ module StackChan
 
       @daemon: _Daemon
       @clock: ^() -> Integer
+      @to_wav: ^(String) -> String?
+      @delete: ^(String) -> untyped
 
       def self.run: (Array[String] argv, ?host: String, ?port: Integer) -> Integer
 
@@ -27,7 +29,10 @@ module StackChan
 
       def self.out: (String s) -> void
 
-      def initialize: (_Daemon daemon, ?clock: ^() -> Integer) -> void
+      def self.quoted: (String path) -> String
+      def self.to_wav: (String path) -> String?
+
+      def initialize: (_Daemon daemon, ?clock: ^() -> Integer, ?to_wav: ^(String) -> String?, ?delete: ^(String) -> untyped) -> void
       def dispatch: (String verb, Array[String] args) -> Integer
       def usage: () -> Integer
 
@@ -37,6 +42,7 @@ module StackChan
       def report: (Daemon::act_result result) -> Integer
       def print_out: (untyped value) -> void
       def verb_remote: (Array[String] args) -> Integer
+      def verb_play: (Array[String] args) -> Integer
       def verb_touch: (Array[String] args) -> Integer
       def verb_calibrate: (Array[String] args) -> Integer
       def calibrate_align: (bool skip_torque) -> Integer

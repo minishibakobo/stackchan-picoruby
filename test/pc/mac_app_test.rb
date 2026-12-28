@@ -1,9 +1,5 @@
 class MacAppTest < Picotest::Test
   class StubVoice
-    def synthesize(text, _gain = nil, _rate = nil)
-      "\x7f" * (text.to_s.length * 80)
-    end
-
     def respond(prompt, _state)
       "stub返答:#{prompt}"[0, 19]
     end
@@ -49,12 +45,12 @@ class MacAppTest < Picotest::Test
 
   def test_face
     assert_equal ok("OK face=joy"), act("face", "joy")
-    assert_equal ["<F:2>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 2 }], @radio.rx_frames
   end
 
   def test_led
     assert_equal ok("OK led=both/green/solid"), act("led", "both", "green", "solid")
-    assert_equal ["<L:1,R:0,G:255,B:0,S:B,M:s>\n"], @radio.rx_frames
+    assert_equal [{ "L" => 1, "R" => 0, "G" => 255, "B" => 0, "S" => "B", "M" => "s" }], @radio.rx_frames
   end
 
   def test_led_without_a_mode_answers_its_usage_line_and_writes_nothing
@@ -65,41 +61,49 @@ class MacAppTest < Picotest::Test
   def test_servo
     assert_equal ok("servo detail=\"<YL_actual:50,PU_actual:29>\\n\""),
                  act("servo", "--yaw-left", "50", "--pitch-up", "30", "--time", "500")
-    assert_equal ["<YL:50,PU:30,T:500>\n"], @radio.rx_frames
+    assert_equal [{ "YL" => 50, "PU" => 30, "T" => 500 }], @radio.rx_frames
   end
 
   def test_torque
     assert_equal ok("OK torque=on"), act("torque", "on")
     assert_equal ok("OK torque=off"), act("torque", "off")
-    assert_equal ["<torque:on>\n", "<torque:off>\n"], @radio.rx_frames
+    assert_equal [{ "torque" => "on" }, { "torque" => "off" }], @radio.rx_frames
   end
 
   def test_selftest
     assert_equal ok("OK selftest detail=\"<YR_actual:0,PU_actual:0>\\n\""), act("selftest")
-    assert_equal ["<selftest:run>\n"], @radio.rx_frames
+    assert_equal [{ "selftest" => "run" }], @radio.rx_frames
   end
 
-  def test_say
-    assert_equal ok("OK say bytes=400"), act("say", "こんにちは")
-    assert_equal ["<text:こんにちは>\n"], @radio.rx_frames
+  def test_tell
+    assert_equal ok("OK tell"), act("tell", "こんにちは")
+    assert_equal [{ "text" => "こんにちは" }], @radio.rx_frames
+    assert_equal ["こんにちは"], StackchanVoice.said
+  end
+
+  def test_stop
+    assert_equal ok("nothing is playing"), act("stop")
+    StackchanStream.open
+    assert_equal ok("OK stop"), act("stop")
   end
 
   def test_chat_smiles_then_says_the_reply_with_its_subtitle
     assert_equal ok("reply=stub返答:こんにちは"), act("chat", "こんにちは")
-    assert_equal ["<F:1>\n", "<text:stub返答:こんにちは>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 1 }, { "text" => "stub返答:こんにちは" }], @radio.rx_frames
   end
 
   def test_chat_no_speak_only_smiles
     assert_equal ok("reply=stub返答:こんにちは"), act("chat", "--no-speak", "こんにちは")
-    assert_equal ["<F:1>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 1 }], @radio.rx_frames
   end
 
   def test_the_app_holds_the_link_for_ten_seconds
     assert_equal 10_000, App.hold_ms
   end
 
-  def test_the_app_declares_face_led_servo_torque_selftest_say_and_chat
+  def test_the_app_declares_face_led_servo_torque_selftest_tell_play_stop_chat_photo_look_and_watch
     names = App.actions.map { |pair| pair[0] }
-    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :say, :chat], names
+    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :tell, :play, :stop, :chat, :photo, :look,
+                  :watch, :listen, :talk], names
   end
 end

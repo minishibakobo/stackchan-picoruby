@@ -10,15 +10,15 @@ class RobotRunTest < Picotest::Test
   class FakeBoot
     def self.run
       ROBOT_RUN_LOG << [:boot]
-      { display: :display, led: :led, head: :head, touch: :touch, speaker: :speaker }
+      { display: :display, led: :led, head: :head, touch: :touch, speaker: :speaker, screen: :screen, camera: :camera, mic: :mic }
     end
   end
 
   class FakePeripheral
     attr_reader :robot_handle
 
-    def initialize(robot, display:, led:, head:, touch:, speaker:)
-      ROBOT_RUN_LOG << [:peripheral, display, led, head, touch, speaker]
+    def initialize(robot, display:, led:, head:, touch:, speaker:, screen:, camera:, mic:)
+      ROBOT_RUN_LOG << [:peripheral, display, led, head, touch, speaker, screen, camera, mic]
       @robot_handle = :handle
     end
 
@@ -68,7 +68,7 @@ class RobotRunTest < Picotest::Test
       [:sleep, 5000],
       [:boot],
       [:sleep, 3000],
-      [:peripheral, :display, :led, :head, :touch, :speaker],
+      [:peripheral, :display, :led, :head, :touch, :speaker, :screen, :camera, :mic],
       [:on_boot, :handle],
       [:run],
     ], ROBOT_RUN_LOG

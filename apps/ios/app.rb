@@ -57,9 +57,37 @@ App = StackChan.controller do |c|
   c.action(:amp_volume_down, label: "Amp volume −") { |s, _a| "OK amp_volume=#{s.amp_volume(:down)}" }
   c.action(:amp_volume_up, label: "Amp volume +") { |s, _a| "OK amp_volume=#{s.amp_volume(:up)}" }
 
+  c.action(:play, label: "Play") do |s, a|
+    path, title = a.text.split(" ", 2)
+    next "play: a sound file and its title required" unless path && File.exist?(path)
+    s.stream(title) { |at| File.open(path, "rb") { |f| f.seek(at); f.read(StackChan::Controller::Session::STREAM_PART) } || "" }
+    "OK play=#{title}"
+  end
+
+  c.action(:stop, label: "Stop") { |s, _a| s.stop ? "OK stop" : "nothing is playing" }
+
+  c.action(:tell, label: "Speak") { |s, a| s.tell(a.text) ? "OK tell" : "NG tell: the robot did not speak" }
+
   c.action(:chat, label: "Chat") do |s, a|
     reply = s.chat(a.text, speak: false)
-    reply ? "speak=#{reply}" : "reply=(none)"
+    s.tell(reply) if reply
+    "reply=#{reply || '(none)'}"
+  end
+
+  c.action(:look, label: "Look") do |s, _a|
+    reply = s.look(speak: false)
+    s.tell(reply) if reply
+    "reply=#{reply || '(none)'}"
+  end
+
+  c.action(:watch, label: "Watch") { |s, _a| s.watch(60) ? "OK watch=60" : "NG watch" }
+
+  c.action(:listen, label: "Listen") do |s, _a|
+    blocks = s.hear
+    next "nothing was said" unless blocks
+    path = "#{ENV['TMPDIR'] || '/tmp'}/stackchan-heard-#{Machine.board_millis}.wav"
+    File.open(path, "wb") { |f| f.write(StackChan::Controller::Hearing.wav(blocks)) }
+    "heard=#{path}"
   end
 
   c.action(:auto_start, label: "Auto start") { |s, _a| auto.start(s) }
@@ -72,6 +100,10 @@ App = StackChan.controller do |c|
   c.on_touch do |_s, zone|
     auto.touched(zone)
     react.touched(zone)
+  end
+  c.on_tap do |_s, _x, _y|
+    auto.tapped
+    react.tapped
   end
   c.on_reply { |s, _text| s.face(:smile) }
 end

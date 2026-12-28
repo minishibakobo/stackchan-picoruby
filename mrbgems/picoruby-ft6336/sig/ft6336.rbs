@@ -1,0 +1,17 @@
+class FT6336
+  interface _Bus
+    def read: (Integer i2c_adrs_7, Integer len, *(Integer | String | Array[Integer]) outputs) -> String
+  end
+
+  ADDR: Integer
+  REG_STATUS: Integer
+  REPORT_BYTES: Integer
+  MAX_FINGERS: Integer
+
+  @i2c: _Bus
+  @touched: bool
+
+  def initialize: (_Bus i2c) -> void
+  def read: () -> [Integer, Integer]?
+  def poll: () -> [Integer, Integer]?
+end

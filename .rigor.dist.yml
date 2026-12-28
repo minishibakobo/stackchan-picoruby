@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://github.com/rigortype/rigor/raw/master/schemas/rigor-config.schema.json
 #
 # Rigor is a standalone CLI, never a bundled gem — see docs/rigor.md.
-target_ruby: "4.0"
+target_ruby: "4.1"
 
 paths:
   - acceptance
@@ -26,9 +26,11 @@ signature_paths:
   # This repo's own gems, in the upstream picoruby layout.
   - mrbgems/picoruby-aw88298/sig
   - mrbgems/picoruby-si12t/sig
+  - mrbgems/picoruby-ft6336/sig
+  - mrbgems/picoruby-es7210/sig
   - mrbgems/picoruby-stackchan-led/sig
-  - mrbgems/picoruby-stackchan-protocol/sig
   - mrbgems/picoruby-stackchan-controller/sig
+  - mrbgems/picoruby-stackchan_logic/sig
 
   - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-ble/sig
   - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-gpio/sig

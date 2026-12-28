@@ -1,21 +1,8 @@
-# Runs acceptance/lock.yml on the robot from this checkout. `deploy` pins every tree,
-# builds and flashes the firmware (the only firmware write of a report), then
-# sends the app; `upload_app` re-sends only the app. `check` reads the flash
-# back, boots, drives the robot over BLE from the Mac, times it, and asks the
-# operator what only eyes and ears can tell, as often as needed against that
-# one deploy. Everything touching the machine goes through `ops`
-# (Acceptance::Ops), so the order, the pins and the pass rules are host-tested.
-#
-# ops: git(dir, *args) / rake(dir, *tasks, env:, limit:) -> [ok, output, seconds]
-#      cli(root, *args, env:, stdin:) -> [ok, output, seconds, exitstatus]
-#      read(path) / exist?(path) / prompt(question) -> "y" | "n" | nil
-#      sleep(seconds) / notice(text) / now -> seconds / tty?
-#
-# A question nobody answers (no TTY) stays nil; `bin/picorake acceptance:answer` asks it
-# afterwards, and the verdict stays "incomplete" until every answer is "y".
 require "json"
 require "digest"
+require "yaml"
 require_relative "../lib/build_paths"
+require_relative "../lib/firmware_inputs"
 require_relative "../lib/flash_identity"
 
 module Acceptance
@@ -24,13 +11,27 @@ module Acceptance
 
   class Runner
 
-    FAULTS = /Guru Meditation|stack overflow|LoadError|cannot load|NameError|task_wdt|abort\(\) was called/
+    FAULTS = /Guru Meditation|stack overflow|LoadError|cannot load|NameError|\(\w*(?:Error|Exception)\)\s*$|task_wdt|abort\(\) was called/
     FACES = %w[neutral smile joy surprised sad angry].freeze
-    # 19 JIS X 0208 glyphs: Dispatcher::SUBTITLE_MAX_CHARS, all drawn by blit_glyph.
     SUBTITLE = "スタックチャン字幕の描画時間を測ります"
-    SAY_TEXT = "こんにちは"
-    MULTICORE_CHUNK = 2046
+    TELL_TEXT = "こんにちは。顔が検知されて、うれしいな。"
     BOOT_CAPTURE_S = 25
+    WORK_DIR = "/tmp/stackchan-picoruby-debug/acceptance"
+    MELODY = "#{WORK_DIR}/melody.wav"
+    MELODY_HZ = [523, 587, 659, 698, 784, 880, 988, 1047].freeze
+    NOTE_MS = 600
+    PHOTO = "#{WORK_DIR}/photo.jpg"
+    PROBE_SCORE = 20
+    PROBE_TRIES = 10
+    ECHO_US = 16_000
+    INTERNAL_FLOOR = 70_000
+    SPOKEN_TEXT = "こんにちは、スタックチャン。今日はいい天気です。"
+    SPOKEN_WORD = "天気"
+    SPOKEN_AFTER_S = 3
+    CAMERA_INIT_MS = 1000
+    TALK_TRIES = 18
+    TALK_WAIT_S = 5
+    OPTIONAL = ["touch listen", "screen"].freeze
     DETAIL = /<Y[LR]_actual:\d+,PU_actual:\d+>/
     STACK_FLOOR = 512
     VERIFY_TOLERANCE = 3
@@ -39,12 +40,12 @@ module Acceptance
     RESETS = %w[r2p2:build_flash r2p2:flash_identity r2p2:reset_and_capture r2p2:reset].freeze
     FIRMWARE_WRITES = %w[r2p2:build_flash r2p2:build_flash_appmrb r2p2:flash r2p2:full_rebuild].freeze
     APP_WRITES = %w[r2p2:upload_appmrb r2p2:upload_mrb r2p2:wipe_storage].freeze
-    FIRMWARE_INPUTS = %w[build_config/esp32-stackchan.rb aot/kernels aot/multicore.pin aot/spinel-mrbgem.pin lib/aot_kernels.rb
-                         tools/aot mrbgems/picoruby-stackchan-protocol].freeze
     QUESTIONS = [["servo", "サーボが指示どおりに動いた"],
                  ["subtitle", "字幕が欠けずに描画された"],
-                 ["audio", "say の音声が最後まで途切れずに鳴った"],
-                 ["distortion", "say の音声が割れずに鳴った"]].freeze
+                 ["audio", "tell の声が最後まで途切れずに鳴った"],
+                 ["distortion", "tell の声が割れずに鳴った"],
+                 ["music", "送った曲（8つの音の音階）が最後まで途切れずに鳴った"],
+                 ["photo", "#{PHOTO} に、robotの前にあるものが写っている"]].freeze
 
     attr_reader :report
 
@@ -74,7 +75,7 @@ module Acceptance
        ["r2p2:setup", -> { rake("r2p2:setup") }],
        ["pins hold after setup", -> { verify(aot: true) }],
        ["r2p2:build_flash", -> { rake("r2p2:build_flash") }],
-       ["pins hold after build", -> { verify(aot: true) }],
+       ["pins hold after build", -> { verify(aot: true, components: true) }],
        ["app upload", -> { app_upload }],
        ["flash identity", -> { flash_identity }],
        ["boot", -> { boot }]]
@@ -89,11 +90,17 @@ module Acceptance
        ["led", -> { cli!("led", "both", "green", "solid") }],
        ["servo detail", -> { detail!(cli!("servo", "--yaw-left", "50", "--pitch-up", "30", "--time", "500")) }],
        ["servo health", -> { servo_health }],
-       ["say", -> { say }],
+       ["tell", -> { tell }],
+       ["play", -> { play }],
+       ["microphone", -> { microphone }],
+       ["voice over the microphone", -> { voice_over_microphone }],
+       ["listen", -> { listen }],
+       ["camera", -> { camera }],
        ["timings", -> { measure }],
        ["quiet wait", -> { @quiet = quiet_wait_s; "#{@quiet} s" }],
        ["selftest detail", -> { detail!(cli!("selftest")) }],
        ["touch listen", -> { touch }],
+       ["screen", -> { screen }],
        ["calibrate", -> { calibrate }],
        ["release and reconnect", -> { release_and_reconnect }],
        ["stack high-water", -> { stack_high_water }],
@@ -124,7 +131,7 @@ module Acceptance
       d["steps"].slice!(at..)
       @report["check"] = { "steps" => [], "timings" => {}, "human" => {} }
       settle do
-        step(d, "pins hold") { verify(aot: true, root: false) }
+        step(d, "pins hold") { verify(aot: true, root: false, components: true) }
         step(d, "qemu gate") { rake("r2p2:qemu_check", env: { "QEMU_PROBE_APP" => firmware.fetch("app") }) }
         deploy_plan.drop(at).each { |name, body| step(d, name, &body) }
       end
@@ -172,7 +179,7 @@ module Acceptance
     def same_tree!(app: true)
       raise Stop, "the firmware pins in acceptance/lock.yml differ from the ones report #{@report['stamp']} deployed" unless @report["deploy"]["lock_digest"] == lock_digest
       built = @report["root"]
-      moved = moved_since(built, FIRMWARE_INPUTS)
+      moved = moved_since(built, FirmwareInputs::PATHS)
       raise Stop, "#{moved.join(', ')} differ from #{built[0, 7]}, which the deploy built; that is another firmware and another report" unless moved.empty?
       return unless app
       sent = @report["deploy"]["app_root"] || built
@@ -283,20 +290,20 @@ module Acceptance
     def run_touch
       c = @report["check"]
       raise Stop, "report #{@report['stamp']} has no check; run acceptance:check" unless c
-      fresh = { "steps" => [] }
-      begin
-        step(fresh, "touch listen") { touch }
-      rescue Stop
-        nil
+      check_plan.select { |name, _| OPTIONAL.include?(name) }.each do |name, body|
+        fresh = { "steps" => [] }
+        begin
+          step(fresh, name, &body)
+        rescue Stop
+          nil
+        end
+        i = c["steps"].index { |s| s["name"] == name }
+        i ? c["steps"][i] = fresh["steps"].first : c["steps"] << fresh["steps"].first
       end
-      touched = fresh["steps"].first
-      i = c["steps"].index { |s| s["name"] == touched["name"] }
-      i ? c["steps"][i] = touched : c["steps"] << touched
       @report["verdict"] = verdict
       @report
     end
 
-    # Asks every question the check left unanswered (it ran without a TTY).
     def answer
       @report["check"]&.dig("human")&.each_value { |h| h["answer"] ||= @ops.prompt(h["question"]) }
       @report["verdict"] = verdict
@@ -311,11 +318,9 @@ module Acceptance
       return "fail" if answers.include?("n")
       ran = c ? c["steps"].map { |s| s["name"] } : []
       complete = deployed? && (check_plan.map(&:first) - ran).empty? &&
-                 answers.all?("y") && all_steps.all? { |s| s["ok"] || s["name"] == "touch listen" }
+                 answers.all?("y") && all_steps.all? { |s| s["ok"] || (s["ok"].nil? && OPTIONAL.include?(s["name"])) }
       complete ? "pass" : "incomplete"
     end
-
-    # --- pins -----------------------------------------------------------------
 
     def pin_trees
       root = head(@root)
@@ -330,9 +335,6 @@ module Acceptance
         "#{firmware['repos'].size} cached gems, #{darwin}"
     end
 
-    # mruby's gem loader clones a missing gem at its branch tip and never pulls
-    # an existing one, so each cache is put at its sha before anything builds.
-    # A moved checkout keeps its old commit on a keep-<sha> branch.
     def pin_cache(name, want, under = repos_dir)
       dir = File.join(under, name)
       if @ops.exist?(dir)
@@ -347,7 +349,7 @@ module Acceptance
       git!(dir, "checkout", "--quiet", "--detach", want)
     end
 
-    def verify(aot:, root: true)
+    def verify(aot:, root: true, components: false)
       if root
         head_is!(@root, @report["root"])
         clean!(@root)
@@ -357,7 +359,16 @@ module Acceptance
       head_is!(picoruby, firmware.fetch("picoruby"))
       firmware.fetch("repos").each { |name, want| head_is!(File.join(repos_dir, name), want) }
       firmware.fetch("aot", {}).each { |name, want| head_is!(File.join(@root, "build", "aot", name), want) } if aot
+      components_are_locked! if components
       "all pins hold"
+    end
+
+    def components_are_locked!
+      taken = YAML.safe_load(@ops.read(File.join(r2p2, "dependencies.lock")).to_s) || {}
+      firmware.fetch("components", {}).each do |name, want|
+        have = taken.dig("dependencies", name).to_h.slice("version", "component_hash")
+        raise Stop, "the build took #{name} #{have.inspect}, lock says #{want.inspect}" unless have == want
+      end
     end
 
     def checkout(dir, sha)
@@ -381,8 +392,6 @@ module Acceptance
       out = git!(dir, "status", "--porcelain", "--untracked-files=no", *(["--", *paths] unless paths.empty?))
       raise Stop, "#{dir} has local changes:\n#{out}" unless out.strip.empty?
     end
-
-    # --- device ---------------------------------------------------------------
 
     def flash_identity
       id = FlashIdentity.parse(rake_out("r2p2:flash_identity"))
@@ -422,12 +431,103 @@ module Acceptance
       out[DETAIL]
     end
 
-    def say
-      out = cli!("say", SAY_TEXT)
-      bytes = out[/OK say bytes=(\d+)/, 1]
-      raise Stop, "no `OK say bytes=` in #{out.inspect}" unless bytes
-      raise Stop, "#{bytes} bytes fit in two chunks; the clip must span more" if bytes.to_i <= MULTICORE_CHUNK * 2
-      "#{bytes} bytes"
+    def tell
+      out = cli!("tell", TELL_TEXT)
+      raise Stop, "no `OK tell` in #{out.inspect}" unless out.include?("OK tell")
+      "spoken"
+    end
+
+    def counts(name)
+      out = cli!("remote", name)
+      body = out[/<#{name}:(.*)>/, 1]
+      raise Stop, "no `<#{name}:` line in #{out.inspect}" unless body
+      body.split(",").to_h { |pair| k, v = pair.split(":", 2); v ? [k, v] : ["state", k] }
+    end
+
+    def holds!(name, got, wants)
+      wrong = wants.reject { |_, ok| ok }.keys
+      raise Stop, "#{name}: want #{wrong.join(', ')}; got #{got}" unless wrong.empty?
+    end
+
+    def melody
+      rate = 8000
+      samples = MELODY_HZ.flat_map do |hz|
+        Array.new(rate * NOTE_MS / 1000) { |i| (20_000 * Math.sin(2 * Math::PI * hz * i / rate)).round }
+      end
+      pcm = samples.pack("s<*")
+      "RIFF".b + [36 + pcm.bytesize].pack("V") + "WAVEfmt " + [16, 1, 1, rate, rate * 2, 2, 16].pack("VvvVVvv") +
+        "data" + [pcm.bytesize].pack("V") + pcm
+    end
+
+    def play
+      @ops.write(MELODY, melody)
+      out = cli!("play", MELODY, "melody")
+      raise Stop, "no `OK play` in #{out.inspect}" unless out.include?("OK play=")
+      got = counts("stream")
+      length = MELODY_HZ.size * NOTE_MS
+      holds!("stream", got, "idle" => got["state"] == "idle", "late:0" => got["late"] == "0", "gone:0" => got["gone"] == "0",
+                            "cut:0" => got["cut"] == "0", "played_ms of #{length}" => got["played_ms"].to_i >= length)
+      "#{got['played_ms']} ms, none late"
+    end
+
+    def with_ear
+      raise Stop, "the robot did not open its microphone" unless cli!("remote", "hear_open").strip == "true"
+      yield
+    ensure
+      @ops.cli(@root, "remote", "hear_stop")
+    end
+
+    def microphone
+      with_ear do
+        delay = counts("hear").fetch("delay")
+        raise Stop, "the robot did not start its probe" unless cli!("remote", "hear_probe").strip == "true"
+        got = probed
+        cli!("remote", "hear_set", "delay", delay)
+        holds!("hear", got, "probe of #{PROBE_SCORE}" => got["probe"].to_i >= PROBE_SCORE, "isr_core:1" => got["isr_core"] == "1",
+                            "starved:0" => got["starved"] == "0")
+        "it hears its own noise: score #{got['probe']}, delay #{got['delay']}"
+      end
+    end
+
+    def probed
+      PROBE_TRIES.times do
+        got = counts("hear")
+        return got unless got["state"] == "probing"
+        @ops.sleep(1)
+      end
+      raise Stop, "the probe did not end within #{PROBE_TRIES} s"
+    end
+
+    def voice_over_microphone
+      with_ear do
+        tell
+        voice = counts("voice")
+        hear = counts("hear")
+        raise Stop, "someone spoke, or the robot took its own voice for one: #{voice}" if voice["state"] == "cut"
+        holds!("voice", voice, "done" => voice["state"] == "done", "late:0" => voice["late"] == "0")
+        holds!("hear", hear, "aec:1" => hear["aec"] == "1", "aec_us_max up to #{ECHO_US}" => hear["aec_us_max"].to_i.between?(1, ECHO_US),
+                             "internal_least of #{INTERNAL_FLOOR}" => hear["internal_least"].to_i >= INTERNAL_FLOOR,
+                           "raised:0" => hear["raised"] == "0")
+        "aec_us_max #{hear['aec_us_max']}, internal_least #{hear['internal_least']}, none late"
+      end
+    end
+
+    def listen
+      @ops.speak_later(SPOKEN_TEXT, SPOKEN_AFTER_S)
+      heard = cli!("listen")[/^heard=(.*)$/, 1].to_s.strip
+      raise Stop, "the Mac said #{SPOKEN_TEXT.inspect}, the robot heard #{heard.inspect}" unless heard.include?(SPOKEN_WORD)
+      "heard=#{heard}"
+    end
+
+    def camera
+      out = cli!("photo", PHOTO)
+      bytes = out[/^OK photo=.* bytes=(\d+)$/, 1].to_i
+      jpeg = @ops.read(PHOTO).to_s.b
+      whole = bytes > 0 && jpeg.bytesize == bytes && jpeg.start_with?("\xFF\xD8".b) && jpeg.end_with?("\xFF\xD9".b)
+      raise Stop, "#{PHOTO} is not the whole JPEG of #{out.inspect}: #{jpeg.bytesize} bytes" unless whole
+      got = counts("camera")
+      holds!("camera", got, "error:none" => got["error"] == "none", "init_ms under #{CAMERA_INIT_MS}" => got["init_ms"].to_i.between?(1, CAMERA_INIT_MS - 1))
+      "#{bytes} bytes, init_ms #{got['init_ms']}"
     end
 
     def servo_health
@@ -463,8 +563,6 @@ module Acceptance
       "#{h.size} questions"
     end
 
-    # --- controller -----------------------------------------------------------
-
     def quiet = @quiet ||= quiet_wait_s
 
     def quiet_wait_s
@@ -484,13 +582,27 @@ module Acceptance
     end
 
     def touch
-      raise Pending, "no TTY, nobody to touch the head" unless @ops.tty?
-      @ops.notice("touch the back of the head")
+      touched("the back of the head", /^touch zone=\d.*/)
+    end
+
+    def screen
+      got = counts("screen")
+      holds!("screen", got, "reads" => got["reads"].to_i > 0, "fails:0" => got["fails"] == "0")
+      tap = touched("the robot's screen, and stay silent", /^tap x=\d+ y=\d+/)
+      TALK_TRIES.times do
+        return tap if status["last_action"] == "talk"
+        @ops.sleep(TALK_WAIT_S)
+      end
+      raise Stop, "#{tap}, but no conversation ended within #{TALK_TRIES * TALK_WAIT_S} s"
+    end
+
+    def touched(what, answer)
+      raise Pending, "no TTY, nobody to touch #{what}" unless @ops.tty?
+      @ops.notice("touch #{what}")
       _, out, _, code = @ops.cli(@root, "touch", "listen", "--count", "1", "--timeout", "30")
-      zone = out[/touch zone=\d.*/]
       raise Pending, "not touched within 30 s" if code != 0 && out.include?("[touch] timed out")
-      raise Stop, "touch listen exit #{code}:\n#{out}" unless code == 0 && zone
-      zone.strip
+      raise Stop, "touch listen exit #{code}:\n#{out}" unless code == 0
+      out[answer]&.strip or raise Pending, "something else was touched: #{out.lines.last.to_s.strip}"
     end
 
     def calibrate
@@ -518,7 +630,7 @@ module Acceptance
       _, out, _, code = @ops.cli(@root, "chat", "こんにちは", "--no-speak")
       reply = out.to_s[/^reply=(.*)$/, 1].to_s.strip
       if code != 0 || reply.empty? || reply == "(none)" || reply.start_with?("stub返答:")
-        raise Stop, "chat exit #{code}; want a reply from the real sidecar:\n#{out}"
+        raise Stop, "chat exit #{code}; want a reply from the real model:\n#{out}"
       end
       "reply=#{reply}"
     end
@@ -540,8 +652,6 @@ module Acceptance
       raise Stop, "#{why}: exit #{code}\n#{out}" unless ok && out.include?("OK face=")
       t
     end
-
-    # --- plumbing -------------------------------------------------------------
 
     def step(part, name)
       detail = yield
@@ -591,8 +701,6 @@ module Acceptance
       raise Stop, "stackchan #{args.join(' ')} failed while timing:\n#{out}" unless ok
       seconds
     end
-
-    # --- report ---------------------------------------------------------------
 
     def self.median(xs)
       s = xs.sort

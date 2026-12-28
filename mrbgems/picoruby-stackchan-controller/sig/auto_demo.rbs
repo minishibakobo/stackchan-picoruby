@@ -1,7 +1,7 @@
 module StackChan
   class Controller
     class AutoDemo
-      type light = [SendBuilder::color_name, SendBuilder::color_name, Stackchan::BLE::FrameCodec::led_mode]
+      type light = [SendBuilder::color_name, SendBuilder::color_name, SendBuilder::led_mode]
       type pose = { ?yaw_left: Integer, ?yaw_right: Integer, ?pitch_up: Integer }
       type face_box = { x: Float, y: Float, width: Float, height: Float, ?mouth_open: Float, ?smile: Float, ?brow: Float, ?turn: Float }
       type snapshot = { state: String, faces: Array[face_box], text: String, seq: Integer }
@@ -29,9 +29,9 @@ module StackChan
       TURN_FULL: Float
       FACE_NAMES: Array[String]
 
-      def self.expression: (face_box face) -> Stackchan::BLE::FrameCodec::face_name
+      def self.expression: (face_box face) -> SendBuilder::face_name
 
-      @faces: Array[Stackchan::BLE::FrameCodec::face_name]
+      @faces: Array[SendBuilder::face_name]
       @lights: Array[light]
       @poses: Array[pose]
       @move_ms: Integer
@@ -46,7 +46,7 @@ module StackChan
       @light_i: Integer
       @pose_i: Integer
       @prompt_i: Integer
-      @touched: bool
+      @touched: String?
       @servo_free_at: Integer
       @react_free_at: Integer
       @faces_seen: Integer
@@ -56,12 +56,13 @@ module StackChan
       @reply: String?
       @talk: untyped
       @fix: untyped
+      @saying: untyped
       @reading: String
       @next_chat: Integer
       @chose: bool
 
       def initialize: (
-        faces: Array[Stackchan::BLE::FrameCodec::face_name],
+        faces: Array[SendBuilder::face_name],
         lights: Array[light],
         poses: Array[pose],
         ?move_ms: Integer,
@@ -76,7 +77,8 @@ module StackChan
       def start: (Session s) -> String
       def step: (Session s) -> Array[String]
       def stop: (Session s) -> String
-      def touched: (untyped zone) -> true
+      def touched: (untyped zone) -> String
+      def tapped: () -> String
 
       private
 
@@ -87,6 +89,8 @@ module StackChan
       def read: (String raw) -> Array[String]
       def fixed: (Session s) -> Array[String]
       def heard: (Session s) -> Array[String]
+      def say: (Session s, String reply) -> String
+      def said: () -> Array[String]?
       def one_line: (String text) -> String
       def react: (Session s, String prompt) -> Array[String]
       def biggest: (Array[face_box] faces) -> face_box

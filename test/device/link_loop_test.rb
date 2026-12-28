@@ -48,21 +48,17 @@ class LinkLoopTest < Picotest::Test
   end
 
   class NullRemote
-    def perform_audio_play; end
+    attr_reader :gone
+
+    def sounding = false
+
+    def central_gone
+      @gone = true
+    end
   end
 
-  class AudioPlayRemote
-    def initialize(advance:)
-      @advance = advance
-      @fired = false
-    end
-
-    def perform_audio_play
-      return false if @fired
-      @fired = true
-      @advance.call
-      true
-    end
+  class SoundingRemote < NullRemote
+    attr_accessor :sounding
   end
 
   class FakeTicker
@@ -81,7 +77,7 @@ class LinkLoopTest < Picotest::Test
     @port    = FakePort.new
     @ticker  = FakeTicker.new
     @packets = []
-    @now     = 5_000_000
+    @now     = 5_000
     @drb     = NullDrb.new
     @link    = link_with(release_after: nil)
   end
@@ -116,9 +112,9 @@ class LinkLoopTest < Picotest::Test
     assert_equal ["\x60\x00\x02"], @packets
   end
 
-  def test_ticker_runs_every_tick_with_the_clock_in_ms
+  def test_ticker_runs_every_tick_with_the_clock
     @link.tick
-    @now += 20_000
+    @now += 20
     @link.tick
     assert_equal [5000, 5020], @ticker.ticks
   end
@@ -130,13 +126,13 @@ class LinkLoopTest < Picotest::Test
   def test_the_release_fires_once_release_after_ms_after_the_last_drb_traffic
     link = link_with(release_after: 1000)
     drb_tick(link)
-    @now += 999_999
+    @now += 999
     link.tick
     assert_equal 0, @port.releases
     @now += 1
     link.tick
     assert_equal 1, @port.releases
-    @now += 5_000_000
+    @now += 5_000
     link.tick
     link.tick
     assert_equal 1, @port.releases
@@ -145,12 +141,12 @@ class LinkLoopTest < Picotest::Test
   def test_drb_traffic_restarts_the_release_timer
     link = link_with(release_after: 1000)
     drb_tick(link)
-    @now += 800_000
+    @now += 800
     drb_tick(link)
-    @now += 800_000
+    @now += 800
     link.tick
     assert_equal 0, @port.releases
-    @now += 200_000
+    @now += 200
     link.tick
     assert_equal 1, @port.releases
   end
@@ -158,26 +154,35 @@ class LinkLoopTest < Picotest::Test
   def test_no_release_while_no_central_is_connected
     link = link_with(release_after: 1000)
     link.tick
-    @now += 10_000_000
+    @now += 10_000
     link.tick
     assert_equal 0, @port.releases
     drb_tick(link)
-    @now += 1_000_000
+    @now += 1_000
     link.tick
     link.disconnected
-    @now += 10_000_000
+    @now += 10_000
     link.tick
     assert_equal 1, @port.releases
+  end
+
+  def test_the_remote_hears_that_the_central_is_gone
+    remote = NullRemote.new
+    link = link_with(release_after: nil, remote: remote)
+    link.tick
+    assert_nil remote.gone
+    link.disconnected
+    assert_equal true, remote.gone
   end
 
   def test_the_next_central_is_released_again
     link = link_with(release_after: 1000)
     drb_tick(link)
-    @now += 1_000_000
+    @now += 1_000
     link.tick
     link.disconnected
     drb_tick(link)
-    @now += 1_000_000
+    @now += 1_000
     link.tick
     assert_equal 2, @port.releases
   end
@@ -186,7 +191,7 @@ class LinkLoopTest < Picotest::Test
     link = link_with(release_after: 1000)
     drb_tick(link)
     link.disconnected
-    @now += 1_000_000
+    @now += 1_000
     link.tick
     assert_equal 0, @port.releases
   end
@@ -194,7 +199,7 @@ class LinkLoopTest < Picotest::Test
   def test_a_central_that_arrives_and_stays_silent_is_released_release_after_ms_after_it_arrived
     link = link_with(release_after: 1000)
     link.central_arrived
-    @now += 999_999
+    @now += 999
     link.tick
     assert_equal 0, @port.releases
     @now += 1
@@ -205,12 +210,12 @@ class LinkLoopTest < Picotest::Test
   def test_drb_traffic_after_the_arrival_restarts_the_release_timer
     link = link_with(release_after: 1000)
     link.central_arrived
-    @now += 800_000
+    @now += 800
     drb_tick(link)
-    @now += 800_000
+    @now += 800
     link.tick
     assert_equal 0, @port.releases
-    @now += 200_000
+    @now += 200
     link.tick
     assert_equal 1, @port.releases
   end
@@ -218,7 +223,7 @@ class LinkLoopTest < Picotest::Test
   def test_an_arrival_does_nothing_without_release_after
     link = link_with(release_after: nil)
     link.central_arrived
-    @now += 3_600_000_000
+    @now += 3_600_000
     link.tick
     assert_equal 0, @port.releases
   end
@@ -227,18 +232,18 @@ class LinkLoopTest < Picotest::Test
     link = link_with(release_after: 1000)
     link.central_arrived
     link.disconnected
-    @now += 10_000_000
+    @now += 10_000
     link.tick
     assert_equal 0, @port.releases
     link.central_arrived
-    @now += 1_000_000
+    @now += 1_000
     link.tick
     assert_equal 1, @port.releases
   end
 
   def test_without_release_after_the_link_is_never_released
     drb_tick(@link)
-    @now += 3_600_000_000
+    @now += 3_600_000
     @link.tick
     assert_equal 0, @port.releases
   end
@@ -248,12 +253,20 @@ class LinkLoopTest < Picotest::Test
     assert_equal 1, @drb.disconnects
   end
 
-  def test_a_blocking_audio_play_refreshes_activity_so_the_next_tick_does_not_release
-    remote = AudioPlayRemote.new(advance: -> { @now += 20_000_000 })
+  def test_the_link_is_not_released_while_sound_is_playing
+    remote = SoundingRemote.new
+    remote.sounding = true
     link = link_with(release_after: 1000, remote: remote)
     drb_tick(link)
-    @now += 999_999
-    link.tick
+    5.times do
+      @now += 999
+      link.tick
+    end
     assert_equal 0, @port.releases
+    remote.sounding = false
+    link.tick
+    @now += 1_000
+    link.tick
+    assert_equal 1, @port.releases
   end
 end

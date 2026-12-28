@@ -8,17 +8,25 @@
 # after the build; a mismatch stops the run. Change a line here to try
 # something else.
 firmware:
-  R2P2-ESP32: b0fe93a01199501d78d546c9a8591a8e914248ff           # claude/stackchan-4.1.0
-  picoruby: 46078aeedb3b053f13275dea1fbbccfa053f5fd9             # claude/stackchan-4.1.0
+  R2P2-ESP32: b76165c9a7f35953193d2ea9b1b9997ac959d502           # claude/sleepy-hamilton-7z5dp1
+  picoruby: 8ad6e539c97679c5a1268bfb7aa876cef1ff174a             # claude/sleepy-hamilton-7z5dp1
   repos:                                                         # build/repos/esp32-picoruby/<name>
     picoruby-ili9342: 24931a4a2a78c4745f288e3991148bf4c0b9c3d7    # claude/latest-deps
     picoruby-py32-io-expander: 8f8b3d3d9aab03ca4dac2b78004b36a0459366c9   # main
     picoruby-scservo: 36281109f3051b510634c6ae3f3d521d197e9064   # main
     picoruby-msgpack: a2d3845b2a09a3994d43d1bbd03668490a797745   # main
   aot:                                                           # build/aot/<name>
-    spinel-mrbgem: fe1ac1cc51ca05327521c1c7545b6ad200474edf      # claude/spinel-2026.12.22.1 (the commit picoruby-multicore pins)
+    spinel-mrbgem: e8e6346112a242125c901a6427203309f290bb75      # claude/sleepy-hamilton-7z5dp1
     spinel: 955e161b4b8b7ddd0b366c81505caae6a6588631             # 2026.12.22.1 (matz/spinel, spinel-mrbgem's spinel.pin)
-    picoruby-multicore: d8e7ef597ce7ad1286d2afdc2f0dd5df285909d4 # claude/spinel-2026.12.22.1
+    picoruby-multicore: c7faa0e3cd985c512e8fd78913772f2c7f964581 # claude/sleepy-hamilton-7z5dp1
+    c-mrbgem: dcd33faf56bdb9b200a657b46f73de12a15b43111bc45ca6ba55c262c6043c63 # claude/sleepy-hamilton-7z5dp1
+  components:                                                    # vendor/R2P2-ESP32/dependencies.lock, components.espressif.com
+    espressif/esp32-camera:
+      version: 2.2.0
+      component_hash: 0f387314ef24dcb2b2290333c8efeb3377d5916b862efdab7d4609c7b36bb7d3
+    espressif/esp_jpeg:
+      version: 1.3.2
+      component_hash: 47d19eac5f76fac06798c04f4d2579c7ab26fd33280ed10f43d8895175376bdf
   app: apps/robot/app.rb
   boot_markers:
     - "[application] boot"
@@ -32,6 +40,7 @@ firmware:
 # verdict does not need it.
 darwin:
   R2P2-darwin: 772f682ca724aa9111e001ad9d9bdc67a323bc69             # claude/stackchan-4.1.0
-  picoruby: 46078aeedb3b053f13275dea1fbbccfa053f5fd9                # claude/stackchan-4.1.0, vendor/R2P2-darwin/vendor/picoruby
+  picoruby: 8ad6e539c97679c5a1268bfb7aa876cef1ff174a                # claude/sleepy-hamilton-7z5dp1, vendor/R2P2-darwin/vendor/picoruby
   repos:                                                            # vendor/R2P2-darwin/build/repos/host/<name>
     picoruby-foundation-model: 1835a4cfefdb14c0ddbae10f8b888a058d487318   # main
+    picoruby-vision: 4ba0de4a7a84feac5df26266b6ac1e2ade307ad9             # main

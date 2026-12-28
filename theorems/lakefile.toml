@@ -1,0 +1,9 @@
+name = "theorems"
+defaultTargets = ["Theorems", "conform"]
+
+[[lean_lib]]
+name = "Theorems"
+
+[[lean_exe]]
+name = "conform"
+root = "Conform"

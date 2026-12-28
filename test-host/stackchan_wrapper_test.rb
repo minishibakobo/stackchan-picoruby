@@ -2,9 +2,6 @@ require 'test/unit'
 require 'fileutils'
 require 'open3'
 
-# The wrapper's whole job is to exec the PicoRuby CLI with the right
-# argv. A fake VM records what it was handed, so this needs neither PicoRuby
-# nor a running daemon.
 class StackchanWrapperTest < Test::Unit::TestCase
   ROOT = File.expand_path("..", __dir__)
   DIR  = "/tmp/stackchan_wrapper_test_#{Process.pid}"
@@ -40,10 +37,6 @@ class StackchanWrapperTest < Test::Unit::TestCase
     refute_match(/run_with_watchdog/, argv.join(" "))
   end
 
-  # The wrapper must not probe resident processes. The guard is
-  # structural rather than a list of banned identifiers: the wrapper's contract
-  # is "some assignments, then one exec", so a probe reintroduced under any new
-  # name breaks this, while a name grep would wave it through.
   def test_the_wrapper_body_is_only_assignments_and_the_final_exec
     body = File.readlines(File.join(ROOT, "pc/stackchan-pico/bin/stackchan"))
                .map(&:strip)

@@ -1,13 +1,8 @@
-# CRuby orchestrator for the picotest suites (device / pc / gems), all on
-# R2P2-ESP32's own host picoruby VM. Each suite lists what CRuby loads to
-# enumerate test classes and what is embedded into the VM script, in order.
-
 require_relative "../../lib/build_paths"
 
 module PicotestHarness
   REPO_ROOT     = File.expand_path("../..", __dir__)
   PICORUBY_VM   = File.join(PICORUBY_ROOT, "build", "host-picotest", "bin", "picoruby")
-  # picoruby-scservo is fetched at firmware-build time; locate it.
   SCSERVO_SIBLING  = File.expand_path("../picoruby-scservo/mrblib/scservo.rb", REPO_ROOT)
   SCSERVO_VENDORED = File.join(REPO_ROOT, "vendor", "R2P2-ESP32", "components", "picoruby-esp32",
                                 "picoruby", "build", "repos", "esp32-picoruby", "picoruby-scservo",
@@ -19,9 +14,7 @@ module PicotestHarness
           "\nSet SCSERVO_RB to point at picoruby-scservo's mrblib/scservo.rb.")
   end
 
-# Pure-Ruby driver gems are bundled into app.mrb by tools/device.rb; the device suite
-# embeds them the same way.
-DEVICE_GEMS = %w[stackchan-led si12t aw88298].map { |g| File.join(REPO_ROOT, "mrbgems", "picoruby-#{g}") }
+DEVICE_GEMS = %w[stackchan-led si12t ft6336 es7210 aw88298].map { |g| File.join(REPO_ROOT, "mrbgems", "picoruby-#{g}") }
 DEVICE_GEM_MRBLIB = DEVICE_GEMS.flat_map { |g| Dir[File.join(g, "mrblib", "*.rb")].sort }
 ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "mrblib", "**", "*.rb")].sort
   .reject { |f| File.basename(f) == "peripheral.rb" }
@@ -29,20 +22,15 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
   DEVICE_STUBS_RB     = File.join(REPO_ROOT, "test", "picotest", "stubs.rb")
   FACE_GOLDEN_HASH_RB = File.join(REPO_ROOT, "test", "face_golden_hash.rb")
   ROBOT_TABLES_RB     = File.join(REPO_ROOT, "test", "robot_tables.rb")
-  DEVICE_FAKES        = %w[fake_display fake_led fake_py32 fake_uart fake_i2c fake_i2s fake_multicore].map { |f| File.join(REPO_ROOT, "test", "#{f}.rb") }
+  DEVICE_FAKES        = %w[fake_display fake_led fake_py32 fake_uart fake_i2c fake_stackchan_voice fake_stackchan_stream fake_stackchan_camera fake_stackchan_ear].map { |f| File.join(REPO_ROOT, "test", "#{f}.rb") }
   PC_STUBS_RB         = File.join(REPO_ROOT, "test", "pc", "stubs.rb")
   PC_FAKE_RADIO_RB    = File.join(REPO_ROOT, "test", "pc", "fake_radio.rb")
   PC_PASSING_RADIO_RB = File.join(REPO_ROOT, "test", "pc", "passing_radio.rb")
+  MAC_MIND_RB         = File.join(REPO_ROOT, "pc", "stackchan-pico", "app", "mac_mind.rb")
   PC_FAKE_BLE_RB      = File.join(REPO_ROOT, "pc", "stackchan-pico", "app", "fake_ble.rb")
-  # picoruby-drb is not in the host VM: suites that need it load its mrblib as
-  # source (Marshal is compiled in), then the drbble transport gem.
-  # The AOT kernels' Ruby source stands in for the compiled kernels.
   AOT_KERNELS = Dir[File.join(REPO_ROOT, "aot", "kernels", "*.rb")].sort
   DRB_MRBLIB = %w[drb.rb drb_message.rb drb_object.rb].map { |f| File.join(PICORUBY_ROOT, "mrbgems", "picoruby-drb", "mrblib", f) }
   DRB_BLE_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-drb-ble", "mrblib", "*.rb")].sort
-  PROTOCOL_GEM_DIR = File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-protocol")
-  PROTOCOL_MRBLIB = [File.join(PROTOCOL_GEM_DIR, "mrblib", "stackchan-protocol.rb"),
-                      *Dir[File.join(PROTOCOL_GEM_DIR, "mrblib", "stackchan-protocol", "*.rb")].sort]
   CONTROLLER_GEM_DIR = File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-controller")
   CONTROLLER_MRBLIB = [File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller.rb"),
                         *Dir[File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "*.rb")].sort]
@@ -56,13 +44,11 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
       cruby: lambda {
         load DEVICE_STUBS_RB
         DEVICE_GEM_MRBLIB.each { |f| load f }
-        PROTOCOL_MRBLIB.each { |f| require f }
         ROBOT_MRBLIB.each { |f| load f }
         require "face_golden_hash"
       },
       load_files: lambda {
-        extract_robot_app(ROBOT_APP_RB, EXTRACTED_ROBOT_APP_RB)
-        [DEVICE_STUBS_RB, *DEVICE_GEM_MRBLIB, *DRB_MRBLIB, *DRB_BLE_MRBLIB, *PROTOCOL_MRBLIB, *ROBOT_MRBLIB, FACE_GOLDEN_HASH_RB, ROBOT_TABLES_RB, *AOT_KERNELS, *DEVICE_FAKES, SCSERVO_RB, EXTRACTED_ROBOT_APP_RB]
+        [DEVICE_STUBS_RB, *DEVICE_GEM_MRBLIB, *DRB_MRBLIB, *DRB_BLE_MRBLIB, *ROBOT_MRBLIB, FACE_GOLDEN_HASH_RB, ROBOT_TABLES_RB, *AOT_KERNELS, *DEVICE_FAKES, SCSERVO_RB, EXTRACTED_ROBOT_APP_RB]
       },
     },
     "pc" => {
@@ -70,15 +56,13 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
       cruby: lambda {
         load PC_STUBS_RB
         DEVICE_FAKES.each { |f| load f }
-        PROTOCOL_MRBLIB.each { |f| require f }
         ROBOT_MRBLIB.each { |f| load f }
         CONTROLLER_MRBLIB.each { |f| load f }
         load PC_FAKE_RADIO_RB if File.exist?(PC_FAKE_RADIO_RB)
         load PC_PASSING_RADIO_RB
       },
       load_files: lambda {
-        # Real picoruby-drb first: the stubs then replace the parts the daemon tests observe.
-        files = [*DRB_MRBLIB, PC_STUBS_RB, *DEVICE_FAKES, *PROTOCOL_MRBLIB, *ROBOT_MRBLIB, ROBOT_TABLES_RB,
+        files = [*DRB_MRBLIB, PC_STUBS_RB, *DEVICE_FAKES, *ROBOT_MRBLIB, ROBOT_TABLES_RB,
                  *CONTROLLER_MRBLIB, *DRB_BLE_MRBLIB]
         files << PC_FAKE_RADIO_RB if File.exist?(PC_FAKE_RADIO_RB)
         files << PC_PASSING_RADIO_RB
@@ -93,22 +77,15 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
     cruby: lambda {},
     load_files: lambda { AOT_KERNELS },
   }
-  SUITES["sidecar"] = {
-    dir: File.join(REPO_ROOT, "test", "sidecar"),
+  SUITES["mac"] = {
+    dir: File.join(REPO_ROOT, "test", "mac"),
     cruby: lambda {},
-    load_files: lambda { [File.join(REPO_ROOT, "test", "sidecar", "fake_foundation_model.rb"),
-                          File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "mind.rb"),
-                          File.join(REPO_ROOT, "pc", "sidecar", "service.rb")] },
+    load_files: lambda { [*%w[mind adpcm hearing].map { |f| File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "#{f}.rb") }, MAC_MIND_RB] },
   }
   SUITES["drb-ble"] = {
     dir: File.join(REPO_ROOT, "mrbgems", "picoruby-drb-ble", "test"),
     cruby: lambda {},
     load_files: lambda { [*DRB_MRBLIB, *DRB_BLE_MRBLIB] },
-  }
-  SUITES["stackchan-protocol"] = {
-    dir: File.join(PROTOCOL_GEM_DIR, "test"),
-    cruby: lambda { PROTOCOL_MRBLIB.each { |f| load f } },
-    load_files: lambda { PROTOCOL_MRBLIB },
   }
   DEVICE_GEMS.each do |gem|
     mrblib = Dir[File.join(gem, "mrblib", "*.rb")].sort
@@ -141,30 +118,28 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
     RUBY
   end
 
-  # Returns the total error count across the selected suites (0 = green).
-  def run(filter: nil, suite: nil)
-    require File.join(PICORUBY_ROOT, "mrbgems", "picoruby-picotest", "mrblib", "picotest.rb")
-    $LOAD_PATH.unshift File.join(REPO_ROOT, "lib")
-    $LOAD_PATH.unshift File.join(REPO_ROOT, "test")
-    # PICOTEST_VM= runs the suites on another picoruby.
-    ENV["RUBY"] = ENV["PICOTEST_VM"] || PICORUBY_VM
-    # Tests run from a generated /tmp script, so repo-relative fixtures use this.
-    ENV["STACKCHAN_REPO_ROOT"] = REPO_ROOT
-
-    names = suite ? [suite] : SUITES.keys
-    errors = 0
-    names.each do |name|
-      s = SUITES.fetch(name) { abort "unknown SUITE=#{name} (expected one of #{SUITES.keys.join(' / ')})" }
-      puts "== picotest suite: #{name} =="
-      s[:cruby].call
-      errors += Picotest::Runner.new(
-        s[:dir],
-        filter: filter,
-        require_name: s[:require_name],
-        load_path: nil,
-        load_files: s[:load_files].call,
-      ).run
+  def jobs(filter: nil, suite: nil)
+    prepare
+    (suite ? [suite] : SUITES.keys).flat_map do |name|
+      of = SUITES.fetch(name) { abort "unknown SUITE=#{name} (expected one of #{SUITES.keys.join(' / ')})" }
+      Dir[File.join(of[:dir], "*_test.rb")].sort.select { |f| filter.nil? || File.basename(f).include?(filter) }.map do |file|
+        JobPool::Job.new("#{name} #{File.basename(file)}", -> { run_file(of, file) })
+      end
     end
-    errors
+  end
+
+  def prepare
+    require "tmpdir"
+    require File.join(PICORUBY_ROOT, "mrbgems", "picoruby-picotest", "mrblib", "picotest.rb")
+    ENV["RUBY"] = ENV["PICOTEST_VM"] || PICORUBY_VM
+    ENV["STACKCHAN_REPO_ROOT"] = REPO_ROOT
+    extract_robot_app(ROBOT_APP_RB, EXTRACTED_ROBOT_APP_RB)
+  end
+
+  def run_file(suite, file)
+    suite[:cruby].call
+    Dir.mktmpdir do |dir|
+      Picotest::Runner.new(suite[:dir], entries: [file], tmpdir: dir, load_files: suite[:load_files].call).run == 0
+    end
   end
 end

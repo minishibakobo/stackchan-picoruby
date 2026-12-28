@@ -1,4 +1,3 @@
-# LaunchAgent job definitions. Pure data: nothing is read from the ambient environment.
 require "json"
 require "fileutils"
 
@@ -9,25 +8,11 @@ module LaunchAgent
     ns ? "#{LABEL_PREFIX}-#{ns}-daemon" : "#{LABEL_PREFIX}-daemon"
   end
 
-  def self.sidecar_label(ns = nil)
-    ns ? "#{LABEL_PREFIX}-#{ns}-sidecar" : "#{LABEL_PREFIX}-sidecar"
-  end
-
-  # launchd is an acceptable responsible process for TCC; a shell fork/exec is not.
-  def self.daemon_job(root:, vm_app:, port:, sidecar_port:, prefix:, ble_fake:, logdir:, ns: nil)
+  def self.daemon_job(root:, vm_app:, port:, prefix:, ble_fake:, stub:, logdir:, ns: nil)
     args = [File.join(vm_app, "Contents", "MacOS", "picoruby"),
             File.join(root, "pc", "stackchan-pico", "app", "boot_daemon.rb"),
-            root, port.to_s, ble_fake ? "fake" : prefix, sidecar_port.to_s]
-    job(daemon_label(ns), args, logdir, "daemon")
-  end
-
-  def self.sidecar_job(root:, vm_app:, port:, stub:, logdir:, ns: nil)
-    env = {}
-    env["STACKCHAN_SIDECAR_STUB"] = "1" if stub
-    args = [File.join(vm_app, "Contents", "MacOS", "picoruby"),
-            File.join(root, "pc", "sidecar", "sidecar.rb"),
-            root, port.to_s, logdir]
-    job(sidecar_label(ns), args, logdir, "sidecar").merge("EnvironmentVariables" => env)
+            root, port.to_s, ble_fake ? "fake" : prefix, logdir]
+    job(daemon_label(ns), args, logdir, "daemon").merge("EnvironmentVariables" => stub ? { "STACKCHAN_STUB" => "1" } : {})
   end
 
   def self.job(label, args, logdir, log_basename)
@@ -36,15 +21,12 @@ module LaunchAgent
       "Label"             => label,
       "ProgramArguments"  => args,
       "RunAtLoad"         => true,
-      # Restart on abnormal exit only: a daemon that exits 0 because the robot
-      # is switched off must not respawn forever.
       "KeepAlive"         => { "SuccessfulExit" => false },
       "StandardOutPath"   => log,
       "StandardErrorPath" => log,
     }
   end
 
-  # plutil does the XML escaping.
   def self.write(job, dir:)
     FileUtils.mkdir_p(dir)
     path = File.join(dir, "#{job['Label']}.plist")

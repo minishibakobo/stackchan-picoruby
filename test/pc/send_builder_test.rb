@@ -6,10 +6,10 @@ class SendBuilderTest < Picotest::Test
     b.led(:red, side: :left, mode: :blink)
     b.head(yaw_left: 40, pitch_up: 10, time_ms: 300)
     expected = [
-      "<F:1>\n",
-      "<L:1,R:0,G:255,B:0,S:B,M:s>\n",
-      "<L:1,R:255,G:0,B:0,S:R,M:b>\n",
-      "<YL:40,PU:10,T:300>\n",
+      { "F" => 1 },
+      { "L" => 1, "R" => 0, "G" => 255, "B" => 0, "S" => "B", "M" => "s" },
+      { "L" => 1, "R" => 255, "G" => 0, "B" => 0, "S" => "R", "M" => "b" },
+      { "YL" => 40, "PU" => 10, "T" => 300 },
     ]
     assert_equal expected, b.to_frames
   end
@@ -19,7 +19,7 @@ class SendBuilderTest < Picotest::Test
     b.face(:smile)
     b.led(:blue)
     b.face(:sad)
-    assert_equal ["<F:4>\n", "<L:1,R:0,G:0,B:255,S:B,M:s>\n"], b.to_frames
+    assert_equal [{ "F" => 4 }, { "L" => 1, "R" => 0, "G" => 0, "B" => 255, "S" => "B", "M" => "s" }], b.to_frames
   end
 
   def test_send_builder_rejects_an_unknown_led_color

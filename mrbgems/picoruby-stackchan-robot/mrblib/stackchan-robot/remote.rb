@@ -2,8 +2,10 @@ module StackChan
   class Robot
     class Remote
       BUILT_INS = [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
-                   :selftest, :touches, :audio_begin, :audio_chunk, :audio_play, :audio_done,
-                   :servo_health, :amp_volume, :memory]
+                   :selftest, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop,
+                   :stream, :sounding, :servo_health, :amp_volume, :memory, :say, :voice, :screen,
+                   :camera_start, :camera_stop, :camera_shoot, :camera_size, :camera_part, :camera,
+                   :hear_open, :hear_read, :hear_stop, :hear_set, :hear_probe, :hear_record, :hear_tape, :hear]
 
       TOUCH_QUEUE_CAP = 16
 
@@ -15,16 +17,16 @@ module StackChan
 
       attr_reader :exposed
 
-      def initialize(dispatcher, remote_handlers: {}, speaker: nil, head: nil)
+      def initialize(dispatcher, remote_handlers: {}, speaker: nil, head: nil, voice: nil, screen: nil, camera: nil, ear: nil)
         @dispatcher   = dispatcher
         @exposed      = BUILT_INS + remote_handlers.keys
         @speaker      = speaker
         @head         = head
+        @voice        = voice
+        @screen       = screen
+        @camera       = camera
+        @ear          = ear
         @touch_queue  = []
-        @audio_buf    = String.new
-        @audio_text   = nil
-        @audio_pending = false
-        @player       = nil
         names = remote_handlers.keys
         i = 0
         while i < names.size
@@ -97,37 +99,145 @@ module StackChan
         command({ "selftest" => "run" })
       end
 
-      def push_touch(zone)
-        @touch_queue.push(zone)
+      def push_touch(touch)
+        @touch_queue.push(touch)
         @touch_queue.shift while @touch_queue.size > TOUCH_QUEUE_CAP
       end
 
       def touches
-        zones = @touch_queue
+        queued = @touch_queue
         @touch_queue = []
-        zones
+        queued
       end
 
-      def audio_begin(n)
-        @audio_buf = String.new
-        @audio_text = nil
-        @audio_pending = false
+      def screen
+        lines = Lines.new
+        lines.write(@screen ? "<screen:#{@screen.report}>\n" : "?\n")
+        lines
+      end
+
+      def camera_start(seconds = Camera::RUN_S)
+        camera = @camera
+        camera ? camera.start(seconds) : false
+      end
+
+      def camera_stop
+        camera = @camera
+        camera ? camera.stop : false
+      end
+
+      def camera_shoot(quality = Camera::QUALITY)
+        camera = @camera
+        camera ? camera.shoot(quality) : false
+      end
+
+      def camera_size
+        camera = @camera
+        camera ? camera.size : -1
+      end
+
+      def camera_part(at)
+        camera = @camera
+        camera ? camera.part(at) : ""
+      end
+
+      def camera
+        lines = Lines.new
+        lines.write(@camera ? "<camera:#{@camera.report}>\n" : "?\n")
+        lines
+      end
+
+      def hear_open
+        ear = @ear
+        ear ? ear.open : false
+      end
+
+      def hear_read(room = Ear::PART)
+        ear = @ear
+        ear ? ear.read(room) : ""
+      end
+
+      def hear_stop
+        ear = @ear
+        ear ? ear.stop : false
+      end
+
+      def hear_set(name, value)
+        ear = @ear
+        ear ? ear.set(name, value) : false
+      end
+
+      def hear_probe
+        ear = @ear
+        ear ? ear.probe : false
+      end
+
+      def hear_record(samples)
+        ear = @ear
+        ear ? ear.record(samples) : false
+      end
+
+      def hear_tape(at)
+        ear = @ear
+        ear ? ear.tape(at) : ""
+      end
+
+      def hear
+        lines = Lines.new
+        lines.write(@ear ? "<hear:#{@ear.report}>\n" : "?\n")
+        lines
+      end
+
+      def central_gone
+        hear_stop
+      rescue => e
+        puts "[application] the ear did not stop: #{e.class}: #{e.message}"
+      end
+
+      def say(s, loudness = nil)
+        voice = @voice
+        return false if voice.nil? || !voice.say(s, loudness)
+        text(s)
         true
       end
 
-      def audio_chunk(bytes)
-        @audio_buf << bytes
-        @audio_buf.bytesize
-      end
-
-      def audio_play(text = nil)
-        @audio_text = text
-        @audio_pending = true
+      def stream_open(shown = nil)
+        voice = @voice
+        return false if voice.nil? || !voice.open_stream
+        text(shown) if shown
         true
       end
 
-      def audio_done
-        !@audio_pending && !playing?
+      def stream_push(bytes)
+        StackchanStream.push(bytes)
+      end
+
+      def stream_finish
+        StackchanStream.finish
+      end
+
+      def stream_stop
+        StackchanStream.stop
+      end
+
+      def stream
+        lines = Lines.new
+        lines.write(@voice ? "<stream:#{@voice.stream_report}>\n" : "?\n")
+        lines
+      end
+
+      def sound_level
+        @voice.level
+      end
+
+      def sounding
+        !@voice.nil? && @voice.busy?
+      end
+
+      def voice
+        lines = Lines.new
+        lines.write(@voice ? "<voice:#{@voice.report}>\n" : "?\n")
+        lines
       end
 
       def amp_volume(db = nil)
@@ -151,30 +261,7 @@ module StackChan
         lines
       end
 
-      def perform_audio_play
-        player = @player
-        if player && player.status == :DORMANT
-          player.close
-          @player = nil
-        end
-        if @audio_pending && !playing?
-          @audio_pending = false
-          clip = @audio_buf
-          shown = @audio_text
-          @audio_text = nil
-          speaker = @speaker
-          text(shown) if shown
-          @player = Task.new { speaker.play_ulaw(clip) } if speaker && clip.bytesize > 0
-        end
-        playing?
-      end
-
       private
-
-      def playing?
-        player = @player
-        !player.nil? && player.status != :DORMANT
-      end
 
       def define_handler(name, handler)
         return if respond_to?(name, true)

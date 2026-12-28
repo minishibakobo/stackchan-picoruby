@@ -37,6 +37,7 @@ class StackchanLed
 
   @py32: _Expander
   @buffer: Array[Array[Integer]]
+  @lamps: Hash[Integer, Array[Integer]]
   @flash_left_until: Integer?
   @flash_right_until: Integer?
   @left_animator: Animator?

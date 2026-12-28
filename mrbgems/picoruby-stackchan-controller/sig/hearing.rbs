@@ -1,0 +1,39 @@
+module StackChan
+  class Controller
+    class Hearing
+      BLOCK: Integer
+      FLAGS_AT: Integer
+      SPEECH: Integer
+      BEGIN_WINDOW: Integer
+      BEGIN_VOTES: Integer
+      BEFORE: Integer
+      PAUSE: Integer
+      LONGEST: Integer
+
+      @blocks: String
+      @later: String
+      @recent: Array[bool]
+      @quiet: Integer
+      @begun: bool
+      @done: bool
+
+      RATE: Integer
+
+      attr_reader blocks: String
+
+      def self.wav: (String blocks) -> String
+
+      def initialize: () -> void
+      def feed: (String bytes) -> void
+      def begun?: () -> bool
+      def done?: () -> bool
+      def take: () -> String
+      def forget: () -> void
+
+      private
+
+      def hear: (String block) -> void
+      def begin_with: (bool speech) -> void
+    end
+  end
+end

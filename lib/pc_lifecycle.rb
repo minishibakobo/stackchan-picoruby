@@ -1,16 +1,13 @@
-# Bring the PC-side backends up and down through launchd. Never reuses a
-# running process: `up` always ends with jobs launchd started just now.
 require "fileutils"
 require_relative "launch_agent"
 
 class PcLifecycle
   class Error < StandardError; end
 
-  SIDECAR_WAIT_S = 15
-  DAEMON_WAIT_S  = 30   # BLE scan + GATT discovery takes ~13s
-  UNLOAD_WAIT_S  = 10   # grace for bootout to actually leave the launchd domain
-  RELEASE_WAIT_S = 10   # grace for a booted-out job to let go of its port
-  STATUS_WAIT_S  = 10   # a wedged daemon accepts TCP but never answers DRb
+  DAEMON_WAIT_S  = 30
+  UNLOAD_WAIT_S  = 10
+  RELEASE_WAIT_S = 10
+  STATUS_WAIT_S  = 10
 
   def initialize(config, dir:, runner: nil, waiter: nil, releaser: nil, verifier: nil,
                  sleep_fn: nil, clock_fn: nil)
@@ -25,7 +22,6 @@ class PcLifecycle
   end
 
   def up
-    # launchd does not create StandardOutPath's parent.
     FileUtils.mkdir_p(@c[:logdir])
     vm = File.join(@c[:vm_app], "Contents", "MacOS", "picoruby")
     unless File.exist?(vm)
@@ -33,18 +29,10 @@ class PcLifecycle
                    "The daemon has to run from the signed bundle or macOS denies it CoreBluetooth."
     end
 
-    sidecar = LaunchAgent.sidecar_job(root: @c[:root], vm_app: @c[:vm_app], port: @c[:sidecar_port],
-                                      stub: @c[:stub], logdir: @c[:logdir], ns: @c[:ns])
-    daemon  = LaunchAgent.daemon_job(root: @c[:root], vm_app: @c[:vm_app], port: @c[:port],
-                                     sidecar_port: @c[:sidecar_port],
-                                     prefix: @c[:prefix], ble_fake: @c[:ble_fake],
-                                     logdir: @c[:logdir], ns: @c[:ns])
+    daemon = LaunchAgent.daemon_job(root: @c[:root], vm_app: @c[:vm_app], port: @c[:port],
+                                    prefix: @c[:prefix], ble_fake: @c[:ble_fake], stub: @c[:stub],
+                                    logdir: @c[:logdir], ns: @c[:ns])
 
-    start(sidecar, @c[:sidecar_port])
-    unless @waiter.call(@c[:sidecar_port], SIDECAR_WAIT_S)
-      raise Error, "sidecar did not listen on #{@c[:sidecar_port]} within #{SIDECAR_WAIT_S}s " \
-                   "(see #{@c[:logdir]}/sidecar.log, `launchctl print gui/#{Process.uid}/#{sidecar['Label']}`)"
-    end
     start(daemon, @c[:port])
     unless @waiter.call(@c[:port], DAEMON_WAIT_S)
       raise Error, "daemon did not listen on #{@c[:port]} within #{DAEMON_WAIT_S}s " \
@@ -60,27 +48,24 @@ class PcLifecycle
   end
 
   def down
-    [LaunchAgent.sidecar_label(@c[:ns]), LaunchAgent.daemon_label(@c[:ns])].each do |label|
-      @runner.call("launchctl", "bootout", domain(label))
-      path = File.join(@dir, "#{label}.plist")
-      # A plist left behind loads again at the next login.
-      File.unlink(path) if File.exist?(path)
-    end
+    remove(LaunchAgent.daemon_label(@c[:ns]))
   end
 
   private
 
-  # bootout then bootstrap, never kickstart: kickstart reuses the cached plist.
+  def remove(label)
+    @runner.call("launchctl", "bootout", domain(label))
+    path = File.join(@dir, "#{label}.plist")
+    File.unlink(path) if File.exist?(path)
+  end
+
   def start(job, port)
     label = job["Label"]
     @runner.call("launchctl", "bootout", domain(label))
-    # bootout returns before the label leaves the domain; bootstrapping too
-    # early fails with "Bootstrap failed: 5".
     unless wait_until_unloaded(label)
       raise Error, "#{label} was still loaded #{UNLOAD_WAIT_S}s after bootout " \
                    "(`launchctl print #{domain(label)}`)"
     end
-    # A port still held after bootout belongs to something launchd does not manage.
     holder = @releaser.call(port, RELEASE_WAIT_S)
     if holder
       raise Error, "port #{port} is still held #{RELEASE_WAIT_S}s after booting out #{label}, " \
@@ -88,7 +73,6 @@ class PcLifecycle
                    "If the pid below is the job that was just booted out, it is still shutting " \
                    "down — rerun pc:up.\n#{holder}"
     end
-    # Write the plist only once bootstrap can succeed; a leftover loads at next login.
     path = LaunchAgent.write(job, dir: @dir)
     out, ok = @runner.call("launchctl", "bootstrap", "gui/#{Process.uid}", path)
     unless ok
@@ -117,13 +101,6 @@ class PcLifecycle
     [out, $?.success?]
   end
 
-  # Asks the kernel who is listening rather than connecting. A connect-and-close
-  # probe leaves an abandoned connection on the daemon's drb port, and the daemon
-  # cannot service it while its own startup blocks on the sidecar -- PicoRuby
-  # Tasks are cooperative. When it finally does, it writes to a socket whose peer
-  # is gone and takes SIGPIPE, which its VM cannot trap: Signal.list carries no
-  # PIPE and no Signal.trap block ever runs. Probing without
-  # connecting is the only place this is fixable from here.
   def wait_for_port(port, timeout_s)
     deadline = Time.now + timeout_s
     loop do
@@ -148,7 +125,6 @@ class PcLifecycle
     end
   end
 
-  # nil once nothing listens; otherwise lsof's line for who still does.
   def wait_for_port_release(port, timeout_s)
     deadline = Time.now + timeout_s
     loop do
@@ -164,7 +140,6 @@ class PcLifecycle
     require "drb"
     require "timeout"
     DRb.start_service
-    # A wedged daemon accepts TCP and never answers DRb.
     Timeout.timeout(STATUS_WAIT_S) do
       DRb::DRbObject.new_with_uri("druby://127.0.0.1:#{port}").status
     end

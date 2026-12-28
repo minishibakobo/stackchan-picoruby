@@ -80,7 +80,7 @@ class CentralLinkLossTest < Picotest::Test
     @central.connect
     assert_true @central.connected?
     assert_false @central.lost?
-    @central.raw_send("<F:2>\n")
+    @central.send { |b| b.face(:joy) }
     assert_equal 18, @radio.dispatcher.current_face.mouth
   end
 
@@ -109,13 +109,13 @@ class CentralLinkLossTest < Picotest::Test
     central = build_central(radio)
     central.connect
     FakeClock.sleeps.clear
-    assert_raise(StackChan::Controller::ConnectionError) { central.raw_send("<F:2>\n") }
+    assert_raise(StackChan::Controller::ConnectionError) { central.send { |b| b.face(:joy) } }
     assert_false central.connected?
   end
 
   def test_a_silent_drop_costs_the_full_ack_timeout
     @radio.drop_link(event: false)
-    assert_raise(StackChan::Controller::TimeoutError) { @central.raw_send("<F:2>\n") }
+    assert_raise(StackChan::Controller::TimeoutError) { @central.send { |b| b.face(:joy) } }
     assert_equal StackChan::Controller::Central::ACK_TIMEOUT_MS, sleep_total
     assert_true @radio.writes_after_drop.all? { |handle, _| handle == DRX }
     assert_true @radio.writes_after_drop.size >= 1
@@ -146,18 +146,18 @@ class CentralLinkLossTest < Picotest::Test
   end
 
   def test_a_command_the_real_dispatcher_rejects_raises_device_error
-    assert_raise(StackChan::Controller::DeviceError) { @central.raw_send("<F:9>\n") }
+    assert_raise(StackChan::Controller::DeviceError) { @central.send { |b| b.head(yaw_left: 101) } }
   end
 
   def test_selftest_keeps_its_detail_and_the_next_frame_gets_its_own_ack
-    @central.raw_send("<selftest:run>\n")
+    @central.send { |b| b.selftest }
     assert_equal "<YR_actual:0,PU_actual:0>\n", @central.last_detail_frame
-    @central.raw_send("<F:2>\n")
+    @central.send { |b| b.face(:joy) }
     assert_nil @central.last_detail_frame
   end
 
   def test_the_robot_acks_read_pos_before_the_reading
-    @central.raw_send("<read:pos>\n")
+    @central.send { |b| b.read_pos }
     assert_equal "<yaw_raw:482,pitch_raw:633>\n", @central.last_detail_frame
   end
 
@@ -168,12 +168,12 @@ class CentralLinkLossTest < Picotest::Test
 
   def test_the_robot_releases_after_its_quiet_time
     @radio.release_after(5000)
-    @central.raw_send("<F:2>\n")
+    @central.send { |b| b.face(:joy) }
     sleep_ms 5000
     @central.drain
     assert_false @central.connected?
     @central.connect
-    @central.raw_send("<F:3>\n")
+    @central.send { |b| b.face(:surprised) }
     assert_equal :open, @radio.dispatcher.current_face.mouth
   end
 end

@@ -36,9 +36,26 @@ module StackChan
         $stdout.flush
       end
 
-      def initialize(daemon, clock: -> { Machine.board_millis })
+      def self.quoted(path)
+        "'#{path.split("'", -1).join("'\\''")}'"
+      end
+
+      def self.to_wav(path)
+        wav = "/tmp/stackchan-play-#{Machine.board_millis}.wav"
+        io = IO.popen("afconvert -f WAVE -d LEI16@8000 -c 1 #{quoted(path)} #{wav} 2>&1; echo exit:$?")
+        said = io.read
+        io.close
+        return wav if said.end_with?("exit:0\n")
+        $stderr.write("stackchan: #{said}")
+        nil
+      end
+
+      def initialize(daemon, clock: -> { Machine.board_millis }, to_wav: ->(path) { CLI.to_wav(path) },
+                     delete: ->(path) { File.delete(path) })
         @daemon = daemon
         @clock  = clock
+        @to_wav = to_wav
+        @delete = delete
       end
 
       def dispatch(verb, args)
@@ -46,6 +63,8 @@ module StackChan
         when "calibrate" then verb_calibrate(args)
         when "remote"    then verb_remote(args)
         when "touch"     then verb_touch(args)
+        when "play"      then verb_play(args)
+        when "photo"     then verb_photo(args)
         else                  report(@daemon.act(verb, args))
         end
       end
@@ -115,6 +134,31 @@ module StackChan
         first == "?" || first == "?\n" ? 1 : 0
       end
 
+      def verb_play(args)
+        path = args[0]
+        unless path
+          out "play FILE [TITLE]"
+          return 1
+        end
+        wav = @to_wav.call(path)
+        return 1 unless wav
+        begin
+          report(@daemon.act("play", [wav, args[1] || path.split("/").last]))
+        ensure
+          @delete.call(wav)
+        end
+      end
+
+      def verb_photo(args)
+        path = args[0]
+        unless path
+          out "photo FILE [QUALITY]"
+          return 1
+        end
+        args[0] = "#{Dir.pwd}/#{path}" unless path.start_with?("/")
+        report(@daemon.act("photo", args))
+      end
+
       def verb_touch(args)
         sub = args.shift
         unless sub == "listen"
@@ -131,8 +175,8 @@ module StackChan
         started = @clock.call
         while true
           event = @daemon.poll_touch
-          if event && event[:zone]
-            out "touch zone=#{event[:zone]} (#{event[:name]})"
+          if event && (event[:zone] || event[:tap])
+            out(event[:tap] ? "tap x=#{event[:tap][0]} y=#{event[:tap][1]}" : "touch zone=#{event[:zone]} (#{event[:name]})")
             seen += 1
             return 0 if count && seen >= count
           elsif event && event[:released]

@@ -50,6 +50,7 @@ MRuby::CrossBuild.new("ios-stackchan-sim") do |conf|
 
   conf.ports :darwin, :posix
   conf.gem core: "picoruby-machine"
+  conf.gem core: "picoruby-env"
   conf.gem gemdir: "#{hal_darwin}/hal-machine-darwin"
   conf.gem gemdir: "#{hal_darwin}/hal-console-darwin"
 
@@ -60,7 +61,6 @@ MRuby::CrossBuild.new("ios-stackchan-sim") do |conf|
 
   conf.gem core: "picoruby-drb"
   conf.gem gemdir: File.expand_path("../mrbgems/picoruby-drb-ble", __dir__)
-  conf.gem gemdir: File.expand_path("../mrbgems/picoruby-stackchan-protocol", __dir__)
   conf.gem gemdir: File.expand_path("../mrbgems/picoruby-stackchan-controller", __dir__)
   conf.gem gemdir: ENV["PICORUBY_FOUNDATION_MODEL_GEMDIR"] || File.expand_path("../vendor/picoruby-foundation-model", __dir__)
   conf.gem gemdir: ENV["PICORUBY_VISION_GEMDIR"] || File.expand_path("../vendor/picoruby-vision", __dir__)

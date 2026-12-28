@@ -33,25 +33,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install ruby and what the host build links against
+      - uses: ruby/setup-ruby@v1
+
+      # libssl-dev because linking the host mrbc ends in -lm -lssl -lcrypto, and
+      # lsof because PcLifecycle#port_listening? shells out to it. The Espressif
+      # image carries the cross toolchain and nothing else.
+      - name: Install what the host build links against and the gems the tasks need
         run: |
           apt-get update -qq
-          # ruby-dev and a compiler because the Gemfile has a native gem, and
-          # libssl-dev because linking the host mrbc ends in -lm -lssl -lcrypto.
-          # The Espressif image carries the cross toolchain and nothing else.
-          # lsof because PcLifecycle#port_listening? shells out to it, and the
-          # test that pins it to never opening a connection is the only place
-          # that regression is caught off the development Mac.
-          apt-get install -y -qq ruby-full ruby-dev build-essential libssl-dev lsof
-          ruby -v
-
-      - name: Install the gems the tasks need
-        run: |
-          gem install bundler --no-document
+          apt-get install -y -qq build-essential clang libssl-dev lsof
           bundle install --jobs 4
 
       - name: Fetch the firmware tree at the ref the Rakefile pins
-        run: bin/picorake vendor:r2p2_esp32:setup
+        run: bin/picorake -T
 
       - name: Set the target and generate sdkconfig from the CoreS3 fragments
         env:
@@ -67,28 +61,13 @@ jobs:
         run: |
           find vendor/R2P2-ESP32/build -maxdepth 1 -name '*.bin' -exec ls -l {} +
 
-      # picotest hands each suite to
-      # the VM as a separate process and keeps that process's stderr in
-      # /tmp/<Suite>_error, so a crash says only "exited before emitting result
-      # JSON" unless those files are read back out.
-      - name: Build the host VM and run the PicoRuby suites
+      - name: Run every check a machine without the robot can make
         run: |
+          curl -sSfL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
           bin/picorake picotest:build
-          # picotest:run, not test: `bin/picorake test` also runs rigor:check, and rigor
-          # needs Ruby 4.0 while this container has the 3.2 that apt ships. The
-          # suites themselves are what this job is here to run.
-          bin/picorake picotest:run || {
-            status=$?
-            for f in /tmp/*_error; do
-              [ -s "$f" ] || continue
-              echo "=== $f ==="
-              cat "$f"
-            done
-            exit $status
-          }
-
-      - name: Run the CRuby host tests
-        run: bin/picorake test:host
+          bin/picorake rigor:setup
+          bin/picorake test
 
   qemu-gate:
     runs-on: ubuntu-latest
@@ -103,25 +82,19 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install ruby and what the host build links against
+      - uses: ruby/setup-ruby@v1
+
+      # libssl-dev because linking the host mrbc ends in -lm -lssl -lcrypto, and
+      # lsof because PcLifecycle#port_listening? shells out to it. The Espressif
+      # image carries the cross toolchain and nothing else.
+      - name: Install what the host build links against and the gems the tasks need
         run: |
           apt-get update -qq
-          # ruby-dev and a compiler because the Gemfile has a native gem, and
-          # libssl-dev because linking the host mrbc ends in -lm -lssl -lcrypto.
-          # The Espressif image carries the cross toolchain and nothing else.
-          # lsof because PcLifecycle#port_listening? shells out to it, and the
-          # test that pins it to never opening a connection is the only place
-          # that regression is caught off the development Mac.
-          apt-get install -y -qq ruby-full ruby-dev build-essential libssl-dev lsof
-          ruby -v
-
-      - name: Install the gems the tasks need
-        run: |
-          gem install bundler --no-document
+          apt-get install -y -qq build-essential clang libssl-dev lsof
           bundle install --jobs 4
 
       - name: Fetch the firmware tree at the ref the Rakefile pins
-        run: bin/picorake vendor:r2p2_esp32:setup
+        run: bin/picorake -T
 
       - name: Install the QEMU boot gate's shared libraries
         run: apt-get install -y -qq libsdl2-2.0-0 libslirp0

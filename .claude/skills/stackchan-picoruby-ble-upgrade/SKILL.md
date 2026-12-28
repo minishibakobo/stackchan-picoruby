@@ -7,7 +7,7 @@ effort: high
 
 # `picoruby-ble` Lineage Switch & Firmware `picoruby` Rebase
 
-Use this procedure whenever moving `picoruby-ble` to a new lineage or rebasing the firmware `picoruby` branch onto upstream `picoruby/picoruby` master. Known-good pins live in `acceptance/lock.yml`.
+Use this procedure whenever moving `picoruby-ble` to a new lineage or rebasing the firmware `picoruby` branch onto upstream `picoruby/picoruby` master. The pins that work live in `acceptance/lock.yml`.
 
 ## 1. Whole-Gem Migration (No Cherry-Picks)
 
@@ -29,8 +29,8 @@ Upstream `picoruby-uart` (`require "irq"` / `include IRQ` inside `rescue`) and `
 
 ## 4. Verification Gate (Required Before Completion)
 
-Compile success is not completion. Verify in order:
-1. `bin/picorake test` (host picotest + rigor)
+A build that compiles can still overflow the stack at boot or lose the radio, so verify in order:
+1. `bin/picorake picotest:build`, then `bin/picorake test`
 2. `bin/picorake r2p2:qemu_check` (boot + gem load + app eval without stack overflow)
 3. Flash via `/stackchan-device-firmware` (`build-flash` or `full-rebuild`), then pass on physical hardware:
    - `r2p2:ble_control_smoke`

@@ -14,12 +14,12 @@ module StackChan
       end
 
       interface _Front
-        def command: (Hash[String, String] frame) -> Array[String]
-        def touches: () -> Array[Integer]?
-        def audio_begin: (Integer n) -> untyped
-        def audio_chunk: (String? bytes) -> untyped
-        def audio_play: (?String? text) -> untyped
-        def audio_done: () -> bool
+        def command: (SendBuilder::frame frame) -> Array[String]
+        def touches: () -> Array[Link::touch]?
+        def stream_open: (?String? text) -> bool
+        def stream_push: (String bytes) -> Integer
+        def stream_finish: () -> bool
+        def sounding: () -> bool
         def amp_volume: (untyped db) -> untyped
       end
 
@@ -27,9 +27,6 @@ module StackChan
       POLLING_UNIT_MS: Integer
       ACK_TIMEOUT_MS: Integer
       SUBSCRIBE_SETTLE_MS: Integer
-      AUDIO_DONE_TIMEOUT_MIN_MS: Integer
-      AUDIO_DONE_TIMEOUT_MAX_MS: Integer
-      AUDIO_DONE_BASE_MS: Integer
       SUBSCRIBE_ENABLE: String
       DRB_URI: String
 
@@ -44,7 +41,6 @@ module StackChan
       @connected: bool
       @last_detail_frame: String?
       @lost: bool
-      @parser: StackchanProtocol::FrameParser
 
       attr_reader last_detail_frame: String?
 
@@ -60,13 +56,11 @@ module StackChan
       def reset_link: () -> nil
       def connect: () -> self
       def send: () { (SendBuilder) -> void } -> self
-      def raw_send: (String frame) -> self
-      def keepalive: () -> Array[Integer]?
-      def audio_begin: (Integer n) -> untyped
-      def audio_chunk: (String? bytes) -> untyped
-      def audio_play: (?String? text) -> untyped
-      def audio_done?: () -> bool
-      def audio_done_timeout_ms: (Integer n) -> Integer
+      def keepalive: () -> Array[Link::touch]?
+      def stream_open: (?String? text) -> bool
+      def stream_push: (String bytes) -> Integer
+      def stream_finish: () -> bool
+      def sounding?: () -> bool
       def amp_volume: (untyped db) -> untyped
       def drain: () -> void
       def remote: () -> _Front
@@ -82,7 +76,7 @@ module StackChan
       def subscribe_tx: () -> void
       def settle: (Integer ms) -> void
       def handle_notification: (Integer handle, String? value) -> void
-      def command_frame: (String frame) -> void
+      def command: (SendBuilder::frame frame) -> void
       def remote_call: [T] () { () -> T } -> T
     end
   end

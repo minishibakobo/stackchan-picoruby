@@ -1,5 +1,3 @@
-# What Acceptance::Runner (acceptance/runner.rb) does to the machine: git, bin/picorake in the
-# checkout, the stackchan CLI, the operator's y/n.
 require "fileutils"
 require "open3"
 require "bundler"
@@ -19,13 +17,17 @@ module Acceptance
     def exist?(path) = File.exist?(path) || File.symlink?(path)
     def read(path) = File.exist?(path) ? File.binread(path) : nil
 
+    def write(path, bytes) = File.binwrite(path, bytes)
+
+    def speak_later(text, seconds)
+      Process.detach(Process.spawn("sh", "-c", 'sleep "$1"; exec say "$2"', "sh", seconds.to_s, text))
+    end
+
     def git(dir, *args)
       out, status = Open3.capture2e("git", "-C", dir, *args)
       [status.success?, out, 0]
     end
 
-    # Streams to the terminal and to one log per call; the caller gets the output
-    # and the command's own exit status (no pipe in between).
     def rake(dir, *tasks, env: {}, limit: nil)
       return run_rake(dir, *tasks, env: env, limit: limit) unless DEVICE_TASKS.include?(tasks.first)
       DeviceLock.synchronize("esp32") do

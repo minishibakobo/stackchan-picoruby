@@ -8,6 +8,7 @@ require_relative "tasks"
 require_relative "../lib/build_paths"
 require_relative "../lib/deploy/picomodem"
 require_relative "../lib/qemu_gate"
+require_relative "../lib/firmware_inputs"
 require_relative "../lib/esp_port"
 require_relative "../lib/device_lock"
 
@@ -15,21 +16,18 @@ include FileUtils::Verbose
 
 ROOT = File.expand_path("..", __dir__)
 
-# esp-idf installs itself wherever it was unpacked and names its venv after the
-# IDF and Python versions it was built with, so both differ per machine (the
-# Espressif container puts them under /opt/esp). Highest version wins, compared
-# as numbers. Either path can also be named outright.
 def newest_esp_python
   Dir[File.expand_path('~/.espressif/python_env/idf*_py*_env/bin/python'),
       '/opt/esp/python_env/idf*_py*_env/bin/python']
     .max_by { |p| File.basename(File.dirname(File.dirname(p))).scan(/\d+/).map(&:to_i) }
 end
 
+PICORUBY_BUILD = File.expand_path('tools/picoruby_build.sh', ROOT)
 ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.4/export.sh')
 ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
              File.expand_path('~/.espressif/python_env/idf5.5_py3.12_env/bin/python')
 
-SDKCONFIG_DEFAULTS_CORES3 = 'sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/cores3;sdkconfigs/bt_nimble'
+SDKCONFIG_DEFAULTS_CORES3 = "sdkconfig.defaults;sdkconfigs/usb_console;sdkconfigs/cores3;sdkconfigs/bt_nimble;#{File.expand_path('build_config/camera.sdkconfig', ROOT)};#{File.expand_path('build_config/memory.sdkconfig', ROOT)}"
 PICORUBY_BUILD_DIR = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/build/esp32-picoruby"
 R2P2_VM_BY_TASK = { 'picoruby' => 'mruby' }.freeze
 R2P2_VM_TASK = 'picoruby'
@@ -51,7 +49,7 @@ end
 
 def in_r2p2(cmd)
   abort "vendor/R2P2-ESP32 not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(R2P2_ROOT)
-  sh %Q{bash -c '. #{ESP_IDF_EXPORT} && export #{r2p2_build_env} && cd #{R2P2_ROOT} && #{cmd}'}
+  sh %Q{#{PICORUBY_BUILD} bash -c '. #{ESP_IDF_EXPORT} && export #{r2p2_build_env} && cd #{R2P2_ROOT} && #{cmd}'}
 end
 
 def r2p2_build_cmd(*targets, port: nil)
@@ -67,9 +65,7 @@ def src_from_env(task)
   path
 end
 
-# Pure-Ruby driver gems live under mrbgems/ but are not in the firmware build_config, so
-# their mrblib is prepended to the application source before picorbc.
-DEVICE_GEM_DIRS = %w[stackchan-led si12t aw88298 drb-ble stackchan-robot].map { |g| "mrbgems/picoruby-#{g}" }
+DEVICE_GEM_DIRS = %w[stackchan-led si12t ft6336 es7210 aw88298 drb-ble stackchan-robot].map { |g| "mrbgems/picoruby-#{g}" }
 DEVICE_GEM_SOURCES = DEVICE_GEM_DIRS.flat_map { |d| Dir[File.expand_path("#{d}/mrblib/**/*.rb", ROOT)].sort }
 
 def bundle_app_source(src)
@@ -98,14 +94,12 @@ def upload_mrb_via_picomodem(src:, dst:, port:, bundle: false)
   Deploy::Picomodem.upload(src: mrb, dst: dst, port: port)
 end
 
-# idf.py never re-applies SDKCONFIG_DEFAULTS to an existing sdkconfig, so a
-# fragment newer than sdkconfig means sdkconfig has to be regenerated.
 def ensure_sdkconfig_fresh
   sdkconfig = "#{R2P2_ROOT}/sdkconfig"
   return puts "[r2p2] sdkconfig missing — will be generated from defaults" unless File.exist?(sdkconfig)
   cfg_mtime = File.mtime(sdkconfig)
   stale = SDKCONFIG_DEFAULTS_CORES3.split(';').select do |rel|
-    path = File.join(R2P2_ROOT, rel)
+    path = File.expand_path(rel, R2P2_ROOT)
     File.exist?(path) && File.mtime(path) > cfg_mtime
   end
   return if stale.empty?
@@ -113,8 +107,6 @@ def ensure_sdkconfig_fresh
   rm sdkconfig
 end
 
-# USB CDC bytes go to whichever reader claims them first, so an open
-# idf_monitor silently eats uploader ACKs and esptool handshakes.
 def ensure_no_concurrent_monitor
   hits = `ps -axo pid=,command= 2>/dev/null`.lines.select { |l| l =~ %r{python[^\s]*\s.*idf_monitor\.py} }
   return if hits.empty?
@@ -125,7 +117,6 @@ end
 
 def stackchan_cli(*args)
   cli = File.expand_path('pc/stackchan-pico/bin/stackchan', ROOT)
-  # Drop this script's Bundler env so children read their own Gemfile.
   Bundler.with_unbundled_env { system(cli, *args) }
 end
 
@@ -133,8 +124,6 @@ def stackchan_cli!(label, *args)
   stackchan_cli(*args) or abort "[#{label}] `stackchan #{args.join(' ')}` FAIL"
 end
 
-# Upload the robot app as the autostart payload, reset, and wait for
-# advertising (5 s startup wait + cold-boot + 3 s BLE yield).
 def deploy_application_and_wait(label)
   wait = ENV.fetch('AUTOSTART_WAIT', '12').to_i
   ENV['SRC'] = 'apps/robot/app.rb'
@@ -145,11 +134,12 @@ def deploy_application_and_wait(label)
 end
 
 ESP32_BUILD_CONFIG = File.expand_path("build_config/esp32-stackchan.rb", ROOT)
+ESP32_COMPONENT_DIRS = File.expand_path("mrbgems/picoruby-stackchan-camera/idf", ROOT)
 
 def r2p2_build_env
   require_relative "../lib/aot_kernels"
   aot = AotKernels.env(ROOT).map { |k, v| %Q{#{k}="#{v}"} }.join(" ")
-  %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" PICORB_VM="#{PICORB_VM}" #{aot}}
+  %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" R2P2_EXTRA_COMPONENT_DIRS="#{ESP32_COMPONENT_DIRS}" PICORB_VM="#{PICORB_VM}" #{aot}}
 end
 
 task "aot:setup" do
@@ -170,7 +160,7 @@ task "aot:host" do
   sh(AotKernels.env(ROOT).merge(
        "MRUBY_CONFIG"    => File.expand_path("build_config/picoruby-aot-host.rb", ROOT),
        "MRUBY_BUILD_DIR" => File.expand_path("build", ROOT)),
-     "rake", "-C", PICORUBY_ROOT, "-j8")
+     PICORUBY_BUILD, "rake", "-C", PICORUBY_ROOT, "-j8")
 end
 
 QEMU_ROOT = File.expand_path("build/qemu", ROOT)
@@ -272,13 +262,16 @@ def qemu_write_efuse_image(path)
   File.binwrite(path, QemuGate.efuse_image)
 end
 
-def qemu_run_and_poll(flash:, efuse:, log:, timeout: 900)
-  argv = QemuGate.argv(qemu: qemu_binary_path, flash: flash, efuse: efuse, log: log)
+def qemu_run_and_poll(flash:, efuse:, log:, timeout: 120)
+  argv = QemuGate.argv(qemu: qemu_binary_path, flash: flash, efuse: efuse)
   stderr_log = "#{log}.stderr"
-  pid = Process.spawn(*argv, out: File::NULL, err: stderr_log)
+  keyboard, terminal = IO.pipe
+  pid = Process.spawn(*argv, in: keyboard, out: log, err: stderr_log)
   deadline = Time.now + timeout
+  answered = 0
   loop do
-    verdict = QemuGate.verdict(File.exist?(log) ? File.binread(log) : '')
+    shown = File.binread(log)
+    verdict = QemuGate.verdict(shown)
     return verdict if verdict.decided
     _, status = Process.wait2(pid, Process::WNOHANG)
     if status
@@ -286,10 +279,14 @@ def qemu_run_and_poll(flash:, efuse:, log:, timeout: 900)
       return QemuGate::Verdict.new(false, "qemu exited (#{status}) before a verdict: #{File.read(stderr_log).strip}", true)
     end
     return QemuGate::Verdict.new(false, "#{verdict.message} within #{timeout} s", true) if Time.now >= deadline
-    sleep 1
+    answers = QemuGate.terminal_answers(shown)
+    terminal.write(answers.drop(answered).join)
+    answered = answers.size
+    sleep 0.1
   end
 ensure
   qemu_stop(pid) if pid
+  [keyboard, terminal].each { |io| io&.close }
 end
 
 def qemu_stop(pid)
@@ -307,8 +304,6 @@ task "r2p2:setup", ["aot:esp32"] do
   in_r2p2 "rm -rf build sdkconfig && #{r2p2_build_cmd('native:setup_esp32s3')}"
 end
 
-# rake re-archives libmruby.a from the object list, so a stale .o whose
-# source moved or changed survives an incremental build. Always start clean.
 def clean_picoruby_build!
   rm_rf PICORUBY_BUILD_DIR if Dir.exist?(PICORUBY_BUILD_DIR)
 end
@@ -344,8 +339,16 @@ task "r2p2:flash" do
   build_then_flash!(espport)
 end
 
-task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
-  in_r2p2 "rake native:setup" unless File.executable?(HOST_MRBC)
+def firmware_digest
+  trees = [R2P2_ROOT, PICORUBY_ROOT, *Dir[File.join(PICORUBY_ROOT, 'build', 'repos', 'esp32-picoruby', '*')]]
+  FirmwareInputs.digest(ROOT, trees: trees, extra: [File.realpath(ESP_IDF_EXPORT), File.read(QEMU_CONSOLE_FRAGMENT), ENV['USE_WIFI'], ENV['PICORB_DEBUG']])
+end
+
+def qemu_build_firmware
+  stamp = File.join(QEMU_BUILD_DIR, 'stackchan.inputs')
+  if File.exist?(stamp) && File.exist?(File.join(QEMU_BUILD_DIR, 'flash_args')) && File.read(stamp) == firmware_digest
+    return puts "[r2p2:qemu_check] nothing the firmware is made of has changed; booting the last build"
+  end
   clean_picoruby_build!
   rm_rf QEMU_BUILD_DIR if Dir.exist?(QEMU_BUILD_DIR)
   project_sdkconfig = "#{R2P2_ROOT}/sdkconfig"
@@ -355,6 +358,12 @@ task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
   after = File.exist?(project_sdkconfig) ? Digest::SHA256.file(project_sdkconfig).hexdigest : nil
   abort "[r2p2:qemu_check] the QEMU build changed #{project_sdkconfig}" unless before == after
   abort "[r2p2:qemu_check] #{QEMU_BUILD_DIR}/sdkconfig missing" unless File.exist?("#{QEMU_BUILD_DIR}/sdkconfig")
+  File.write(stamp, firmware_digest)
+end
+
+task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
+  in_r2p2 "rake native:setup" unless File.executable?(HOST_MRBC)
+  qemu_build_firmware
 
   mkdir_p QEMU_RUN_DIR
   probe_app = File.expand_path(ENV.fetch('QEMU_PROBE_APP', 'apps/robot/app.rb'), ROOT)
@@ -366,14 +375,19 @@ task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
   qemu_merged_flash_image(flash_bin)
   qemu_overwrite_storage(flash_bin, storage_bin)
 
-  efuse_bin = File.join(QEMU_RUN_DIR, 'efuse.bin')
-  qemu_write_efuse_image(efuse_bin)
+  debug = '/tmp/stackchan-picoruby-debug'
+  mkdir_p debug
+  log = File.join(debug, "qemu-#{Time.now.strftime('%Y%m%d-%H%M%S')}")
+  boots = Array.new(QemuGate::BOOTS) do |i|
+    flash = File.join(QEMU_RUN_DIR, "flash-#{i}.bin")
+    efuse = File.join(QEMU_RUN_DIR, "efuse-#{i}.bin")
+    cp flash_bin, flash
+    qemu_write_efuse_image(efuse)
+    Thread.new { qemu_run_and_poll(flash: flash, efuse: efuse, log: "#{log}-#{i}.log") }
+  end
+  verdict = QemuGate.overall(boots.map(&:value))
 
-  mkdir_p '/tmp/stackchan-picoruby-debug'
-  log = "/tmp/stackchan-picoruby-debug/qemu-#{Time.now.strftime('%Y%m%d-%H%M%S')}.log"
-  verdict = qemu_run_and_poll(flash: flash_bin, efuse: efuse_bin, log: log)
-
-  puts "[r2p2:qemu_check] #{verdict.pass ? 'PASS' : 'FAIL'} — #{verdict.message} — log: #{log}"
+  puts "[r2p2:qemu_check] #{verdict.pass ? 'PASS' : 'FAIL'} — #{verdict.message} — log: #{log}-*.log"
   abort "[r2p2:qemu_check] FAIL" unless verdict.pass
 end
 
@@ -389,8 +403,6 @@ task "r2p2:monitor" do
   in_r2p2 "idf.py -p #{espport} monitor"
 end
 
-# USB-Serial/JTAG drops the CDC connection for ~0.5-2 s around every reset,
-# so a plain `cat` goes silent forever. Retry open() until DURATION expires.
 task "r2p2:capture_resilient" do
   ensure_no_concurrent_monitor
   port = espport
@@ -480,23 +492,12 @@ task "r2p2:upload_mrb" do
   upload_mrb_via_picomodem(src: src_from_env('r2p2:upload_mrb'), dst: dst, port: espport)
 end
 
-# /home/app.mrb autostarts and this application never returns, so
-# main_task.rb never reaches `$shell.start` and picomodem finds no shell to
-# talk to. main_task.rb offers no escape hatch either -- it loads the payload
-# unconditionally -- so the payload has to go before the upload rather than
-# after a guaranteed 25 s wait for a banner that cannot come. A task runs
-# once per process, so full_rebuild, which already wipes first, does not wipe
-# twice.
 task "r2p2:upload_appmrb" do
   ensure_no_concurrent_monitor
   invoke 'r2p2:wipe_storage'
   upload_mrb_via_picomodem(src: src_from_env('r2p2:upload_appmrb'), dst: '/home/app.mrb', port: espport, bundle: true)
 end
 
-# R2P2-ESP32 rebuilds the littlefs image from storage/home/ on every build
-# and `idf.py flash` writes it with the firmware, so app.mrb placed there
-# lands at /home/app.mrb with no picomodem upload. esptool hard-resets on
-# its own; capture boot separately.
 task "r2p2:build_flash_appmrb" do
   src = src_from_env('r2p2:build_flash_appmrb')
   qemu_gate_then_clean!(app: src)
@@ -511,9 +512,9 @@ task "r2p2:full_rebuild" do
   src = ENV.fetch('SRC') { abort 'SRC=path/to/app.rb required for r2p2:full_rebuild' }
   ensure_no_concurrent_monitor
   invoke 'r2p2:build_flash'
-  sleep 3   # USB CDC re-enumeration after esptool
+  sleep 3
   invoke 'r2p2:wipe_storage'
-  sleep 12  # /dev node returns after esptool's hard-reset; the uploader waits for the shell itself
+  sleep 12
   ENV['SRC'] = src
   invoke 'r2p2:upload_appmrb'
   invoke 'r2p2:reset'

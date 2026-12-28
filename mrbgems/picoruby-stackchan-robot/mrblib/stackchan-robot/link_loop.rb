@@ -11,7 +11,7 @@ module StackChan
         @clock       = clock
         @drb         = drb
         @remote      = remote
-        @release_after_us = release_after && release_after * 1000
+        @release_after = release_after
         @active_at = nil
       end
 
@@ -21,8 +21,8 @@ module StackChan
         @on_packet.call(event) if event.is_a?(String)
         @active_at = @clock.call if @drb.service(@port)
         release_if_idle
-        @ticker.tick(@clock.call / 1000)
-        @active_at = @clock.call if @remote.perform_audio_play && @active_at
+        @ticker.tick(@clock.call)
+        @active_at = @clock.call if @active_at && @remote.sounding
       end
 
       def central_arrived
@@ -32,13 +32,14 @@ module StackChan
       def disconnected
         @active_at = nil
         @drb.disconnected
+        @remote.central_gone
       end
 
       private
 
       def release_if_idle
-        return unless @release_after_us && @active_at
-        return if @clock.call - @active_at < @release_after_us
+        return unless @release_after && @active_at
+        return if @clock.call - @active_at < @release_after
         @active_at = nil
         @port.disconnect_central
       end

@@ -34,7 +34,7 @@ class HandleTest < Picotest::Test
   def test_an_unknown_face_is_false_and_draws_nothing
     assert_equal false, @r.face(:wink)
     assert_equal [], @display.calls
-    assert_equal 0, @disp.current_face.mouth
+    assert_equal :closed, @disp.current_face.eyes
   end
 
   def test_led_without_flash_animates_the_side_in_the_mode
@@ -94,10 +94,11 @@ class HandleTest < Picotest::Test
     assert_equal "やあ", via_handle.calls.find { |c| c.first == :draw_text }.last[2]
   end
 
-  def test_say_ready_is_whether_a_speaker_is_present
-    assert_false @r.say_ready?
-    with = RobotTables.dispatcher(display: @display, led: @led, stdout: @stdout, speaker: Object.new)
-    assert_true with.robot_handle.say_ready?
+  def test_say_asks_the_front_to_speak
+    front = Object.new
+    front.define_singleton_method(:say) { |s| "said #{s}" }
+    @r.remote = front
+    assert_equal "said やあ", @r.say("やあ")
   end
 
   def test_blink_closes_the_current_face_eyes_now
@@ -112,6 +113,7 @@ class HandleTest < Picotest::Test
   def test_blink_reopens_after_closed_ms_on_the_ticker
     ticker = StackChan::Robot::Ticker.new(display: @display, led: @led, touch: nil, dispatcher: @disp,
                                           remote: nil)
+    @disp.show_face(:neutral)
     ticker.tick(1000)
     @r.blink(200)
     @display.calls.clear

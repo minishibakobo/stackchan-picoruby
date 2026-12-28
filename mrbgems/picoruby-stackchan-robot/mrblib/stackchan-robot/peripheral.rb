@@ -21,11 +21,12 @@ module StackChan
 
       attr_reader :robot_handle
 
-      def initialize(robot, display:, led:, head: nil, touch: nil, speaker: nil)
+      def initialize(robot, display:, led:, head: nil, touch: nil, speaker: nil, screen: nil, camera: nil, mic: nil)
         @adv_data = build_adv_data
         db = build_gatt_database
         wiring = robot.wire(
-          display: display, led: led, head: head, touch: touch, speaker: speaker
+          display: display, led: led, head: head, touch: touch, speaker: speaker, screen: screen,
+          camera: camera, mic: mic
         )
         @robot_handle = wiring.handle
         ticker = wiring.ticker
@@ -40,7 +41,7 @@ module StackChan
           port: self,
           ticker: ticker,
           on_packet: ->(pkt) { packet_callback(pkt) },
-          clock: -> { Machine.uptime_us },
+          clock: -> { Machine.board_millis },
           drb: drb,
           remote: remote,
           release_after: robot.release_after

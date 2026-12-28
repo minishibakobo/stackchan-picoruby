@@ -111,6 +111,14 @@ class CliDispatchTest < Picotest::Test
     assert_equal [200], FakeClock.sleeps
   end
 
+  def test_touch_listen_counts_taps_and_head_touches
+    daemon = ScriptedDaemon.new(results: { "connect" => ok("Connected; dRuby pair bound") },
+                                touches: [{ tap: [10, 20] }, { zone: 0, name: :back }, { tap: [1, 2] }])
+    cli = ScriptedCLI.new(daemon)
+    assert_equal 0, cli.dispatch("touch", ["listen", "--count", "2", "--timeout", "2"])
+    assert_equal ["[touch] listening (Ctrl-C to exit)...", "tap x=10 y=20", "touch zone=0 (back)"], cli.lines
+  end
+
   def test_touch_listen_exits_1_on_timeout
     daemon = ScriptedDaemon.new(results: { "connect" => ok("Connected; dRuby pair bound") })
     cli = ScriptedCLI.new(daemon)
@@ -144,9 +152,9 @@ class CliDispatchTest < Picotest::Test
   end
 
   def test_remote_with_a_boolean_prints_it_and_exits_0
-    daemon = ScriptedDaemon.new(remote_results: { "audio_done" => false })
+    daemon = ScriptedDaemon.new(remote_results: { "sounding" => false })
     cli = ScriptedCLI.new(daemon)
-    assert_equal 0, cli.dispatch("remote", ["audio_done"])
+    assert_equal 0, cli.dispatch("remote", ["sounding"])
     assert_equal ["false"], cli.lines
   end
 
@@ -169,5 +177,41 @@ class CliDispatchTest < Picotest::Test
     cli = ScriptedCLI.new(daemon)
     assert_equal 1, cli.dispatch("remote", ["servo", "YL=40"])
     assert_equal ["error: drbble: no reply in 3000 ms"], cli.lines
+  end
+
+  def test_play_converts_the_file_and_deletes_what_it_made
+    deleted = []
+    daemon = ScriptedDaemon.new(results: { "play" => { status: :ok, out: "OK play=song.mp3", message: nil } })
+    cli = StackChan::Controller::CLI.new(daemon, to_wav: ->(path) { "/tmp/#{path.size}.wav" }, delete: ->(path) { deleted << path })
+    assert_equal 0, cli.dispatch("play", ["music/song.mp3"])
+    assert_equal [[:act, "play", ["/tmp/14.wav", "song.mp3"]]], daemon.calls
+    assert_equal ["/tmp/14.wav"], deleted
+  end
+
+  def test_play_of_a_file_that_does_not_convert_plays_nothing
+    daemon = ScriptedDaemon.new
+    cli = StackChan::Controller::CLI.new(daemon, to_wav: ->(_path) {}, delete: ->(_path) {})
+    assert_equal 1, cli.dispatch("play", ["x"])
+    assert_equal [], daemon.calls
+  end
+
+  def test_photo_hands_the_daemon_a_path_that_holds_from_anywhere
+    daemon = ScriptedDaemon.new(results: { "photo" => ok("OK photo") })
+    cli = ScriptedCLI.new(daemon)
+    assert_equal 0, cli.dispatch("photo", ["a.jpg", "80"])
+    assert_equal 0, cli.dispatch("photo", ["/tmp/b.jpg"])
+    assert_equal [[:act, "photo", ["#{Dir.pwd}/a.jpg", "80"]], [:act, "photo", ["/tmp/b.jpg"]]], daemon.calls
+  end
+
+  def test_photo_without_a_file_name_is_its_usage
+    daemon = ScriptedDaemon.new
+    cli = ScriptedCLI.new(daemon)
+    assert_equal 1, cli.dispatch("photo", [])
+    assert_equal ["photo FILE [QUALITY]"], cli.lines
+    assert_equal [], daemon.calls
+  end
+
+  def test_a_path_is_quoted_for_the_shell
+    assert_equal "'a b'\\''c$(d)'", StackChan::Controller::CLI.quoted("a b'c$(d)")
   end
 end

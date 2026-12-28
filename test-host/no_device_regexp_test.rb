@@ -32,8 +32,8 @@ class NoDeviceRegexpTest < Test::Unit::TestCase
   def repo_local_r2p2_gem_dirs
     config = File.read(File.join(ROOT, 'build_config', 'esp32-stackchan.rb'))
     dirs = config.scan(%r{conf\.gem gemdir: File\.expand_path\('\.\./(mrbgems/[^']+)', __dir__\)}).flatten
-    assert_include dirs, 'mrbgems/picoruby-stackchan-protocol',
-      "build_config/esp32-stackchan.rb no longer names the protocol gem; update this test's device file list"
+    assert_include dirs, 'mrbgems/picoruby-stackchan-sound',
+      "build_config/esp32-stackchan.rb no longer names the sound gem; update this test's device file list"
     dirs.map { |d| File.join(ROOT, d) }
   end
 

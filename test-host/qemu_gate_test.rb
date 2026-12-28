@@ -8,10 +8,10 @@ class QemuGateTest < Test::Unit::TestCase
 
   def test_pins_cover_the_four_platforms_with_url_and_sha256
     expected = {
-      "x86_64-linux" => "588bfaccd0f929650655d10a580f020c6ba9c131712d8fa519280081b8d126eb",
-      "aarch64-linux" => "317f6e0fd1dba0886d8110709823d909593ef29438822a14f81ebe19d72ce7cd",
-      "x86_64-darwin" => "00b9dbc2124cf7633cb86f264fbc524226ad4001bce68bbdba43c9bdc4eb026e",
-      "arm64-darwin" => "aa92e337461d482f5d9f31cd8efc0bd67b3de8fcfcfb567289cb43a59c184651",
+      "x86_64-linux" => "fbc3bffa9fa71192847969a627a584aabe2e86d85bed4902a096ff06c2b8a815",
+      "aarch64-linux" => "dad4a8f44b5649b1f110963d479a77edb0ad2484cde79403e3a19c50efdd5281",
+      "x86_64-darwin" => "f0d0e055fb4e190cc2c652f0591f74ea00e543acd7b88cde7e34d24f51f87d11",
+      "arm64-darwin" => "35d0b68908c90697f997543e0c604d4462b46abff7c4bcb07ba513dcc300c792",
     }
     expected.each do |platform, sha256|
       pin = QemuGate::PINS.fetch(platform)
@@ -23,13 +23,13 @@ class QemuGateTest < Test::Unit::TestCase
 
   def test_pin_url_carries_the_release_platform_slug
     assert_equal(
-      "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817/" \
-      "qemu-xtensa-softmmu-esp_develop_9.2.2_20250817-x86_64-linux-gnu.tar.xz",
+      "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20261109/" \
+      "qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-x86_64-linux-gnu.tar.xz",
       QemuGate::PINS.fetch("x86_64-linux").fetch(:url)
     )
     assert_equal(
-      "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20250817/" \
-      "qemu-xtensa-softmmu-esp_develop_9.2.2_20250817-aarch64-apple-darwin.tar.xz",
+      "https://github.com/espressif/qemu/releases/download/esp-develop-9.2.2-20261109/" \
+      "qemu-xtensa-softmmu-esp_develop_9.2.2_20261109-aarch64-apple-darwin.tar.xz",
       QemuGate::PINS.fetch("arm64-darwin").fetch(:url)
     )
   end
@@ -72,9 +72,21 @@ class QemuGateTest < Test::Unit::TestCase
     end
   end
 
+  def test_the_terminal_answers_what_the_shell_asks_in_order
+    assert_equal ["\e[0n", "\e[24;80R"], QemuGate.terminal_answers("ok\e[5n\e[2J\e[6n\xFF".b)
+    assert_empty QemuGate.terminal_answers("\e[2J")
+  end
+
+  def test_one_failed_boot_fails_the_gate
+    good = QemuGate::Verdict.new(true, "ready", true)
+    bad = QemuGate::Verdict.new(false, "panic", true)
+    assert_equal bad, QemuGate.overall([good, bad, good])
+    assert QemuGate.overall([good, good]).pass
+  end
+
   def test_argv_builds_the_exact_qemu_invocation
     argv = QemuGate.argv(qemu: "/build/qemu/bin/qemu-system-xtensa", flash: "/tmp/flash.bin",
-                          efuse: "/tmp/efuse.bin", log: "/tmp/qemu-42.log")
+                          efuse: "/tmp/efuse.bin")
     assert_equal(
       [
         "/build/qemu/bin/qemu-system-xtensa",
@@ -85,11 +97,8 @@ class QemuGateTest < Test::Unit::TestCase
         "-global", "driver=nvram.esp32s3.efuse,property=drive,value=efuse",
         "-global", "driver=timer.esp32s3.timg,property=wdt_disable,value=true",
         "-display", "none",
-        "-serial", "file:/tmp/qemu-42.log",
+        "-serial", "stdio",
         "-monitor", "none",
-        "-icount", "shift=2,align=off,sleep=off",
-        "-seed", "1",
-        "-rtc", "clock=vm",
       ],
       argv
     )
@@ -113,7 +122,7 @@ class QemuGateTest < Test::Unit::TestCase
     application.write(<<~RUBY)
       require 'spi'
       require 'gpio'
-      require 'stackchan-protocol'
+      require 'scservo'
 
       StackChan.robot do |bot|
         bot.face :neutral
@@ -129,11 +138,11 @@ class QemuGateTest < Test::Unit::TestCase
 
     require_idx = source.index("require 'spi'")
     require2_idx = source.index("require 'gpio'")
-    require3_idx = source.index("require 'stackchan-protocol'")
+    require3_idx = source.index("require 'scservo'")
     gem_idx = source.index("class GemHelper")
     stub_idx = source.index("class StackChan::Robot\n  def run\n  end\nend")
     app_idx = source.index("StackChan.robot do |bot|")
-    wire_idx = source.index("FrameParser")
+    wire_idx = source.index("StackChan::Robot::Voice.new")
     marker_idx = source.index('puts "QEMU_PROBE_OK"')
 
     [require_idx, require2_idx, require3_idx, gem_idx, stub_idx, app_idx, wire_idx, marker_idx].each do |idx|
@@ -150,6 +159,55 @@ class QemuGateTest < Test::Unit::TestCase
   ensure
     application.unlink
     gem_source.unlink
+  end
+
+  def test_the_probe_calls_the_voice_and_the_stream_of_the_firmware
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    calls = source[/^sound = StackChan::Robot::Voice\.new.*(?=^puts "QEMU_PROBE_OK")/m]
+    assert calls, source
+    %w[busy? level report stream_report].each { |name| assert_match(/sound\.#{Regexp.escape(name)}/, calls) }
+  end
+
+  def test_no_two_gems_of_the_firmware_share_a_c_name
+    names = Dir.glob(File.join(ROOT, "mrbgems", "**", "mrbgem.rake")).flat_map do |path|
+      found = []
+      walk = lambda do |node|
+        if node.is_a?(Prism::CallNode) && node.arguments&.arguments&.first.is_a?(Prism::StringNode)
+          name = node.arguments.arguments.first.unescaped
+          found << name if node.name == :new && node.receiver&.slice == "MRuby::Gem::Specification"
+          found << "picoruby-#{name}" if node.name == :gem && node.receiver&.slice == "CMrbgem::Build"
+        end
+        node.compact_child_nodes.each(&walk)
+      end
+      walk.call(Prism.parse_file(path).value)
+      found
+    end
+    assert_include names, "picoruby-stackchan_voice"
+    assert_equal [], names.group_by { |name| name.tr("-", "_") }.values.select { |same| same.size > 1 }
+  end
+
+  def test_the_probe_opens_the_echo_canceller_and_fails_when_it_stays_closed
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    check = source[/^echo = StackchanAec\.rehearse.*(?=^deepest = )/m]
+    run = ->(answer) { Module.new.module_eval("StackchanAec = Object.new\ndef StackchanAec.rehearse = #{answer.inspect}\n#{check}") }
+    run.call("internal:12700,psram:108600")
+    assert_raise(RuntimeError) { run.call("closed") }
+  end
+
+  def test_the_probe_fails_when_an_integer_past_32_bits_goes_deep_into_the_stack
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    check = source[/^deepest = .*(?=^puts "QEMU_PROBE_OK")/m]
+    run = lambda do |*marks|
+      Module.new.module_eval("def self.puts(*) = nil\nMachine = Object.new\nMARKS = #{marks.inspect}\ndef Machine.stack_high_water_mark = MARKS.size > 1 ? MARKS.shift : MARKS[0]\n#{check}")
+    end
+    run.call(3748, 3748)
+    assert_raise(RuntimeError) { run.call(3748, 3396) }
+  end
+
+  def test_the_probe_reads_the_camera_of_the_firmware
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    assert_match(/StackchanCamera\.report/, source)
+    assert_match(/StackchanAot\.motion/, source)
   end
 
   def test_probe_source_only_pulls_top_level_literal_requires
@@ -172,11 +230,6 @@ class QemuGateTest < Test::Unit::TestCase
     assert_equal "require 'top_level'", requires_section
   ensure
     application.unlink
-  end
-
-  def test_probe_wire_round_trip_raises_unless_frame_parser_returns_expected_array
-    source = QemuGate.probe_source(application: fixture_with_no_requires, gem_sources: [])
-    assert_match(/raise .* unless StackchanProtocol::FrameParser\.new\.feed\("<F:1>\\n"\) == \[\{"F"=>"1"\}\]/, source)
   end
 
   def test_probe_source_compiles_for_a_small_fixture

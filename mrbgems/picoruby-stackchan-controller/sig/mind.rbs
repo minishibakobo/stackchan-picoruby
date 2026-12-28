@@ -11,6 +11,7 @@ module StackChan
       SAY_FIELD: String
       FACES: Array[String]
       CORRECT_INSTRUCTIONS: String
+      SIGHT_TEXT_LIMIT: Integer
 
       @timeout_ms: Integer
       @correct_timeout_ms: Integer
@@ -23,6 +24,7 @@ module StackChan
       def self.situation: (untyped ctx) -> String
 
       def initialize: (?timeout_ms: Integer, ?correct_timeout_ms: Integer, ?session: _Session?, ?body: bool) -> void
+      def see: (String jpeg) -> String?
       def correct: (String text) -> String?
       def respond: (String prompt, ?Hash[Symbol, String?] ctx) -> String?
 

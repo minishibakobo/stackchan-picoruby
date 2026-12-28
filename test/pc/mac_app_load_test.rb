@@ -16,6 +16,6 @@ class MacAppLoadTest < Picotest::Test
     daemon = @daemon
     Task.new(name: "drb") { result = daemon.act("face", ["joy"]) }.join
     assert_equal({ status: :ok, out: "OK face=joy", message: nil }, result)
-    assert_equal ["<F:2>\n"], @radio.rx_frames
+    assert_equal [{ "F" => 2 }], @radio.rx_frames
   end
 end

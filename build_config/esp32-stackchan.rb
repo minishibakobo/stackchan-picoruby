@@ -1,7 +1,10 @@
+require_relative '../lib/external_bss'
+
 MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.toolchain('gcc')
 
-  conf.cc.command = "xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-gcc"
+  ccache = ENV['IDF_CCACHE_ENABLE'] == '1' ? 'ccache ' : ''
+  conf.cc.command = "#{ccache}xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-gcc"
   conf.linker.command = "xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-ld"
   conf.archiver.command = "xtensa-#{ENV['CONFIG_IDF_TARGET']}-elf-ar"
 
@@ -19,6 +22,7 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.cc.defines << 'MRB_INT32'
   conf.cc.defines << 'MRB_WORD_BOXING'
   conf.cc.defines << 'MRB_32BIT'
+  conf.cc.defines << 'MRB_BIGINT_POOL_SIZE=0'
   conf.cc.defines << 'PICORB_ALLOC_ESTALLOC'
   conf.cc.defines << 'PICORB_ALLOC_ALIGN=8'
   conf.cc.defines << 'NDEBUG'
@@ -43,10 +47,8 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.gem gemdir: "#{MRUBY_ROOT}/mrbgems/picoruby-mruby/lib/mruby/mrbgems/mruby-metaprog"
   conf.gem gemdir: "#{MRUBY_ROOT}/mrbgems/picoruby-mruby/lib/mruby/mrbgems/mruby-error"
   conf.gem gemdir: "#{MRUBY_ROOT}/mrbgems/picoruby-mruby/lib/mruby/mrbgems/mruby-sprintf"
-  conf.gem gemdir: "#{MRUBY_ROOT}/mrbgems/picoruby-mruby/lib/mruby/mrbgems/mruby-math"
   conf.gem core: 'picoruby-esp32'
   conf.gem core: "picoruby-shell"
-  conf.gem core: 'picoruby-rng'
   conf.gem core: 'picoruby-base64'
   conf.gem core: 'picoruby-yaml'
   conf.gem core: 'picoruby-shinonome'
@@ -59,12 +61,11 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.gem github: 'minishibakobo/picoruby-ili9342',            branch: 'claude/latest-deps'
   conf.gem github: 'minishibakobo/picoruby-py32-io-expander',   branch: 'main'
   conf.gem github: 'minishibakobo/picoruby-scservo',            branch: 'main'
-  conf.gem gemdir: File.expand_path('../build/aot/picoruby-multicore', __dir__) do |spec|
-    spec.kernel File.expand_path('../build/aot/stackchan_aot.rb', __dir__), %w[StackchanAot.ulaw_decode StackchanAot.glyph16]
-  end
-  conf.gem gemdir: File.expand_path('../build/aot/gems/picoruby-stackchan_aot', __dir__)
-  conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-protocol', __dir__)
-  conf.gem core: 'picoruby-i2s'
+  conf.gem(gemdir: File.expand_path('../build/aot/gems/picoruby-stackchan_aot', __dir__)) { |spec| ExternalBss.move(spec) }
+  conf.gem(gemdir: File.expand_path('../build/aot/picoruby-multicore', __dir__)) { |spec| spec.no_kernels }
+  conf.gem(gemdir: File.expand_path('../mrbgems/picoruby-stackchan_logic', __dir__)) { |spec| ExternalBss.move(spec) }
+  conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-sound', __dir__)
+  conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-camera', __dir__)
   conf.gem core: 'picoruby-mbedtls'
   conf.gem core: 'picoruby-socket'
   conf.gem core: 'picoruby-network'

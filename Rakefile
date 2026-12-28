@@ -1,15 +1,13 @@
 require "#{__dir__}/lib/build_paths"
 
-# Build trees fetched by `bin/picorake vendor:setup` (gitignored). ENV-overridable so a
-# fork or branch swap needs no edit here.
 R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/bash0C7/R2P2-ESP32.git"
-R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/stackchan-4.1.0"
+R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "claude/sleepy-hamilton-7z5dp1"
 
 R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/minishibakobo/R2P2-darwin.git"
 R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "claude/stackchan-4.1.0"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
 DARWIN_PICORUBY_REPO = ENV["PICORUBY_REPO"] || "https://github.com/bash0C7/picoruby.git"
-DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "claude/stackchan-4.1.0"
+DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "claude/sleepy-hamilton-7z5dp1"
 
 FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/minishibakobo/picoruby-foundation-model.git"
 FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
@@ -20,8 +18,8 @@ VISION_REF    = ENV["PICORUBY_VISION_REF"]    || "main"
 VISION_GEMDIR = ENV["PICORUBY_VISION_GEMDIR"] || File.expand_path("vendor/picoruby-vision", __dir__)
 
 namespace :vendor do
-  desc "Fetch the vendored build trees (R2P2-ESP32, R2P2-darwin, picoruby-foundation-model, picoruby-vision)"
-  task setup: ["vendor:r2p2_esp32:setup", "vendor:r2p2_darwin:setup", "vendor:foundation_model:setup", "vendor:vision:setup"]
+  desc "Fetch the vendored build trees (bin/picorake has fetched R2P2-ESP32 to run at all; R2P2-darwin, picoruby-foundation-model, picoruby-vision)"
+  task setup: ["vendor:r2p2_darwin:setup", "vendor:foundation_model:setup", "vendor:vision:setup"]
 
   namespace :foundation_model do
     desc "Clone PICORUBY_FOUNDATION_MODEL_REPO@REF into PICORUBY_FOUNDATION_MODEL_GEMDIR for the iOS VM and app (skip if present)"
@@ -37,26 +35,17 @@ namespace :vendor do
     end
   end
 
-  namespace :r2p2_esp32 do
-    desc "Clone R2P2_ESP32_REPO@R2P2_ESP32_REF into vendor/R2P2-ESP32 (skip if present)"
-    task :setup do
-      sh "git", "clone", "--recursive", "--branch", R2P2_ESP32_REF, R2P2_ESP32_REPO, R2P2_ROOT unless Dir.exist?(R2P2_ROOT)
-    end
-  end
-
   namespace :r2p2_darwin do
     desc "Clone R2P2_DARWIN_REPO@R2P2_DARWIN_REF into vendor/R2P2-darwin and fetch its picoruby"
     task :setup do
       sh "git", "clone", "--branch", R2P2_DARWIN_REF, R2P2_DARWIN_REPO, R2P2_DARWIN_ROOT unless Dir.exist?(R2P2_DARWIN_ROOT)
-      # R2P2-darwin keeps picoruby as a plain clone under its own vendor/, not as a
-      # submodule, so cloning R2P2-darwin alone leaves pc:vm_build with nothing to
-      # build. Its `rake setup` is what fetches it, and it is idempotent.
       sh "env", "PICORUBY_REPO=#{DARWIN_PICORUBY_REPO}", "PICORUBY_REF=#{DARWIN_PICORUBY_REF}",
          "rake", "-C", R2P2_DARWIN_ROOT, "setup"
     end
   end
 end
 
+PICORUBY_BUILD = File.expand_path("tools/picoruby_build.sh", __dir__)
 PICORUBY_VM = File.join(PICORUBY_ROOT, "build", "host-picotest", "bin", "picoruby")
 
 def run(*argv)
@@ -75,7 +64,7 @@ def tool(script, name)
 end
 
 namespace :rigor do
-  desc "Install rigortype RIGOR_VERSION into vendor/rigor-tool (skip if that version is present)"
+  desc "Install rigor at RIGOR_COMMIT into vendor/rigor-tool (skip if it is there for this Ruby)"
   task :setup do
     tool "rigor", "rigor:setup"
   end
@@ -94,7 +83,7 @@ namespace :rigor do
     tool "rigor", "rigor:all"
   end
 
-  desc "Run rigor's MCP server over stdio on RIGOR_VERSION (.mcp.json starts it)"
+  desc "Run rigor's MCP server over stdio (.mcp.json starts it)"
   task :mcp do
     exec(*tool_argv("rigor", "rigor:mcp"))
   end
@@ -105,15 +94,22 @@ namespace :rigor do
   end
 end
 
-desc "Run all PicoRuby-native suites (alias of picotest:run), gated on rigor"
-task :test => ["rigor:check", "picotest:run"]
+desc "Run everything a machine without the robot can: rigor, the PicoRuby suites, the CRuby tests. SUITE= / FILTER= pick PicoRuby test files"
+task :test => ["rigor:setup", "picotest:ensure_vm"] do
+  tool "test", "test:all"
+end
 
 namespace :test do
-  desc "Run CRuby-only host tests (test-host/*_test.rb)"
+  desc "Run the CRuby tests (test-host/*_test.rb)"
   task :host do
-    Dir[File.expand_path("test-host/*_test.rb", __dir__)].sort.each do |file|
-      sh "bundle", "exec", "ruby", "-Ilib", "-Itest-host", file
-    end
+    tool "test", "test:host"
+  end
+end
+
+namespace :theorems do
+  desc "Prove theorems/ and compare its models with the real classes (needs Lean: elan, or LEAN_BIN=)"
+  task :check do
+    tool "theorems", "theorems:check"
   end
 end
 
@@ -134,7 +130,7 @@ namespace :picotest do
   task :build do
     raise "picoruby tree not found: #{PICORUBY_ROOT}\n  set PICORUBY_ROOT, or run `bin/picorake vendor:setup`." unless File.directory?(PICORUBY_ROOT)
     config = File.expand_path('build_config/picoruby-test.rb', __dir__)
-    sh "env", "MRUBY_CONFIG=#{config}", "rake", "all", chdir: PICORUBY_ROOT
+    sh PICORUBY_BUILD, "env", "MRUBY_CONFIG=#{config}", "rake", "all", chdir: PICORUBY_ROOT
   end
 
   task :ensure_vm do
@@ -143,7 +139,7 @@ namespace :picotest do
 
   desc "Run the PicoRuby-native suites (device / pc / gems) on the host VM. SUITE=<name>, FILTER=<file substring>"
   task :run => :ensure_vm do
-    tool "picotest", "picotest:run"
+    tool "test", "picotest:run"
   end
 end
 
@@ -158,7 +154,7 @@ namespace :aot do
     tool "device", "aot:esp32"
   end
 
-  desc "Build a host picoruby VM with the AOT kernels and picoruby-multicore's pthread port (build/host-aot), for bench/"
+  desc "Build a host picoruby VM with the AOT kernels (build/host-aot), for bench/"
   task :host do
     tool "device", "aot:host"
   end
@@ -279,16 +275,13 @@ namespace :pc do
     darwin = R2P2_DARWIN_ROOT
     src    = File.join(darwin, "vendor", "picoruby")
     raise "#{src} not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(src)
-    sh "env", "MRUBY_BUILD_DIR=#{File.join(darwin, 'build')}",
+    sh PICORUBY_BUILD, "env", "MRUBY_BUILD_DIR=#{File.join(darwin, 'build')}",
        "MRUBY_CONFIG=#{File.expand_path('build_config/darwin-stackchan-pc.rb', __dir__)}",
        "rake", "-C", src
   end
 
-  # CoreBluetooth is granted through TCC to a signed bundle identity, and the
-  # ad-hoc signature binds to the binary's exact bytes: re-run after every
-  # pc:vm_build.
   desc "(re)build the app bundle (STACKCHAN_PICORUBY_APP, default ~/Applications/StackchanPico.app) around the built VM so CoreBluetooth passes macOS TCC"
-  task :app_bundle do
+  task app_bundle: :transcriber do
     vm = File.join(R2P2_DARWIN_ROOT, "build", "host", "bin", "picoruby")
     raise "#{vm} not found — run `bin/picorake pc:vm_build` first" unless File.exist?(vm)
     app = PC_APP
@@ -300,12 +293,20 @@ namespace :pc do
     puts "[pc:app_bundle] #{app} ready"
   end
 
-  desc "(re)start the PC-side backends under launchd. STUB=1 / BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_SIDECAR_PORT= / STACKCHAN_LOGDIR= / NS="
+  desc "build build/pc/transcribe, the daemon's Japanese speech recogniser (Speech.framework, on this Mac)"
+  task :transcriber do
+    out = File.expand_path("build/pc/transcribe", __dir__)
+    sh "mkdir", "-p", File.dirname(out)
+    sh "/usr/bin/swiftc", "-O", "-o", out, File.expand_path("pc/transcribe/main.swift", __dir__),
+       File.expand_path("apps/ios/Sources/Transcriber.swift", __dir__)
+  end
+
+  desc "(re)start the daemon under launchd. STUB=1 / BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_LOGDIR= / NS="
   task :up do
     tool "pc", "pc:up"
   end
 
-  desc "stop the PC-side backends and remove their launchd definitions"
+  desc "stop the daemon and remove its launchd definition"
   task :down do
     tool "pc", "pc:down"
   end
@@ -331,7 +332,7 @@ end
 def apple_app_rake(platform, task, env = {})
   raise "#{R2P2_DARWIN_ROOT} not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(R2P2_DARWIN_ROOT)
   vars = apple_app_env(platform).merge(env).map { |k, v| "#{k}=#{v}" }
-  run "env", *vars, "rake", "-C", R2P2_DARWIN_ROOT, "#{platform}:app:#{task}"
+  run PICORUBY_BUILD, "env", "-u", "CC", "-u", "CXX", *vars, "rake", "-C", R2P2_DARWIN_ROOT, "#{platform}:app:#{task}"
 end
 
 APPLE_APPS.each_key do |platform|

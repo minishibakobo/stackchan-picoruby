@@ -43,6 +43,7 @@ bin/picorake r2p2:setup > /tmp/stackchan-picoruby-debug/setup.log 2>&1
 ```sh
 bin/picorake r2p2:qemu_check > /tmp/stackchan-picoruby-debug/qemu-check.log 2>&1
 ```
+- Success: exit 0 + `[r2p2:qemu_check] PASS`. It builds only when something the firmware is made of has changed.
 
 ## Failure Diagnosis
 
