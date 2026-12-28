@@ -165,9 +165,10 @@ module StackChan
           db = with_link { @session.amp_volume(amp_level(first_word(arg))) }
           "OK amp_volume=#{db.nil? ? 'unknown' : db}"
         else
-          blk = @actions[key][:blk]
-          args = Args.new(arg, flags: @actions[key][:flags])
-          with_link { blk.call(@session, args) }
+          action = @actions[key]
+          args = Args.new(arg, flags: action[:flags])
+          return action[:blk].call(@session, args) unless action[:link]
+          with_link { action[:blk].call(@session, args) }
         end
       end
 

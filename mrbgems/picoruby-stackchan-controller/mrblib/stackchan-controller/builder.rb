@@ -5,7 +5,7 @@ module StackChan
         @controller = controller
       end
 
-      def action(name, label: nil, flags: [], &handler)
+      def action(name, label: nil, flags: [], link: true, &handler)
         require_block(:action, handler)
         raise ArgumentError, "action: name must be a Symbol, got #{name.inspect}" unless name.is_a?(Symbol)
         raise ArgumentError, "action: #{name.inspect} is a built-in action" if BUILTINS.include?(name)
@@ -17,7 +17,7 @@ module StackChan
         unless flags.is_a?(Array) && flags.all? { |f| f.is_a?(String) }
           raise ArgumentError, "action: flags must be an Array of Strings, got #{flags.inspect}"
         end
-        @controller.declared[name] = { label: label, flags: flags, blk: handler }
+        @controller.declared[name] = { label: label, flags: flags, link: link, blk: handler }
         @controller.define_action(name)
       end
 

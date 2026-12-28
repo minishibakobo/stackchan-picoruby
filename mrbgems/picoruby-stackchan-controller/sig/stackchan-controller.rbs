@@ -2,7 +2,7 @@ module StackChan
   def self.controller: () { (Controller::Builder) -> void } -> Controller
 
   class Controller
-    type declared = { label: String?, flags: Array[String], blk: ^(Session, Args) -> untyped }
+    type declared = { label: String?, flags: Array[String], link: bool, blk: ^(Session, Args) -> untyped }
     type listing = Array[[Symbol, String?]]
 
     BUILTINS: Array[Symbol]

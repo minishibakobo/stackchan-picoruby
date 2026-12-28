@@ -81,7 +81,7 @@ App = StackChan.controller do |c|
   end
 
   own_feeling = false
-  c.action(:feeling, label: "Feeling") do |_s, _a|
+  c.action(:feeling, label: "Feeling", link: false) do |_s, _a|
     own_feeling = !own_feeling
     mind.feel_with(own_feeling ? StackchanFeeling : nil)
     "OK feeling=#{own_feeling ? 'own' : 'apple'}"
