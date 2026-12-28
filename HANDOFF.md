@@ -51,6 +51,17 @@ core 0, and the two share the core when 110 ms of sound wait. How long the real 
 The iPhone app can pick the robot's face with a small model of its own instead of Apple's
 (`Feeling`, off at start). Its tests pass on Linux; no VM or app of a Mac has been built with it.
 
+A cloud session of the environment `stackchan-picoruby` starts with the tools, `vendor/R2P2-ESP32`,
+the host VM and picorake in place. The environment's setup script makes them in about four and a half
+minutes, and its snapshot starts a later session on `main` in about 3 s; it is made anew after about two
+days or when the script changes. The script is kept in the environment's settings, not in this repo. What
+it has no time for, spinel and the firmware, `tools/hooks/cloud_prepare.sh` builds and boots under QEMU
+in the background when the session starts. That took 6 min 28 s in one container and 8 min 45 s in
+another (`/tmp/stackchan-picoruby-debug/prepare.log`), and a `r2p2:qemu_check` after it takes under 20 s.
+Until it is done, `bin/picorake` holds back every command but those that build nothing
+(`.claude/rules/hooks-and-deps.md` has the list). The theorems are not checked there: the environment has
+no Lean.
+
 ## Next
 
 The last comment of #56 lists what is left in three parts: what a machine judges, what a person
@@ -66,6 +77,14 @@ was changed for each problem.
    `ear_drop`. The canceller's filter stays 4 until the robot has shown what a shorter one leaves.
 4. In React on the iPhone, compare the faces with `Feeling` off and on. Apple's model stays the one
    at start until the small one does as well in real talk.
+
+Two checks are left of the cloud session's background build:
+
+- In a new cloud session on `main`: `prepare.log` ends with `rc=0`, and while it builds
+  `bin/picorake -T` answers at once and `bin/picorake test` waits. The hook has run in a new session only
+  before the commands that build nothing were let through.
+- On the Mac: `bin/picorake -T` and `bin/picorake test` run as before. Without `flock` neither lock is
+  used, and the hook does nothing outside the cloud.
 
 ### After the robot passes: is the sound a library?
 
