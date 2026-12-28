@@ -34,5 +34,7 @@ paths:
 ## `tools/hooks/cloud_prepare.sh`
 
 - cloud環境「stackchan-picoruby」のsetup scriptは、道具（Ruby、ESP-IDF、QEMU、ccache）、`vendor/R2P2-ESP32`、host用mruby、picorakeまでを約5分で用意し、そのsnapshotを次のsessionが使う（記録は`/var/log/stackchan-setup.log`）。入りきらないfirmwareのbuildと起動検査を、このhookがsession開始時に裏で行う（記録は`/tmp/stackchan-picoruby-debug/prepare.log`）。
-- 裏のbuildは`build/prepare.lock`を握り、`bin/picorake`はそれが空くまで待つ。同じtreeで2つのbuildが重なると壊れるため、`bin/picorake`を通さずにbuildを始めない。
+- 裏のbuildは`build/prepare.lock`を握る。`bin/picorake`は、その間、同じtreeに触る命令だけを待たせる。待たないのは`-T`、`-n`と、`rigor:`、`theorems:`、`face:`、`vendor:`の各task、`r2p2:boards`（`bin/picorake`の`builds_nothing`）で、名前の無い命令は待つ。hookの作る物を読み書きしない命令を足した時だけ、ここへ足す。
+- buildする命令は`build/prepare.lock`を共有で握ったまま走るので、その間に始まったhookは何もせず終わる。`bin/picorake`を通さずにbuildを始めない。
+- treeの取得と更新、picorake自身のbuildは`build/picorake.lock`で1つずつ行う。待たない命令も、ここだけは順番を待つ。
 - snapshotのtreeは古くなり得るので、手つかずの`vendor/R2P2-ESP32`だけを`Rakefile`の指すbranchの先頭へ進め、古いpicorubyから作ったhost用mrubyを捨てる。

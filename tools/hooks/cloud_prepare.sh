@@ -1,6 +1,6 @@
 #!/bin/sh
 # SessionStart hook of a cloud session: builds in the background what the environment's setup script
-# leaves (the firmware of the QEMU check), behind a lock that bin/picorake waits for.
+# leaves (the firmware of the QEMU check), behind a lock that the builds of bin/picorake wait for.
 [ "${CLAUDE_CODE_REMOTE:-}" = true ] || exit 0
 [ -d "$HOME/esp/esp-idf-v5.5.4" ] || exit 0
 command -v flock >/dev/null || exit 0
@@ -31,7 +31,10 @@ refresh() {
 }
 
 date -u +"[prepare] start %FT%TZ"
-[ ! -d "$r2p2" ] || refresh
+{
+  flock 7
+  [ ! -d "$r2p2" ] || refresh
+} 7> "$root/build/picorake.lock"
 rc=0
 "$root/bin/picorake" r2p2:qemu_check || rc=$?
 date -u +"[prepare] end %FT%TZ rc=$rc"

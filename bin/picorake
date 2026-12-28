@@ -7,15 +7,39 @@ config="$root/build_config/picorake.rb"
 build="$root/build/picorake"
 bin="$build/picorake/bin/picorake"
 
-prepare="$root/build/prepare.lock"
-if [ -z "${STACKCHAN_PREPARING:-}" ] && [ -e "$prepare" ] && ! flock -sn "$prepare" true; then
-  echo "picorake: waiting for tools/hooks/cloud_prepare.sh to finish its build" >&2
-  flock -s "$prepare" true
+# Whether these arguments run nothing that reads or writes what tools/hooks/cloud_prepare.sh builds.
+# A name that is not listed counts as a build.
+builds_nothing() {
+  for arg; do
+    case "$arg" in -T|-n) return 0 ;; esac
+  done
+  [ $# -gt 0 ] || return 1
+  for arg; do
+    case "$arg" in
+      rigor:*|theorems:*|face:*|vendor:*|r2p2:boards|[A-Z]*=*) ;;
+      *) return 1 ;;
+    esac
+  done
+}
+
+flock=$(command -v flock || true)
+[ -z "$flock" ] || mkdir -p "$root/build"
+if [ -n "$flock" ] && [ -z "${STACKCHAN_PREPARING:-}" ] && ! builds_nothing "$@"; then
+  exec 8>> "$root/build/prepare.lock"
+  if ! flock -sn 8; then
+    echo "picorake: waiting for tools/hooks/cloud_prepare.sh to finish its build" >&2
+    flock -s 8
+  fi
 fi
 
 default_of() {
   sed -n "s/^$1 *= *ENV\\[[^]]*\\] *|| *\"\\([^\"]*\\)\".*/\\1/p" "$root/Rakefile"
 }
+
+if [ -n "$flock" ]; then
+  exec 9> "$root/build/picorake.lock"
+  flock 9
+fi
 
 if [ ! -d "$r2p2" ]; then
   repo=${R2P2_ESP32_REPO:-$(default_of R2P2_ESP32_REPO)}
@@ -31,5 +55,6 @@ if [ ! -x "$bin" ] || [ "$(cat "$build/stamp" 2>/dev/null)" != "$want" ]; then
   echo "$want" > "$build/stamp"
 fi
 
+exec 9>&-
 cd "$root"
 exec "$bin" "$@"
