@@ -123,9 +123,15 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
     (suite ? [suite] : SUITES.keys).flat_map do |name|
       of = SUITES.fetch(name) { abort "unknown SUITE=#{name} (expected one of #{SUITES.keys.join(' / ')})" }
       Dir[File.join(of[:dir], "*_test.rb")].sort.select { |f| filter.nil? || File.basename(f).include?(filter) }.map do |file|
-        JobPool::Job.new("#{name} #{File.basename(file)}", -> { run_file(of, file) })
+        JobPool::Job.new("#{name} #{File.basename(file)}", -> { run_file(of, file) }, reads(of, file))
       end
     end
+  end
+
+  def reads(suite, file)
+    [file, *suite[:load_files].call].map { |path| path == EXTRACTED_ROBOT_APP_RB ? ROBOT_APP_RB : path }
+      .select { |path| path.start_with?("#{REPO_ROOT}/") }.map { |path| path.delete_prefix("#{REPO_ROOT}/") }
+      .reject { |path| path.start_with?("vendor/") }
   end
 
   def prepare

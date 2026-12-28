@@ -337,6 +337,7 @@ foreground, and the Mac cannot wake it.
 
 ```bash
 bin/picorake picotest:build            # host picoruby VM from build_config/picoruby-test.rb
+bin/picorake test:changed              # while developing: only the checks that read what changed since they passed here
 bin/picorake test                      # everything a machine without the robot can check: rigor, the PicoRuby suites, the CRuby tests, the theorems
 SUITE=pc FILTER=central bin/picorake test   # one PicoRuby suite, test files whose name contains FILTER
 bin/picorake test:host                 # only the CRuby tests (test-host/)
@@ -347,6 +348,17 @@ bin/picorake r2p2:qemu_check           # the firmware, booted in QEMU
 `bin/picorake test` runs one process per CPU and prints the output of what failed.
 It needs [Lean](https://lean-lang.org) for `theorems/`: [elan](https://github.com/leanprover/elan)
 fetches the version `theorems/lean-toolchain` names, or `LEAN_BIN` names its `bin` directory.
+
+`bin/picorake test:changed` skips a check only while every file it reads, the build trees under
+`vendor/` and the compilers are as they were when it last passed on this machine
+(`build/test/passed.json`; `test` writes it too). `lib/test_inputs.rb` says which files each check
+reads. A file it does not name runs every check, and so does a new machine or a new picoruby. It
+says when `r2p2:qemu_check` has not passed with what it reads now, and `QEMU=1` runs that too; a
+`r2p2:qemu_check` run by hand is not recorded. `TIMES=1` prints the seconds of each check. Before
+a merge, run `bin/picorake test`, which skips nothing.
+
+`bin/picorake test:inputs` runs every check under `strace` (Linux) and fails on one that reads a
+file `lib/test_inputs.rb` does not say. Run it after adding a check or giving one a new file to read.
 
 `r2p2:qemu_check` builds the firmware only when something it is made of has changed
 (`lib/firmware_inputs.rb`), and boots it in three machines at once, so three interleavings

@@ -13,6 +13,7 @@ M5Stack CoreS3のStackChan AIデスクトップロボットをPicoRuby/R2P2-ESP3
 
 ```sh
 bin/picorake test                            # rigor・picotest全suite・test-host/・theorems/を並列で全部
+bin/picorake test:changed                    # 開発の途中。前回の合格から変わったfileを読む検査だけ（読み手の分からないfileなら全部）
 SUITE=pc FILTER=central bin/picorake test    # PicoRubyのsuiteとfileを絞る
 bin/picorake picotest:build                  # picoruby更新後のhost VM再build
 bin/picorake r2p2:boards                     # CoreS3のUSB serial・port・lock確認 (port非open)
@@ -36,7 +37,7 @@ bin/picorake r2p2:qemu_check                 # 実機に触れずQEMUでboot・g
 
 ## 検証の層
 
-変更が届いた層まで、表の上から順に検査を流す。重い実機検査は、その層に届く変更のときだけ流すため。
+変更が届いた層まで、表の上から順に検査を流す。開発の途中は`bin/picorake test:changed`でよく、mergeの前は`bin/picorake test`を全部流す。重い実機検査は、その層に届く変更のときだけ流すため。
 
 | 層 | 確かめること | 流す変更 | 検査と合否 |
 |---|---|---|---|

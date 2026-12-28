@@ -12,7 +12,8 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 Everything is on `main`, here and in the libraries. The known problems of #56 are fixed as far as
 a machine without the robot can check: `bin/picorake test` and `bin/picorake r2p2:qemu_check`
 pass on Linux, and on the Mac the VM builds and the iPhone and Watch apps pass their Simulator
-batches. The robot has not run it. No library changed for it. #58, #60, #61 and #62 went in before
+batches. `bin/picorake test:changed` runs only the checks that read what changed; `bin/picorake test` still
+runs all before a merge. The robot has not run it. No library changed for it. #58, #60, #61 and #62 went in before
 the robot's acceptance, an exception the owner made for these four alone.
 
 It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
@@ -81,8 +82,10 @@ was changed for each problem.
 Two checks are left of the cloud session's background build:
 
 - In a new cloud session on `main`: `prepare.log` ends with `rc=0`, and while it builds
-  `bin/picorake -T` answers at once and `bin/picorake test` waits. The hook has run in a new session only
-  before the commands that build nothing were let through.
+  `bin/picorake -T` answers at once and `bin/picorake test` waits. Start the session in the environment
+  `stackchan-picoruby`: one that starts in another and switches keeps its machine, which has no ESP-IDF, so
+  the hook does nothing. The hook has run in a new session only before the commands that build nothing were
+  let through.
 - On the Mac: `bin/picorake -T` and `bin/picorake test` run as before. Without `flock` neither lock is
   used, and the hook does nothing outside the cloud.
 

@@ -2,7 +2,7 @@ require "etc"
 require "tempfile"
 
 module JobPool
-  Job = Struct.new(:name, :body)
+  Job = Struct.new(:name, :body, :reads)
   Result = Struct.new(:name, :ok, :out, :seconds)
 
   module_function
