@@ -9,10 +9,9 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 
 ## Now
 
-`feat/senses` (PR #55) is the whole of the open work. All that a machine without the
-robot can check passes on it: `bin/picorake test` and `bin/picorake r2p2:qemu_check`.
-Both pass on Linux and on the Mac, where the signed iPhone app builds too. The robot and the
-Mac's daemon run it, with the problems of #56; the iPhone has not run it.
+Everything is on `main`. What a machine without the robot can check passes on Linux and on the
+Mac: `bin/picorake test` and `bin/picorake r2p2:qemu_check`. The signed iPhone app builds. The
+robot and the Mac's daemon run it, with the problems of #56; the iPhone has not run it.
 
 It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
 spinel 2026.12.22.1, prism 2.1.0 (the one picoruby vendors) and rigor at a commit after
@@ -83,9 +82,3 @@ picoruby-multicore into their `main`, in that order and without squashing, since
 pins a commit of the one before. spinel-mrbgem waits for a spinel release that holds
 matz/spinel#17692: with 2026.12.22.1 its two rubicure `--dynamic` tests fail, which the
 robot does not use.
-
-## Going back
-
-Check out the branch `baseline/stackchan-20261107`; every dependency has a branch of
-that name (picoruby has `-firmware` and `-darwin`). `acceptance:deploy` there flashes
-that firmware, and `pc:vm_build pc:app_bundle` with its `lock.yml` gives the Mac side.
