@@ -33,7 +33,7 @@ paths:
 
 ## `tools/hooks/cloud_prepare.sh`
 
-- cloud環境「stackchan-picoruby」のsetup scriptは、道具（Ruby、ESP-IDF、QEMU、ccache）、`vendor/R2P2-ESP32`、host用mruby、picorakeまでを約5分で用意し、そのsnapshotを次のsessionが使う（記録は`/var/log/stackchan-setup.log`）。入りきらないfirmwareのbuildと起動検査を、このhookがsession開始時に裏で行う（記録は`/tmp/stackchan-picoruby-debug/prepare.log`）。
+- cloud環境「stackchan-picoruby」のsetup scriptは、道具（Ruby、ESP-IDF、QEMU、ccache、Lean）、`vendor/R2P2-ESP32`、host用mruby、picorakeまでを約5分で用意し、そのsnapshotを次のsessionが使う（記録は`/var/log/stackchan-setup.log`）。Leanは`~/.elan/bin`に`lean`と`lake`だけを置く。同梱の`clang`をPATHに入れると、firmwareのbuildが`stdbool.h`を見つけられず落ちる。`theorems/lean-toolchain`の版を上げたら、setup scriptの`LEAN_SHA`も替える。入りきらないfirmwareのbuildと起動検査を、このhookがsession開始時に裏で行う（記録は`/tmp/stackchan-picoruby-debug/prepare.log`）。
 - 裏のbuildは`build/prepare.lock`を握る。`bin/picorake`は、その間、同じtreeに触る命令だけを待たせる。待たないのは`-T`、`-n`と、`rigor:`、`theorems:`、`face:`、`vendor:`の各task、`r2p2:boards`（`bin/picorake`の`builds_nothing`）で、名前の無い命令は待つ。hookの作る物を読み書きしない命令を足した時だけ、ここへ足す。
 - buildする命令は`build/prepare.lock`を共有で握ったまま走るので、その間に始まったhookは何もせず終わる。`bin/picorake`を通さずにbuildを始めない。
 - treeの取得と更新、picorake自身のbuildは`build/picorake.lock`で1つずつ行う。待たない命令も、ここだけは順番を待つ。

@@ -60,8 +60,8 @@ it has no time for, spinel and the firmware, `tools/hooks/cloud_prepare.sh` buil
 in the background when the session starts. That took 6 min 28 s in one container and 8 min 45 s in
 another (`/tmp/stackchan-picoruby-debug/prepare.log`), and a `r2p2:qemu_check` after it takes under 20 s.
 Until it is done, `bin/picorake` holds back every command but those that build nothing
-(`.claude/rules/hooks-and-deps.md` has the list). The theorems are not checked there: the environment has
-no Lean.
+(`.claude/rules/hooks-and-deps.md` has the list). Lean is in the script too, for the theorems; no session
+has started from the script that has it yet.
 
 ## Next
 
