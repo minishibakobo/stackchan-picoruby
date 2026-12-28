@@ -65,8 +65,6 @@ class AcceptanceTest < Test::Unit::TestCase
 
     def write(path, bytes) = @files[path] = bytes
 
-    def speak_later(text, seconds) = @calls << [:speak_later, text, seconds]
-
     def tty? = @tty
 
     def sleep(seconds)
@@ -236,6 +234,7 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.cli_out["remote camera"] = CAMERA
     @ops.cli_out["remote screen"] = SCREEN
     @ops.cli_out["listen"] = "heard=こんにちは、スタックちゃん。今日はいい天気です。\n"
+    @ops.cli_out["look"] = "reply=だれかおるね\n"
     @ops.cli_out["photo"] = lambda do |args, _env|
       @ops.files[args[1]] = JPEG
       "OK photo=#{args[1]} bytes=#{JPEG.bytesize}\n"
@@ -285,7 +284,8 @@ class AcceptanceTest < Test::Unit::TestCase
   APP_STEPS = DEPLOY_STEPS.dup.insert(DEPLOY_STEPS.index("app upload"), "pins hold", "qemu gate").freeze
   GATE_ENV = { "QEMU_PROBE_APP" => "apps/robot/app.rb" }.freeze
   CHECK_STEPS = ["flash identity", "boot", "pc:up", "torque on", "face neutral", "led", "servo detail",
-                 "servo health", "tell", "play", "microphone", "voice over the microphone", "listen", "camera", "timings", "quiet wait",
+                 "servo health", "tell", "play", "microphone", "voice over the microphone", "music over the microphone",
+                 "listen", "camera", "look", "timings", "quiet wait",
                  "selftest detail", "touch listen", "screen", "calibrate", "release and reconnect", "stack high-water",
                  "questions", "torque off", "chat"].freeze
 
@@ -773,9 +773,9 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.answers = []
     later = reloaded(t)
     later.check(from: "torque off")
-    assert_equal %w[y] * Acceptance::Runner::QUESTIONS.size, later.report["check"]["human"].values.map { |h| h["answer"] }
+    assert_equal %w[y] * 8, later.report["check"]["human"].values.map { |h| h["answer"] }
     later.check(from: "stack high-water")
-    assert_equal [nil] * Acceptance::Runner::QUESTIONS.size, later.report["check"]["human"].values.map { |h| h["answer"] }
+    assert_equal [nil] * 8, later.report["check"]["human"].values.map { |h| h["answer"] }
   end
 
   def test_from_with_an_earlier_failed_step_stops
@@ -861,7 +861,7 @@ class AcceptanceTest < Test::Unit::TestCase
   end
 
   def test_the_questions_are_what_only_eyes_and_ears_can_tell
-    assert_equal %w[servo subtitle audio distortion music photo], checked.report["check"]["human"].keys
+    assert_equal %w[servo subtitle audio distortion music photo head tap], checked.report["check"]["human"].keys
   end
 
   def test_unanswered_questions_leave_it_incomplete_until_answered
@@ -900,9 +900,11 @@ class AcceptanceTest < Test::Unit::TestCase
     r = checked.report
     assert_equal "4800 ms, none late", step(r, "play")["detail"]
     assert_equal "it hears its own noise: score 85, delay 37", step(r, "microphone")["detail"]
-    assert_equal "aec_us_max 11000, internal_least 80000, none late", step(r, "voice over the microphone")["detail"]
+    assert_equal "aec_us_max 11000, internal_least 80000, none late, none dropped", step(r, "voice over the microphone")["detail"]
     assert_equal "heard=こんにちは、スタックちゃん。今日はいい天気です。", step(r, "listen")["detail"]
     assert_equal "704 bytes, init_ms 320", step(r, "camera")["detail"]
+    assert_equal "4800 ms, none late", step(r, "music over the microphone")["detail"]
+    assert_equal "reply=だれかおるね", step(r, "look")["detail"]
     assert_equal "tap x=160 y=100", step(r, "screen")["detail"]
   end
 
@@ -938,29 +940,71 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.cli_out["remote hear_probe"] = "false\n"
     assert_stops "microphone", /did not start its probe/
     @ops.cli_out["remote hear"] = HEAR.sub("hear:on", "hear:probing")
-    assert_stops "microphone", /did not end within 10 s/
+    assert_stops "microphone", /did not end within 20 s/
   end
 
-  def test_an_echo_canceller_that_is_off_late_or_leaves_too_little_ram_stops_the_check
-    { "aec:1," => "aec:0,", "aec_us_max:11000" => "aec_us_max:16001", "internal_least:80000" => "internal_least:69999" }.each do |good, bad|
+  def test_an_echo_canceller_that_is_off_falls_behind_or_leaves_too_little_ram_stops_the_check
+    { "aec:1," => "aec:0,", "aec_us_max:11000" => "aec_us_max:0", "internal_least:80000" => "internal_least:39999", "raised:0" => "raised:1" }.each do |good, bad|
       @ops.cli_out["remote hear"] = HEAR.sub(good, bad)
       assert_stops "voice over the microphone", /want #{good[/\w+/]}/
     end
+    drops = 0
+    @ops.cli_out["remote hear"] = ->(_args, _env) { HEAR.sub("ear_drop:0", "ear_drop:#{drops += 1}") }
+    assert_stops "voice over the microphone", /want ear_drop/
     @ops.cli_out["remote voice"] = VOICE.sub("late:0", "late:2")
     assert_stops "voice over the microphone", /want late:0/
     @ops.cli_out["remote voice"] = VOICE.sub("voice:done", "voice:cut")
     assert_stops "voice over the microphone", /took its own voice/
   end
 
-  def test_the_mac_speaks_while_the_robot_listens
+  def test_the_slowest_canceller_and_the_least_ram_the_robot_showed_pass
+    @ops.cli_out["remote hear"] = HEAR.sub("aec_us_max:11000", "aec_us_max:33450").sub("internal_least:80000", "internal_least:47263").sub("ear_drop:0", "ear_drop:3")
+    assert_equal "pass", checked.report["verdict"]
+  end
+
+  def test_music_that_stops_itself_over_the_open_microphone_stops_the_check_and_shuts_it
+    @ops.cli_out["remote stream"] = lambda do |_args, _env|
+      clis.count { |c| c.first == "play" } == 2 ? STREAM.sub("cut:0", "cut:1") : STREAM
+    end
+    t = checked
+    assert_equal "music over the microphone", failed(t.report["check"])["name"]
+    assert_equal %w[remote hear_stop], clis.last
+  end
+
+  def test_someone_is_asked_to_speak_and_the_robot_has_to_hear_it
     checked
-    said = index_of { |c| c == [:speak_later, Acceptance::Runner::SPOKEN_TEXT, 3] }
-    assert cli_call?(@ops.calls[said + 1], "listen")
+    asked = index_of { |c| c == [:notice, "say to the robot: #{Acceptance::Runner::SPOKEN_TEXT}"] }
+    assert cli_call?(@ops.calls[asked + 1], "listen")
     setup
     ["heard=(nothing)\n", "heard=こんにちは\n"].each do |out|
       @ops.cli_out["listen"] = out
       assert_stops "listen", /the robot heard/
     end
+  end
+
+  def test_a_check_with_nobody_there_to_speak_is_incomplete
+    @ops.tty = false
+    t = checked
+    assert_nil step(t.report, "listen")["ok"]
+    assert_equal "incomplete", t.report["verdict"]
+  end
+
+  def test_a_look_without_a_reply_stops_the_check
+    @ops.cli_out["look"] = "reply=(none)\n"
+    assert_stops "look", /no reply/
+    @ops.cli_out["look"] = [1, "error: link changed while the token was handed back\n"]
+    assert_stops "look", /link changed/
+  end
+
+  def test_the_reactions_are_asked_about_only_when_someone_touched_the_robot
+    @ops.cli_out["touch"] = [1, "[touch] listening (Ctrl-C to exit)...\n[touch] timed out\n"]
+    t = checked
+    assert_equal %w[servo subtitle audio distortion music photo], t.report["check"]["human"].keys
+    @ops.cli_out.delete("touch")
+    @ops.answers = %w[y n]
+    t.run_touch
+    assert_equal %w[y n], t.report["check"]["human"].values_at("head", "tap").map { |h| h["answer"] }
+    assert_equal "fail", t.report["verdict"]
   end
 
   def test_a_photo_that_is_not_the_whole_jpeg_or_a_slow_camera_stops_the_check
@@ -1081,7 +1125,9 @@ class AcceptanceTest < Test::Unit::TestCase
     later.run_touch
     listen = [:cli, ROOT, %w[touch listen --count 1 --timeout 30], {}, nil]
     assert_equal [[:notice, "touch the back of the head"], listen, [:cli, ROOT, %w[remote screen], {}, nil],
-                  [:notice, "touch the robot's screen, and stay silent"], listen, [:cli, ROOT, %w[status], {}, nil]], @ops.calls
+                  [:notice, "touch the robot's screen, and stay silent"], listen, [:cli, ROOT, %w[status], {}, nil],
+                  *Acceptance::Runner::REACTIONS.values.map { |_, q| [:prompt, q] }], @ops.calls.drop(2)
+    assert_equal [[:notice, "say to the robot: #{Acceptance::Runner::SPOKEN_TEXT}"], [:cli, ROOT, %w[listen], {}, nil]], @ops.calls.first(2)
     assert_equal [{ "name" => "touch listen", "ok" => true, "detail" => "touch zone=1 (back)" },
                   { "name" => "screen", "ok" => true, "detail" => "tap x=160 y=100" }], touch_steps(later.report)
     later.answer

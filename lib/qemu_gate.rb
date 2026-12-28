@@ -120,7 +120,9 @@ module QemuGate
     sections << <<~RUBY
       raise "a picture that stays the same moves" unless StackchanAot.motion("\\x40" * 1200, "\\x40" * 1200, 8) == 0
       puts "camera \#{StackchanCamera.report}"
+      raise "the microphone did not open" unless StackchanEar.open(0) && StackchanEar.start
       puts "ear \#{StackchanEar.report}"
+      StackchanEar.stop
     RUBY
     sections << <<~RUBY
       echo = StackchanAec.rehearse

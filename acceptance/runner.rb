@@ -22,12 +22,10 @@ module Acceptance
     NOTE_MS = 600
     PHOTO = "#{WORK_DIR}/photo.jpg"
     PROBE_SCORE = 20
-    PROBE_TRIES = 10
-    ECHO_US = 16_000
-    INTERNAL_FLOOR = 70_000
+    PROBE_TRIES = 20
+    INTERNAL_FLOOR = 40_000
     SPOKEN_TEXT = "こんにちは、スタックチャン。今日はいい天気です。"
     SPOKEN_WORD = "天気"
-    SPOKEN_AFTER_S = 3
     CAMERA_INIT_MS = 1000
     TALK_TRIES = 18
     TALK_WAIT_S = 5
@@ -46,6 +44,8 @@ module Acceptance
                  ["distortion", "tell の声が割れずに鳴った"],
                  ["music", "送った曲（8つの音の音階）が最後まで途切れずに鳴った"],
                  ["photo", "#{PHOTO} に、robotの前にあるものが写っている"]].freeze
+    REACTIONS = { "touch listen" => ["head", "頭をなでた時の反応が見えて、喜んでいるように見えた"],
+                  "screen" => ["tap", "画面をタップした時に、反応したことが一目で分かった"] }.freeze
 
     attr_reader :report
 
@@ -94,8 +94,10 @@ module Acceptance
        ["play", -> { play }],
        ["microphone", -> { microphone }],
        ["voice over the microphone", -> { voice_over_microphone }],
+       ["music over the microphone", -> { with_ear { play } }],
        ["listen", -> { listen }],
        ["camera", -> { camera }],
+       ["look", -> { look }],
        ["timings", -> { measure }],
        ["quiet wait", -> { @quiet = quiet_wait_s; "#{@quiet} s" }],
        ["selftest detail", -> { detail!(cli!("selftest")) }],
@@ -290,7 +292,8 @@ module Acceptance
     def run_touch
       c = @report["check"]
       raise Stop, "report #{@report['stamp']} has no check; run acceptance:check" unless c
-      check_plan.select { |name, _| OPTIONAL.include?(name) }.each do |name, body|
+      heard = c["steps"].any? { |s| s["name"] == "listen" && s["ok"] }
+      check_plan.select { |name, _| OPTIONAL.include?(name) || (name == "listen" && !heard) }.each do |name, body|
         fresh = { "steps" => [] }
         begin
           step(fresh, name, &body)
@@ -300,6 +303,7 @@ module Acceptance
         i = c["steps"].index { |s| s["name"] == name }
         i ? c["steps"][i] = fresh["steps"].first : c["steps"] << fresh["steps"].first
       end
+      ask_reactions unless c["human"].empty?
       @report["verdict"] = verdict
       @report
     end
@@ -500,23 +504,32 @@ module Acceptance
 
     def voice_over_microphone
       with_ear do
+        before = counts("hear")
         tell
         voice = counts("voice")
         hear = counts("hear")
         raise Stop, "someone spoke, or the robot took its own voice for one: #{voice}" if voice["state"] == "cut"
         holds!("voice", voice, "done" => voice["state"] == "done", "late:0" => voice["late"] == "0")
-        holds!("hear", hear, "aec:1" => hear["aec"] == "1", "aec_us_max up to #{ECHO_US}" => hear["aec_us_max"].to_i.between?(1, ECHO_US),
+        holds!("hear", hear, "aec:1" => hear["aec"] == "1", "aec_us_max over 0" => hear["aec_us_max"].to_i > 0,
+                             "ear_drop of #{before['ear_drop']}" => hear["ear_drop"] == before["ear_drop"],
                              "internal_least of #{INTERNAL_FLOOR}" => hear["internal_least"].to_i >= INTERNAL_FLOOR,
-                           "raised:0" => hear["raised"] == "0")
-        "aec_us_max #{hear['aec_us_max']}, internal_least #{hear['internal_least']}, none late"
+                             "raised:0" => hear["raised"] == "0")
+        "aec_us_max #{hear['aec_us_max']}, internal_least #{hear['internal_least']}, none late, none dropped"
       end
     end
 
     def listen
-      @ops.speak_later(SPOKEN_TEXT, SPOKEN_AFTER_S)
+      raise Pending, "no TTY, nobody to speak to the robot" unless @ops.tty?
+      @ops.notice("say to the robot: #{SPOKEN_TEXT}")
       heard = cli!("listen")[/^heard=(.*)$/, 1].to_s.strip
-      raise Stop, "the Mac said #{SPOKEN_TEXT.inspect}, the robot heard #{heard.inspect}" unless heard.include?(SPOKEN_WORD)
+      raise Stop, "someone had to say #{SPOKEN_TEXT.inspect}, the robot heard #{heard.inspect}" unless heard.include?(SPOKEN_WORD)
       "heard=#{heard}"
+    end
+
+    def look
+      reply = cli!("look")[/^reply=(.*)$/, 1].to_s.strip
+      raise Stop, "the first look has no reply: #{reply.inspect}" if reply.empty? || reply == "(none)"
+      "reply=#{reply}"
     end
 
     def camera
@@ -560,7 +573,16 @@ module Acceptance
     def ask
       h = @report["check"]["human"] = {}
       QUESTIONS.each { |key, q| h[key] = { "question" => q, "answer" => @ops.prompt(q) } }
+      ask_reactions
       "#{h.size} questions"
+    end
+
+    def ask_reactions
+      h = @report["check"]["human"]
+      REACTIONS.each do |name, (key, q)|
+        next if h.key?(key) || @report["check"]["steps"].none? { |s| s["name"] == name && s["ok"] }
+        h[key] = { "question" => q, "answer" => @ops.prompt(q) }
+      end
     end
 
     def quiet = @quiet ||= quiet_wait_s

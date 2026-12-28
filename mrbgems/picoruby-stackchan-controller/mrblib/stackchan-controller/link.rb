@@ -67,7 +67,7 @@ module StackChan
         @last_sent_at = now
         begin
           zones = @central.keepalive
-          zones.each { |zone| @touches.push(zone) } if zones
+          zones.each { |zone| @touches.push([zone, now]) } if zones
         rescue ConnectionError => e
           @log.call("keepalive #{e.class}: #{e.message}")
           lost!

@@ -26,6 +26,7 @@ module StackChan
       type every_entry = { ms: Integer, blk: ^(Session) -> void, last_at: Integer? }
 
       TICK_MS: Integer
+      TAP_FRESH_MS: Integer
       TOUCH_ZONE_NAMES: Hash[Integer, Symbol]
       FALLBACK_CHAT_PHRASE: String
       LISTEN_CAP: Integer
@@ -91,7 +92,7 @@ module StackChan
       def hold: [T] () { () -> T } -> T
       def dispatch_touches: () -> void
       def touched: (Integer zone) -> void
-      def tapped: (Integer x, Integer y) -> void
+      def tapped: (Integer x, Integer y, Integer at) -> void
       def heard: (touch_event event) -> void
       def run_every: () -> void
       def handler: (String what) { () -> void } -> void

@@ -85,6 +85,20 @@ class PhotoTest < Picotest::Test
     assert_equal ["だれかおるね"], StackchanVoice.said
   end
 
+  def test_look_waits_for_a_recogniser_that_takes_longer_than_the_robot_waits_for_a_word
+    slow = @voice
+    daemon = @daemon
+    slow.define_singleton_method(:see) do |jpeg|
+      128.times do
+        sleep_ms 250
+        daemon.tick
+      end
+      super(jpeg)
+    end
+    assert_equal "reply=だれかおるね", @daemon.act(:look, [])[:out]
+    assert_equal 1, @daemon.status[:connects]
+  end
+
   def test_look_with_nothing_to_recognise_says_so_to_the_model
     @voice.sight = nil
     @daemon.act(:look, [])

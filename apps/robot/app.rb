@@ -20,12 +20,14 @@ StackChan.robot do |bot|
   bot.face_index "0" => :neutral, "1" => :smile, "2" => :joy,
                  "3" => :surprised, "4" => :sad, "5" => :angry
 
-  bot.on_touch(:back)  { |r| r.face(:surprised); r.led(:both,  [0, 60, 0], flash: 300); r.say("わっ、びっくりした。") }
-  bot.on_touch(:right) { |r| r.face(:angry);     r.led(:right, [60, 0, 0], flash: 300); r.say("もう、おこるよ。") }
-  bot.on_touch(:left)  { |r| r.face(:sad);       r.led(:left,  [0, 0, 60], flash: 300); r.say("そこはさみしいな。") }
+  bot.on_touch(:back)  { |r| r.face(:joy);   r.led(:both,  [0, 60, 0],  flash: 300); r.say("なでてくれて、ありがとう。") }
+  bot.on_touch(:right) { |r| r.face(:smile); r.led(:right, [60, 30, 0], flash: 300); r.say("えへへ、うれしいな。") }
+  bot.on_touch(:left)  { |r| r.face(:joy);   r.led(:left,  [60, 0, 30], flash: 300); r.say("もっと、なでてほしいな。") }
 
-  bot.on_tap(x: 80..240, y: 70..130) { |r, _x, _y| r.blink(300) }
-  bot.on_tap { |r, _x, _y| r.face(:smile) }
+  bot.on_tap do |r, _x, _y|
+    r.face(:surprised, back_to: :joy, after: 600)
+    r.led(:both, [60, 60, 0], flash: 600)
+  end
 
   bot.on_motion { |r, x, _amount| r.turn(x * 30 / 100, time: 300) }
 

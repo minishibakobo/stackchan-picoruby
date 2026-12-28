@@ -93,7 +93,7 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      (head touch), picoruby-ft6336 (touch panel), picoruby-es7210
                      (microphone codec), picoruby-aw88298 (amp),
                      picoruby-stackchan_logic (what the ear, stream and camera
-                     tasks decide: Ruby that spinel compiles, called on core 1),
+                     tasks decide: Ruby that spinel compiles, called on both cores),
                      picoruby-stackchan-sound (I2S both ways, the voice, the
                      stream, the echo canceller), picoruby-stackchan-camera
                      (the camera task) and picoruby-stackchan-board (the task
@@ -481,12 +481,16 @@ link is idle). Per zone:
 
 | Zone | Face | LED |
 |---|---|---|
-| 0 | Surprised | both halves, green (300ms pulse) |
-| 1 | Angry | right half, red (300ms pulse) |
-| 2 | Sad | left half, blue (300ms pulse) |
+| 0 (back) | Joy | both halves, green (300ms pulse) |
+| 1 (right) | Smile | right half, orange (300ms pulse) |
+| 2 (left) | Joy | left half, pink (300ms pulse) |
+
+A tap anywhere on the screen opens the robot's mouth and lights both halves
+yellow for 0.6 s; then the robot looks joyful.
 
 The robot queues each touch and the controller collects the queue with its
-keepalive, about once a second, so `touch listen` is the
+keepalive, about once a second. A touch nobody collects within 3 s is
+forgotten, and a tap older than that when the Mac or the iPhone gets to it starts nothing. So `touch listen` is the
 right verb when you want a CLI side-effect (printing events) on top of the
 on-device visual feedback. It prints `touch zone=N (back|right|left)` per head
 touch and `tap x=X y=Y` per touch of the screen, exits 0 after `--count` taps, and exits 1 on `--timeout` seconds or when
@@ -599,20 +603,23 @@ on, a blue dot is on the screen and one LED is blue; while the camera is on, a r
 dot and a red LED. Sound and pictures stay in the robot's RAM and are wiped when the
 microphone or the camera stops.
 
-**Microphone.** `hear_open` starts the ES7210. A task on core 1 takes the microphone
-and the samples the speaker really played, both numbered by DMA block, brings them to
+**Microphone.** `hear_open` starts the ES7210. A task on core 0, ahead of the VM and
+behind the radio, takes the microphone and the samples the speaker really played, both numbered by DMA block, brings them to
 16 kHz, takes the robot's own sound out with esp-sr's echo canceller, and keeps
 8 kHz 4-bit ADPCM in blocks of 32 ms, about 8 seconds of them. `hear_read` hands them
 over, 15 blocks at most. Each block says whether it holds speech. When someone speaks
 over the robot, the robot turns its own sound down after about 0.15 s and stops it
-after about 0.4 s; `remote voice` and `remote stream` then answer `cut`.
+after about 0.4 s; `remote voice` and `remote stream` then answer `cut`. What the
+canceller leaves of the robot's own sound is no speech: the robot takes a block that still
+follows the played samples for its own, and learns, from the first half second of sound
+after the microphone opens, how loud the rest is.
 The microphone stops when the link drops or nobody reads for a minute.
 
 `bot.hear aec: 1, barge: 1, delay: N` in `apps/robot/app.rb` sets the canceller, the
 interruption and the delay between speaker and microphone in 16 kHz samples.
 `stackchan remote hear_set NAME VALUE` changes one of `aec`, `barge`, `delay`, `leak`,
 `over_noise` and `over_echo` until the next boot, `remote hear_probe` plays half a
-second of noise and measures the delay, `remote hear_record SAMPLES` and `hear_tape`
+second of noise and measures the delay in a few seconds, `remote hear_record SAMPLES` and `hear_tape`
 keep and hand over the raw microphone and speaker sound, and `remote hear` answers the
 counts.
 
@@ -673,7 +680,7 @@ and build_configs each time.
 | [minishibakobo/picoruby-vision](https://github.com/minishibakobo/picoruby-vision) | Apple Vision faces and text, from the iPhone's front camera and from the robot's photos | `build_config/darwin-stackchan-pc.rb`, sha in `acceptance/lock.yml`; `bin/picorake vendor:vision:setup` for iOS |
 | [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Compiles the AOT kernels and picoruby-stackchan_logic into gems | `aot/spinel-mrbgem.pin` (`bin/picorake aot:setup`) |
 | [matz/spinel](https://github.com/matz/spinel) | Ruby-to-C compiler behind the AOT kernels | spinel-mrbgem's `spinel.pin` |
-| [minishibakobo/picoruby-multicore](https://github.com/minishibakobo/picoruby-multicore) | The ear, voice and camera tasks on core 1, and the lock between them | `aot/multicore.pin`, sha in `acceptance/lock.yml` |
+| [minishibakobo/picoruby-multicore](https://github.com/minishibakobo/picoruby-multicore) | The ear task on core 0, the voice and camera tasks on core 1, and the lock between them | `aot/multicore.pin`, sha in `acceptance/lock.yml` |
 | [minishibakobo/picoruby-msgpack](https://github.com/minishibakobo/picoruby-msgpack) | picoruby-multicore's dependency | picoruby-multicore's `mrbgem.rake`, sha in `acceptance/lock.yml` |
 | [minishibakobo/c-mrbgem](https://github.com/minishibakobo/c-mrbgem) | Wraps the two C and C++ libraries of the robot's voice as a gem | `aot/c-mrbgem.pin`, sha in `acceptance/lock.yml` |
 | [kyoro/kana-c-mini](https://github.com/kyoro/kana-c-mini) | Japanese text to kana, for the robot's voice | `mrbgems/picoruby-stackchan-sound/engine/mrbgem.rake` |

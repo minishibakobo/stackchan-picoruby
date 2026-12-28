@@ -194,6 +194,18 @@ class ConversationTest < Picotest::Test
     assert_equal 1, StackchanStream.played.size
   end
 
+  def test_a_tap_from_before_the_last_command_ended_starts_no_conversation
+    @ear.hears(utterance)
+    link = @daemon.instance_variable_get(:@link)
+    @daemon.act(:face, ["joy"])
+    link.touches.push([[10, 20], FakeClock.now])
+    FakeClock.sleep(3_001)
+    @daemon.tick
+    assert_equal [], @voice.asked
+    assert_equal "10,20", @daemon.session.state[:last_tap]
+    assert_equal({ tap: [10, 20] }, @daemon.poll_touch)
+  end
+
   def test_a_tap_starts_a_conversation
     @ear.hears(utterance)
     @daemon.act(:face, ["joy"])

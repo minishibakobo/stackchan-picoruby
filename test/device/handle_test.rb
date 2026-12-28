@@ -37,6 +37,31 @@ class HandleTest < Picotest::Test
     assert_equal :closed, @disp.current_face.eyes
   end
 
+  def passing(ms)
+    ticker = StackChan::Robot::Ticker.new(display: @display, led: @led, touch: nil, dispatcher: @disp,
+                                          remote: StackChan::Robot::Remote.new(@disp))
+    ticker.tick(1000)
+    assert_equal true, @r.face(:surprised, back_to: :joy, after: ms)
+    ticker
+  end
+
+  def test_a_passing_face_gives_way_to_the_next_one
+    ticker = passing(600)
+    ticker.tick(1599)
+    assert_equal :open, @disp.current_face.mouth
+    ticker.tick(1600)
+    assert_equal 18, @disp.current_face.mouth
+  end
+
+  def test_a_face_asked_for_meanwhile_stays
+    ticker = passing(600)
+    @r.face(:sad)
+    ticker.tick(1600)
+    assert_equal(-8, @disp.current_face.mouth)
+    ticker.tick(5000)
+    assert_equal(-8, @disp.current_face.mouth)
+  end
+
   def test_led_without_flash_animates_the_side_in_the_mode
     @r.led(:right, [1, 2, 3], mode: :blink)
     assert_equal [[:animate_side, [:right, 1, 2, 3, :blink]]], @led.calls
@@ -112,7 +137,7 @@ class HandleTest < Picotest::Test
 
   def test_blink_reopens_after_closed_ms_on_the_ticker
     ticker = StackChan::Robot::Ticker.new(display: @display, led: @led, touch: nil, dispatcher: @disp,
-                                          remote: nil)
+                                          remote: StackChan::Robot::Remote.new(@disp))
     @disp.show_face(:neutral)
     ticker.tick(1000)
     @r.blink(200)

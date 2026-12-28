@@ -12,7 +12,7 @@
 #define LINE STACKCHAN_EAR_LINE_FRAMES
 
 static int16_t out48[LINE], in48[LINE], late48[1 << 14];
-static bool ducked, locked;
+static bool ducked, locked, shut_midway;
 static int filled, lag48, sounding, ducks, releases, cuts, aec_runs, aec_opens;
 static uint32_t line_at;
 static int64_t now_us;
@@ -22,7 +22,7 @@ void *stackchan_ear_port_alloc(size_t bytes, bool internal) { (void)internal; re
 bool stackchan_ear_port_sounding(void) { return sounding; }
 void stackchan_ear_port_duck(int on) { *(on ? &ducks : &releases) += 1; ducked = on; }
 void stackchan_ear_port_cut(void) { cuts++; sounding = 0; }
-void stackchan_ear_port_sleep_ms(int ms) { if (locked) exit(8); now_us += ms * 1000; }
+void stackchan_ear_port_sleep_ms(int ms) { if (locked) exit(8); now_us += ms * 1000; if (shut_midway && ms == 1) stackchan_ear_stop(); }
 void MULTICORE_lock(multicore_lock_t *lock) { (void)lock; if (locked) exit(9); locked = true; }
 void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; locked = false; }
 int64_t stackchan_ear_port_now_us(void) { return now_us += 7; }
@@ -120,5 +120,6 @@ main(int argc, char **argv)
 {
   if (!strcmp(argv[1], "listen")) return listen(argc, argv);
   lag48 = atoi(argv[2]);
+  shut_midway = argc > 3;
   return probe();
 }

@@ -16,6 +16,7 @@
 #define NOISE_SAMPLES 128
 #define PROBE_NOISE   12000
 #define PROBE_WAIT_MS 2000
+#define COMPARE_STEPS 16
 
 typedef struct {
   int16_t mic[FRAMES], reference[FRAMES], voice[FRAMES], half[STACKCHAN_EAR_BLOCK_SAMPLES];
@@ -65,7 +66,10 @@ stackchan_ear_chunk(const int16_t *mic, const int16_t *reference)
   cancel_echo(turn & AEC);
   stackchan_resample(&half_down, frames->voice, FRAMES, frames->half);
   const bool sounding = stackchan_ear_port_sounding();
-  STACKCHAN_ASK(frames->voice, ear_after(sounding));
+  bool doubtful = false;
+  STACKCHAN_ASK(frames->voice, ear_listen(sounding, &doubtful));
+  for (int step = 0; doubtful && step < COMPARE_STEPS; step++) STACKCHAN_ASK(NULL, ear_compare(step, &doubtful));
+  STACKCHAN_ASK(NULL, ear_after(sounding));
 }
 
 bool
@@ -138,7 +142,9 @@ find_delay(void)
 {
   for (int lag = 0; lag <= STACKCHAN_EAR_LONGEST_DELAY; lag++) {
     STACKCHAN_ASK(NULL, probe_lag(lag));
-    if (lag % 64 == 63) stackchan_ear_port_sleep_ms(1);
+    if (lag % 64 != 63) continue;
+    if (!stackchan_ear_listening()) break;
+    stackchan_ear_port_sleep_ms(1);
   }
   STACKCHAN_ASK(NULL, probe_score());
 }

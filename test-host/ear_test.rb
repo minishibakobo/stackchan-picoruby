@@ -3,6 +3,7 @@ require 'open3'
 require 'tmpdir'
 require_relative 'logic_library'
 require_relative '../mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/adpcm'
+require_relative '../mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/hearing'
 
 class EarTest < Test::Unit::TestCase
   ROOT = File.expand_path('..', __dir__)
@@ -84,6 +85,19 @@ class EarTest < Test::Unit::TestCase
     assert_equal [3], flags[32, 8].uniq
   end
 
+  def test_the_first_thing_heard_in_a_noisy_room_is_the_person_and_not_the_room
+    [200, 400].each do |room|
+      spoken = noise(140, peak: room)
+      voice = noise(40, peak: 6000)
+      (60 * LINE...100 * LINE).each { |i| spoken[i] = voice[i - 60 * LINE] }
+      hearing = StackChan::Controller::Hearing.new
+      blocks, = listen(spoken)
+      ended = blocks.index { |block| hearing.feed(block.to_s); hearing.done? }
+      assert_in_delta 122, ended, 3, "room of #{room}"
+      assert_in_delta 12 + 40 + 22, hearing.take.bytesize / BLOCK, 3
+    end
+  end
+
   def test_the_echo_goes_when_the_delay_is_right
     wave = noise(60)
     lag = 300
@@ -116,18 +130,52 @@ class EarTest < Test::Unit::TestCase
     assert_match(/ducks:[1-9]\d*,cut_calls:1/, on)
   end
 
+  MELODY = [523, 587, 659, 698, 784, 880, 988, 1047].freeze
+
+  def melody(peak: 1000)
+    MELODY.flat_map { |hz| Array.new(28_800) { |i| (peak * Math.sin(2 * Math::PI * hz * i / 48_000)).round } }
+  end
+
+  def through_the_air(wave, times:, lag: 18)
+    late = [0] * (lag * 3) + wave
+    wave.each_index.map { |i| (late[i] * times).round.clamp(-32_768, 32_767) }
+  end
+
+  def test_a_melody_the_canceller_leaves_in_the_microphone_does_not_stop_itself
+    wave = melody
+    [0.5, 2, 8].each do |times|
+      _, err = listen(through_the_air(wave, times: times), reference: wave, sounding: true, barge: 1)
+      assert_match(/ducks:0,cut_calls:0/, err)
+    end
+  end
+
+  def test_someone_who_speaks_over_a_melody_stops_it
+    wave = melody
+    voice = noise(150, peak: 6000)
+    mic = through_the_air(wave, times: 0.5).each_with_index.map { |s, i| i < 60 * LINE ? s : (s + voice[i]).clamp(-32_768, 32_767) }
+    _, err = listen(mic, reference: wave, sounding: true, barge: 1)
+    assert_match(/cut_calls:1/, err)
+  end
+
   def test_the_probe_finds_the_delay_of_the_air
     [0, 41, 333, 900].each do |lag|
       out, status = Open3.capture2(self.class.bin, 'probe', (lag * 3).to_s)
       assert status.success?, status.to_s
       assert_in_delta lag, out[/delay:(\d+)/, 1].to_i, 1
       assert_operator out[/probe:(\d+)/, 1].to_i, :>, 90
+      assert_match(/raised:0$/, out)
     end
   end
 
   def test_the_probe_keeps_the_delay_when_it_hears_nothing_of_itself
     out, = Open3.capture2(self.class.bin, 'probe', (3000 * 3).to_s)
     assert_match(/delay:0,probe:\d,/, out)
+  end
+
+  def test_a_probe_whose_microphone_is_shut_midway_raises_nothing_and_keeps_the_delay
+    out, status = Open3.capture2(self.class.bin, 'probe', '54', '1')
+    assert status.success?, status.to_s
+    assert_match(/\Aoff,.*delay:0,probe:-1,.*raised:0$/, out)
   end
 
   def test_an_unknown_setting_or_a_value_out_of_range_is_refused

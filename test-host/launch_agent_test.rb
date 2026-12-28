@@ -20,14 +20,14 @@ class LaunchAgentTest < Test::Unit::TestCase
     assert_equal "com.bash0c7.stackchan-daemon", job["Label"]
     assert_equal ["#{VM_APP}/Contents/MacOS/picoruby",
                   "#{ROOT}/pc/stackchan-pico/app/boot_daemon.rb",
-                  ROOT, "8787", "StackChan", LOGDIR], job["ProgramArguments"]
+                  ROOT, "8787", "StackChan", LOGDIR, "#{VM_APP}/Contents/MacOS/picoruby"], job["ProgramArguments"]
     assert_equal "#{LOGDIR}/daemon.log", job["StandardOutPath"]
     assert_equal "#{LOGDIR}/daemon.log", job["StandardErrorPath"]
   end
 
   def test_fake_ble_daemon_passes_fake_instead_of_a_prefix
     job = daemon(ble_fake: true)
-    assert_equal [ROOT, "8787", "fake", LOGDIR], job["ProgramArguments"][2..]
+    assert_equal [ROOT, "8787", "fake", LOGDIR], job["ProgramArguments"][2..5]
   end
 
   def test_the_job_runs_at_load_and_restarts_only_on_failure

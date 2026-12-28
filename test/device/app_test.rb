@@ -117,7 +117,7 @@ class AppTest < Picotest::Test
       @wiring.ticker.tick(now += 1000)
       StackchanVoice.state = StackchanVoice::DONE
     end
-    assert_equal ["わっ、びっくりした。", "もう、おこるよ。", "そこはさみしいな。"], StackchanVoice.said
+    assert_equal ["なでてくれて、ありがとう。", "えへへ、うれしいな。", "もっと、なでてほしいな。"], StackchanVoice.said
   end
 
   def test_a_touch_while_the_robot_speaks_is_still_shown
@@ -129,28 +129,17 @@ class AppTest < Picotest::Test
     assert_equal [0, 1], @wiring.remote.touches
   end
 
-  def test_back_touch_draws_surprised_and_flashes_both_green
-    @touch.next_zone = 0
-    @wiring.ticker.tick(0)
-    assert_face_drawn_first(:surprised)
-    assert_equal [[:both, 0, 60, 0, 300]], flashes
-    assert_equal [0], @wiring.remote.touches
-  end
-
-  def test_right_touch_draws_angry_and_flashes_right_red
-    @touch.next_zone = 1
-    @wiring.ticker.tick(0)
-    assert_face_drawn_first(:angry)
-    assert_equal [[:right, 60, 0, 0, 300]], flashes
-    assert_equal [1], @wiring.remote.touches
-  end
-
-  def test_left_touch_draws_sad_and_flashes_left_blue
-    @touch.next_zone = 2
-    @wiring.ticker.tick(0)
-    assert_face_drawn_first(:sad)
-    assert_equal [[:left, 0, 0, 60, 300]], flashes
-    assert_equal [2], @wiring.remote.touches
+  def test_each_touch_of_the_head_draws_a_glad_face_and_a_warm_light
+    now = 0
+    [[0, :joy, [:both, 0, 60, 0, 300]], [1, :smile, [:right, 60, 30, 0, 300]], [2, :joy, [:left, 60, 0, 30, 300]]].each do |zone, face, light|
+      @display.calls.clear
+      @touch.next_zone = zone
+      @wiring.ticker.tick(now += 1000)
+      StackchanVoice.state = StackchanVoice::DONE
+      assert_face_drawn_first(face)
+      assert_equal light, flashes.last
+      assert_equal [zone], @wiring.remote.touches
+    end
   end
 
   def awake
@@ -159,23 +148,23 @@ class AppTest < Picotest::Test
     FaceGoldenHash::FACE_CASES[:neutral]
   end
 
-  def test_a_tap_on_the_eyes_closes_them_for_300_ms
-    neutral = awake
-    @panel.next_zone = [110, 100]
-    @wiring.ticker.tick(0)
-    assert_equal dump_of { |d| neutral.redraw_eyes_closed(d) }, FaceGoldenHash.canonical_dump(@display.calls)
-    @display.calls.clear
-    @wiring.ticker.tick(299)
-    assert_equal [], @display.calls
-    @wiring.ticker.tick(300)
-    assert_equal dump_of { |d| neutral.redraw_eyes_open(d) }, FaceGoldenHash.canonical_dump(@display.calls)
-  end
-
-  def test_a_tap_beside_the_eyes_draws_smile_and_reaches_the_controller
-    @panel.next_zone = [20, 220]
-    @wiring.ticker.tick(0)
-    assert_face_drawn(:smile)
-    assert_equal [[20, 220]], @wiring.remote.touches
+  def test_a_tap_anywhere_opens_the_mouth_and_lights_the_leds_whatever_the_face_was
+    now = 0
+    [[160, 100], [20, 220]].each do |place|
+      [:smile, :joy, :closed].each do |before|
+        @wiring.dispatcher.show_face(before)
+        @display.calls.clear
+        @panel.next_zone = place
+        @wiring.ticker.tick(now += 1000)
+        assert_face_drawn_first(:surprised)
+        assert_equal [:both, 60, 60, 0, 600], flashes.last
+        assert_equal [place], @wiring.remote.touches
+        @wiring.ticker.tick(now += 599)
+        assert_equal :open, @wiring.dispatcher.current_face.mouth
+        @wiring.ticker.tick(now += 1)
+        assert_equal FaceGoldenHash::FACE_CASES[:joy].mouth, @wiring.dispatcher.current_face.mouth
+      end
+    end
     assert_equal [], StackchanVoice.said
   end
 

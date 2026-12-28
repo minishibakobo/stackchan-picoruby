@@ -28,7 +28,7 @@ module StackChan
       @hold: Integer?
       @log: ^(String) -> void
       @state: link_state
-      @touches: Array[touch]
+      @touches: Array[[touch, Integer]]
       @connects: Integer
       @releases: Integer
       @last_connect_ms: Integer?
@@ -37,7 +37,7 @@ module StackChan
       @on_lost: (^() -> void)?
 
       attr_reader state: link_state
-      attr_reader touches: Array[touch]
+      attr_reader touches: Array[[touch, Integer]]
       attr_accessor on_lost: (^() -> void)?
 
       def initialize: (

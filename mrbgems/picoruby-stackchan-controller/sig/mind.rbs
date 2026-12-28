@@ -22,6 +22,7 @@ module StackChan
       attr_reader last_choice: Hash[String, String]?
 
       def self.situation: (untyped ctx) -> String
+      def self.sight: (String path) -> String?
 
       def initialize: (?timeout_ms: Integer, ?correct_timeout_ms: Integer, ?session: _Session?, ?body: bool) -> void
       def see: (String jpeg) -> String?
