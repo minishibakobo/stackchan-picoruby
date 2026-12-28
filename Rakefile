@@ -387,7 +387,12 @@ namespace :acceptance do
     tool "acceptance", "acceptance:darwin"
   end
 
-  desc "Listen for one head touch on the robot as it stands and record it in the check of STAMP= or the latest report"
+  desc "Measure the echo canceller with its filter at 4, 3 and 2: its time, what it leaves, how often the robot stops itself (~3 min, a quiet room, after a check). STAMP= or the latest report"
+  task :filters do
+    tool "acceptance", "acceptance:filters"
+  end
+
+  desc "Ask again for the touches and the voice nobody gave the check: head, screen, corners, interruption. STAMP= or the latest report"
   task :touch do
     tool "acceptance", "acceptance:touch"
   end
