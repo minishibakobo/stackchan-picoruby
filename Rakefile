@@ -100,6 +100,16 @@ task :test => ["rigor:setup", "picotest:ensure_vm"] do
 end
 
 namespace :test do
+  desc "While developing: run the checks of `test` that read a file changed since they last passed here (all of them for a file no check is known to read). QEMU=1 adds r2p2:qemu_check. Before a merge, run `test`"
+  task :changed => ["rigor:setup", "picotest:ensure_vm"] do
+    tool "test", "test:changed"
+  end
+
+  desc "Watch every check with strace and fail on a file it reads that lib/test_inputs.rb does not say (Linux)"
+  task :inputs => ["rigor:setup", "picotest:ensure_vm"] do
+    tool "test", "test:inputs"
+  end
+
   desc "Run the CRuby tests (test-host/*_test.rb)"
   task :host do
     tool "test", "test:host"

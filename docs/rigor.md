@@ -20,6 +20,7 @@ helper does this.
 | Task | Does |
 |---|---|
 | `bin/picorake rigor:check` | Fail on any diagnostic not in `rigor.baseline.json`. `bin/picorake test` runs it. Aborts first if any `signature_paths` entry resolves to nothing — `rigor diff` prints only the diff, so without that check a tree that skipped `bin/picorake vendor:setup` analyses every picoruby type as Dynamic and still reports 0 new. |
+| `bin/picorake test:changed` | Makes the same comparison from `rigor check --incremental`, which analyses again only the changed files and those that depend on them. `rigor check --verify-incremental --verify-incremental-edits=N` compares that with a full run (about 9 minutes for N=8); do it when `RIGOR_COMMIT` moves. |
 | `bin/picorake rigor:all` | Print every current diagnostic, snapshot or not. |
 | `bin/picorake rigor:snapshot` | Rewrite `rigor.baseline.json` from the current diagnostics. |
 | `bin/picorake rigor:setup` | Install the tool gemset. Idempotent; the other tasks depend on it. |
