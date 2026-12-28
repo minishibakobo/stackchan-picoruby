@@ -8,8 +8,8 @@
 # after the build; a mismatch stops the run. Change a line here to try
 # something else.
 firmware:
-  R2P2-ESP32: b76165c9a7f35953193d2ea9b1b9997ac959d502           # claude/sleepy-hamilton-7z5dp1
-  picoruby: 8ad6e539c97679c5a1268bfb7aa876cef1ff174a             # claude/sleepy-hamilton-7z5dp1
+  R2P2-ESP32: 9426091f199be159ff3a00c039b4af31a95d2a63           # stackchan-picoruby
+  picoruby: bfec6a5d31270affe686abc2bfb436bec7cad793             # stackchan-picoruby
   repos:                                                         # build/repos/esp32-picoruby/<name>
     picoruby-ili9342: 24931a4a2a78c4745f288e3991148bf4c0b9c3d7    # claude/latest-deps
     picoruby-py32-io-expander: 8f8b3d3d9aab03ca4dac2b78004b36a0459366c9   # main
@@ -40,7 +40,7 @@ firmware:
 # verdict does not need it.
 darwin:
   R2P2-darwin: 772f682ca724aa9111e001ad9d9bdc67a323bc69             # claude/stackchan-4.1.0
-  picoruby: 8ad6e539c97679c5a1268bfb7aa876cef1ff174a                # claude/sleepy-hamilton-7z5dp1, vendor/R2P2-darwin/vendor/picoruby
+  picoruby: bfec6a5d31270affe686abc2bfb436bec7cad793                # stackchan-picoruby, vendor/R2P2-darwin/vendor/picoruby
   repos:                                                            # vendor/R2P2-darwin/build/repos/host/<name>
     picoruby-foundation-model: 1835a4cfefdb14c0ddbae10f8b888a058d487318   # main
     picoruby-vision: 4ba0de4a7a84feac5df26266b6ac1e2ade307ad9             # main

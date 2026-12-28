@@ -198,7 +198,7 @@ class QemuGateTest < Test::Unit::TestCase
     source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
     check = source[/^deepest = .*(?=^puts "QEMU_PROBE_OK")/m]
     run = lambda do |*marks|
-      Module.new.module_eval("def self.puts(*) = nil\nMachine = Object.new\nMARKS = #{marks.inspect}\ndef Machine.stack_high_water_mark = MARKS.size > 1 ? MARKS.shift : MARKS[0]\n#{check}")
+      Module.new.module_eval("def self.puts(*) = nil\nStackchanBoard = Object.new\nMARKS = #{marks.inspect}\ndef StackchanBoard.stack_free = MARKS.size > 1 ? MARKS.shift : MARKS[0]\n#{check}")
     end
     run.call(3748, 3748)
     assert_raise(RuntimeError) { run.call(3748, 3396) }

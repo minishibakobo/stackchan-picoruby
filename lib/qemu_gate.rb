@@ -128,13 +128,13 @@ module QemuGate
       raise "no echo canceller: \#{echo}" unless echo.start_with?("internal:")
     RUBY
     sections << <<~RUBY
-      deepest = Machine.stack_high_water_mark
+      deepest = StackchanBoard.stack_free
       late = 2_147_483_647
       3000.times do |i|
         late += 1000
         raise "wrong" unless late / 1000 - 2_147_483 == i + 1
       end
-      deeper = deepest - Machine.stack_high_water_mark
+      deeper = deepest - StackchanBoard.stack_free
       puts "bigint stack \#{deeper} of \#{deepest}"
       raise "an Integer past 32 bits takes \#{deeper} bytes of stack" if deeper > 128
     RUBY

@@ -62,7 +62,7 @@ module StackChan
       end
 
       def disconnect_central
-        disconnect
+        StackchanBoard.drop_central
       end
 
       def send_notification(handle, frame)

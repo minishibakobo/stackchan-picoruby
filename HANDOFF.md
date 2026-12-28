@@ -21,8 +21,8 @@ branches of their own:
 
 | Tree | Repository | Branch the build takes, and what it adds |
 |---|---|---|
-| R2P2-ESP32 | bash0C7/R2P2-ESP32 | `claude/sleepy-hamilton-7z5dp1`: upstream master + the external build config and component directories, the stack high-water mark, the I2S link, the CoreS3 board files, the partition table |
-| picoruby | bash0C7/picoruby | `claude/sleepy-hamilton-7z5dp1`, for the firmware and the Apple builds: upstream master + a BLE peripheral that drops its link by the CONNECT handle and reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, picoruby-i2s, the DRb accept-loop fix, the `blink_led` guard |
+| R2P2-ESP32 | bash0C7/R2P2-ESP32 | `stackchan-picoruby`: upstream master + what is worth sending upstream one day (the external build config and component directories, `flash_storage` at the partition table's offset), and on top the submodule pointer to the picoruby branch below |
+| picoruby | bash0C7/picoruby | `stackchan-picoruby`, for the firmware and the Apple builds: upstream master + what is worth sending upstream one day (a BLE peripheral reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, the DRb accept-loop fix, the `blink_led` guard) |
 | R2P2-darwin | minishibakobo/R2P2-darwin | `claude/stackchan-4.1.0`: main + `SO_NOSIGPIPE` at listen, `BLE_peripheral_disconnect`, hal-task-darwin, an arm64_32 recompile that leaves hal-ble-darwin's Swift build alone, the `mruby-compiler/vendor/prism` include path |
 | picoruby-ili9342 | minishibakobo/picoruby-ili9342 | `claude/latest-deps` |
 | spinel-mrbgem | minishibakobo/spinel-mrbgem | `claude/sleepy-hamilton-7z5dp1`: `claude/gracious-ritchie-uu8rgt` (the typed entry contract) on spinel 2026.12.22.1 |
