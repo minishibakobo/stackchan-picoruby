@@ -9,32 +9,31 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 
 ## Now
 
-Everything is on `main`. What a machine without the robot can check passes on Linux and on the
-Mac: `bin/picorake test` and `bin/picorake r2p2:qemu_check`. The signed iPhone app builds. The
-robot and the Mac's daemon run it, with the problems of #56; the iPhone has not run it.
+Everything is on `main`, here and in the libraries. What a machine without the robot can check
+passes on the Mac: `bin/picorake test`, `bin/picorake r2p2:qemu_check` and the Mac VM, and the
+iPhone and Watch apps link for a device. The robot has not run this tree.
 
 It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
-spinel 2026.12.22.1, prism 2.1.0 (the one picoruby vendors) and rigor at a commit after
-0.5.1 (`docs/rigor.md`). Everything runs on the CRuby 4.1.0 of `.ruby-version`, and the
-PicoRuby builds on its ZJIT (`tools/picoruby_build.sh`). The dependencies' work stays on
-branches of their own:
+matz/spinel at spinel-mrbgem's `spinel.pin`, prism 2.1.0 (the one picoruby vendors) and rigor
+at a commit after 0.5.1 (`docs/rigor.md`). Everything runs on the CRuby 4.1.0 of `.ruby-version`, and the
+PicoRuby builds on its ZJIT (`tools/picoruby_build.sh`).
 
-| Tree | Repository | Branch the build takes, and what it adds |
-|---|---|---|
-| R2P2-ESP32 | bash0C7/R2P2-ESP32 | `stackchan-picoruby`: upstream master + what is worth sending upstream one day (the external build config and component directories, `flash_storage` at the partition table's offset), and on top the submodule pointer to the picoruby branch below |
-| picoruby | bash0C7/picoruby | `stackchan-picoruby`, for the firmware and the Apple builds: upstream master + what is worth sending upstream one day (a BLE peripheral reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, the DRb accept-loop fix, the `blink_led` guard) |
-| R2P2-darwin | minishibakobo/R2P2-darwin | `claude/stackchan-4.1.0`: main + `SO_NOSIGPIPE` at listen, `BLE_peripheral_disconnect`, hal-task-darwin, an arm64_32 recompile that leaves hal-ble-darwin's Swift build alone, the `mruby-compiler/vendor/prism` include path |
-| picoruby-ili9342 | minishibakobo/picoruby-ili9342 | `claude/latest-deps` |
-| spinel-mrbgem | minishibakobo/spinel-mrbgem | `claude/sleepy-hamilton-7z5dp1`: `claude/gracious-ritchie-uu8rgt` (the typed entry contract) on spinel 2026.12.22.1 |
-| c-mrbgem | minishibakobo/c-mrbgem | `claude/sleepy-hamilton-7z5dp1`, the same commit as `claude/gracious-ritchie-uu8rgt` |
-| picoruby-multicore | minishibakobo/picoruby-multicore | `claude/sleepy-hamilton-7z5dp1`: `claude/gracious-ritchie-uu8rgt` with that spinel-mrbgem |
+The libraries (R2P2-darwin, spinel-mrbgem, c-mrbgem, picoruby-multicore, ili9342, py32-io-expander,
+scservo, msgpack, foundation-model, vision) are at their `main`. Two forks have one branch for
+this repo each, `stackchan-picoruby`, a straight line on upstream's master:
 
-py32-io-expander, scservo, msgpack, foundation-model and vision are at their `main`.
+| Fork | What the branch adds |
+|---|---|
+| bash0C7/R2P2-ESP32 | the external build config and component directories, `flash_storage` at the partition table's offset, and on top the submodule pointer to the picoruby branch |
+| bash0C7/picoruby | a BLE peripheral reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, the DRb accept-loop fix, the `blink_led` guard |
+
+What is about StackChan or its board is in this repo. Nothing goes to upstream without the
+owner's word.
 
 esp-sr is the 3.0.0 release and dl_fft 0.6.0, the version that release names; a newer
 dl_fft would be the first thing to suspect in a canceller that QEMU cannot run.
 
-The robot carries the firmware and the app of 627969b, whose deploy part is in
+The robot and the Mac's daemon carry 627969b, whose deploy part is in
 `acceptance/results/20261228-092058.md`; `acceptance:check` has not run on it. The app on
 the iPhone 16e still makes its own voice for Speak, so this tree's build has to be
 installed. The watchOS app is on no device. The CoreS3 is on `/dev/cu.usbmodem1101`;
@@ -51,8 +50,9 @@ without BLE and without camera frames.
 no words, the first `look` fails, a tap shows no answer, the head touches answer unkindly, and
 steps of `acceptance:check` do not fit the robot.
 
-1. Fix #56 off the robot, a failing test first.
-2. `/stackchan-device-acceptance`: deploy, check, darwin. What it does is in its `SKILL.md`; what
+1. Fix #56 off the robot, a failing test first. It says which items a cloud session can check, and
+   has what the Mac measured.
+2. Back on the Mac, `/stackchan-device-acceptance`: deploy, check, darwin. What it does is in its `SKILL.md`; what
    it does not check yet is in #56.
 
 ### After the robot passes: is the sound a library?
@@ -73,12 +73,3 @@ canceller's result and turns the output down, so it leans on both sides of the l
 `picoruby-stackchan_logic` holds the ear, the stream and the camera in one instance under
 one lock, and a cut through it costs about 18 KB of PSRAM and a second lock. A second user,
 such as a Wi-Fi speaker at a higher rate, would show which settings the interface needs.
-
-## The repositories beside this one
-
-Work for the Mac: `rake examples:macos:mruby` and `:mrubyc` in picoruby-multicore, the
-README line of c-mrbgem on what they show, and the merge of spinel-mrbgem, c-mrbgem and
-picoruby-multicore into their `main`, in that order and without squashing, since each
-pins a commit of the one before. spinel-mrbgem waits for a spinel release that holds
-matz/spinel#17692: with 2026.12.22.1 its two rubicure `--dynamic` tests fail, which the
-robot does not use.
