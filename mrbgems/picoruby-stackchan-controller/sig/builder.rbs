@@ -8,7 +8,8 @@ module StackChan
       def action: (
         Symbol name,
         ?label: String?,
-        ?flags: Array[String]
+        ?flags: Array[String],
+        ?link: bool
       ) { (Session, Args) -> untyped } -> Symbol
 
       def on_touch: () { (Session, Symbol?) -> void } -> Array[^(Session, Symbol?) -> void]

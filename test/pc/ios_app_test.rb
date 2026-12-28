@@ -124,6 +124,13 @@ class IosAppTest < Picotest::Test
     assert_equal 1, FoundationModel::Session.fields.size
   end
 
+  def test_feeling_is_switched_without_a_robot
+    @radio.advertising = false
+    assert_equal "OK feeling=own", @daemon.act(:feeling, "")[:out]
+    assert_equal "OK feeling=apple", @daemon.act(:feeling, "")[:out]
+    assert_equal "released", @daemon.status[:link]
+  end
+
   def test_chat_without_a_reply_answers_reply_none
     FoundationModel::Session.error = FoundationModel::GenerationError.new("guardrail")
     saved = $stderr
