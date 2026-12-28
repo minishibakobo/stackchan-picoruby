@@ -52,41 +52,9 @@ without BLE and without camera frames.
 no words, the first `look` fails, a tap shows no answer, the head touches answer unkindly, and
 steps of `acceptance:check` do not fit the robot.
 
-1. Fix #56 off the robot, a failing test first. Work out what arithmetic, the source and the
-   libraries' own figures can tell before the robot is asked.
-2. Write the firmware again (`acceptance:deploy`, which needs the owner's go).
-3. See that the robot starts when its power is cut and given back: GPIO0 carries MCLK. If it
-   does not, `MCLK_PIN` in `boot.rb` goes to -1 (an app write).
-4. `acceptance:check`. Its first run is also the first time the echo canceller computes
-   anything. If a step fails, take the parts apart with `remote hear_set aec 0` and
-   `hear_set barge 0`.
-5. `remote hear_probe` ten times with the microphone open; the delay goes to
-   `bot.hear delay:` (an app write).
-6. By hand, since no machine step judges them:
-   - The four corners, both sides and the middle of the screen, three times each, with
-     `touch listen`.
-   - `talk` with interruptions: a person cuts the robot within 0.6 s, and the robot
-     alone for ten minutes never cuts itself. `leak`, `over_echo` and `over_noise` move
-     the threshold.
-   - The camera: `watch`. If the head turns away from what moves, the sign in
-     `apps/robot/app.rb` changes (an app write).
-   - The iOS app on the iPhone 16e: Speak, `Play a file…`, Stop, Chat, Auto, Listen,
-     Look, Watch.
-   - The robot left running for an hour: `remote stack_free` stays close to what it was
-     right after boot.
-7. After an app write, `acceptance:app` and `acceptance:check` again.
-8. Write down what the next design is decided from, in the report's vault note:
-   - `remote hear` while the robot speaks and listens for ten minutes: `aec_us_max` (of the
-     32,000 us of a block), `ear_drop`, `starved`, `ear_stack`, `internal_least`.
-   - `remote stream` over a whole song: `late` and `gone`.
-   - the ten delays of `hear_probe`, and how far apart they are.
-
-   No command tells how idle core 1 is; `aec_us_max`, `ear_drop` and `late` stand in for it.
-
-`bin/picorake acceptance:darwin` then records the iPhone and the hand-off. It builds the
-watchOS app before it runs the iPhone, so it stops while the Watch is out of reach:
-restart the Watch together with the Mac when `devicectl` lists it as `connecting`, and
-keep it unlocked near the Mac.
+1. Fix #56 off the robot, a failing test first.
+2. `/stackchan-device-acceptance`: deploy, check, darwin. What it does is in its `SKILL.md`; what
+   it does not check yet is in #56.
 
 ### After the robot passes: is the sound a library?
 
