@@ -145,6 +145,80 @@ class MindTest < Picotest::Test
     assert_nil mind.last_choice
   end
 
+  class SureOf
+    attr_reader :asked
+
+    def initialize(face)
+      @face = face
+      @asked = []
+    end
+
+    def choose(text)
+      @asked << text
+      @face
+    end
+  end
+
+  def test_a_mind_with_a_feeling_of_its_own_asks_the_session_for_words_alone
+    FoundationModel::Session.reply = "やったね"
+    feeling = SureOf.new("joy")
+    mind = StackChan::Controller::Mind.new(timeout_ms: 10_000, body: true)
+    mind.feel_with(feeling)
+    assert_equal "やったね", mind.respond("やあ")
+    assert_equal ["やったね"], feeling.asked
+    assert_equal({ "say" => "やったね", "face" => "joy" }, mind.last_choice)
+    assert_equal [StackChan::Controller::Mind::PERSONA], FoundationModel::Session.instructions
+    assert_equal [["やあ", 10_000]], FoundationModel::Session.prompts
+    assert_equal [], FoundationModel::Session.fields
+  end
+
+  def test_a_feeling_that_is_not_sure_leaves_the_face_out
+    mind = StackChan::Controller::Mind.new(body: true)
+    mind.feel_with(SureOf.new(nil))
+    assert_equal "やあ", mind.respond("やあ")
+    assert_equal({ "say" => "やあ" }, mind.last_choice)
+  end
+
+  def test_an_empty_say_is_not_felt
+    FoundationModel::Session.reply = ""
+    feeling = SureOf.new("joy")
+    mind = StackChan::Controller::Mind.new(body: true)
+    mind.feel_with(feeling)
+    assert_nil mind.respond("やあ")
+    assert_equal [], feeling.asked
+    assert_nil mind.last_choice
+  end
+
+  class PressedWhileItThinks
+    attr_accessor :mind
+
+    def respond(_prompt, timeout_ms:)
+      mind.feel_with(nil)
+      "やあ"
+    end
+  end
+
+  def test_a_feeling_taken_away_while_the_reply_is_made_still_picks_its_face
+    thinking = PressedWhileItThinks.new
+    mind = StackChan::Controller::Mind.new(body: true)
+    mind.feel_with(SureOf.new("smile"))
+    mind.instance_variable_set(:@session, thinking)
+    thinking.mind = mind
+    assert_equal "やあ", mind.respond("やあ")
+    assert_equal({ "say" => "やあ", "face" => "smile" }, mind.last_choice)
+  end
+
+  def test_the_feeling_goes_back_to_the_session_with_new_instructions
+    mind = StackChan::Controller::Mind.new(body: true)
+    mind.feel_with(SureOf.new("sad"))
+    mind.respond("やあ")
+    mind.feel_with(nil)
+    mind.respond("やあ")
+    mind_class = StackChan::Controller::Mind
+    assert_equal [mind_class::PERSONA, mind_class::PERSONA + mind_class::BODY_NOTE], FoundationModel::Session.instructions
+    assert_equal "joy", mind.last_choice["face"]
+  end
+
   def test_a_mind_without_a_body_keeps_no_choice
     mind = StackChan::Controller::Mind.new
     assert_equal "やあ", mind.respond("やあ")

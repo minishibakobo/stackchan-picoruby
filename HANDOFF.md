@@ -12,7 +12,8 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 Everything is on `main`, here and in the libraries. The known problems of #56 are fixed as far as
 a machine without the robot can check: `bin/picorake test` and `bin/picorake r2p2:qemu_check`
 pass on Linux. The Mac VM and the Apple apps have not been built from this tree, and the robot has
-not run it. No library changed for it.
+not run it. No library changed for it. #58 and #60 went in before the robot's acceptance, an
+exception the owner made for these two alone.
 
 It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
 matz/spinel at spinel-mrbgem's `spinel.pin`, prism 2.1.0 (the one picoruby vendors) and rigor
@@ -47,6 +48,9 @@ at the canceller's measured 14 to 33 ms (it was 130 to 160), and 100 ms or less 
 110 ms of sound wait. How long the real canceller takes there is for the robot to show:
 `remote pace`, and `chunk_us`, `wait_ms_max` and `ear_drop` of `remote hear`.
 
+The iPhone app can pick the robot's face with a small model of its own instead of Apple's
+(`Feeling`, off at start). Its tests pass on Linux; no VM or app of a Mac has been built with it.
+
 ## Next
 
 #56 has, for each problem, what was changed and what the robot has to show, with commands and
@@ -59,6 +63,9 @@ shown what they leave.
 2. `/stackchan-device-acceptance`: deploy, check, darwin. A person says a sentence to the robot
    when `listen` asks for it; the Mac makes no sound.
 3. What no step of it checks is listed in #56.
+4. `Feeling` on the iPhone: `stackchan-apple-simulator` up to `status`, then on the device talk in
+   React with it off and on, and compare the faces. Apple's model stays the one at start until the
+   small one does as well in real talk.
 
 ### After the robot passes: is the sound a library?
 

@@ -115,6 +115,15 @@ class IosAppTest < Picotest::Test
     assert_equal [], StackchanStream.played
   end
 
+  def test_feeling_takes_the_face_from_the_small_model_until_it_is_pressed_again
+    assert_equal "OK feeling=own", @daemon.act(:feeling, "")[:out]
+    @daemon.act(:chat, "やあ")
+    assert_equal [], FoundationModel::Session.fields
+    assert_equal "OK feeling=apple", @daemon.act(:feeling, "")[:out]
+    @daemon.act(:chat, "やあ")
+    assert_equal 1, FoundationModel::Session.fields.size
+  end
+
   def test_chat_without_a_reply_answers_reply_none
     FoundationModel::Session.error = FoundationModel::GenerationError.new("guardrail")
     saved = $stderr
@@ -284,7 +293,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
               "led_green\tLED green", "led_blue\tLED blue", "led_yellow\tLED yellow", "led_cyan\tLED cyan",
               "led_magenta\tLED magenta", "led_white\tLED white", "led_off\tLED off", "left\tLeft",
               "center\tCenter", "right\tRight", "up\tUp", "subtitle\tSubtitle", "selftest\tSelftest",
-              "amp_volume_down\tAmp volume −", "amp_volume_up\tAmp volume +", "play\tPlay", "stop\tStop", "tell\tSpeak", "chat\tChat", "look\tLook", "watch\tWatch", "listen\tListen", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
+              "amp_volume_down\tAmp volume −", "amp_volume_up\tAmp volume +", "play\tPlay", "stop\tStop", "tell\tSpeak", "chat\tChat", "look\tLook", "feeling\tFeeling", "watch\tWatch", "listen\tListen", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
               "react_start\tReact start", "react_step\tReact step", "react_stop\tReact stop"], @lines
   end
 

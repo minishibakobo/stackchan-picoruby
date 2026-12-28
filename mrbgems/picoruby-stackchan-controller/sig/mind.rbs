@@ -6,6 +6,10 @@ module StackChan
         def choose: (String prompt, Hash[String, String | Array[String]] fields, timeout_ms: Integer) -> Hash[String, String]
       end
 
+      interface _Feeling
+        def choose: (String text) -> String?
+      end
+
       PERSONA: String
       BODY_NOTE: String
       SAY_FIELD: String
@@ -18,6 +22,7 @@ module StackChan
       @session: _Session?
       @body: bool
       @last_choice: Hash[String, String]?
+      @feeling: _Feeling?
 
       attr_reader last_choice: Hash[String, String]?
 
@@ -25,12 +30,14 @@ module StackChan
       def self.sight: (String path) -> String?
 
       def initialize: (?timeout_ms: Integer, ?correct_timeout_ms: Integer, ?session: _Session?, ?body: bool) -> void
+      def feel_with: (_Feeling? feeling) -> void
       def see: (String jpeg) -> String?
       def correct: (String text) -> String?
       def respond: (String prompt, ?Hash[Symbol, String?] ctx) -> String?
 
       private
 
+      def felt: (String? say, _Feeling feeling) -> String?
       def session: () -> _Session
     end
   end
