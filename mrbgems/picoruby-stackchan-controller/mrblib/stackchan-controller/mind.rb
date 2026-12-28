@@ -31,9 +31,15 @@ module StackChan
         @session            = session
         @body               = body
         @last_choice        = nil
+        @feeling            = nil
       end
 
       attr_reader :last_choice
+
+      def feel_with(feeling)
+        @feeling = feeling
+        @session = nil
+      end
 
       SIGHT_TEXT_LIMIT = 80
 
@@ -69,6 +75,7 @@ module StackChan
         full = situation.empty? ? prompt : "#{situation}\n\n問いかけ: #{prompt}"
         @last_choice = nil
         return session.respond(full, timeout_ms: @timeout_ms) unless @body
+        return felt(session.respond(full, timeout_ms: @timeout_ms)) if @feeling
         @last_choice = session.choose(full, { "say" => SAY_FIELD, "face" => FACES },
                                       timeout_ms: @timeout_ms)
         say = @last_choice["say"]
@@ -80,8 +87,16 @@ module StackChan
 
       private
 
+      def felt(say)
+        return nil if say.nil? || say.empty?
+        @last_choice = { "say" => say }
+        face = @feeling.choose(say)
+        @last_choice["face"] = face if face
+        say
+      end
+
       def session
-        @session ||= FoundationModel::Session.new(instructions: @body ? PERSONA + BODY_NOTE : PERSONA)
+        @session ||= FoundationModel::Session.new(instructions: @body && !@feeling ? PERSONA + BODY_NOTE : PERSONA)
       end
     end
   end

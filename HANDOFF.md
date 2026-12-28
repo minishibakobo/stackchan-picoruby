@@ -44,6 +44,9 @@ QEMU has no interrupt of I2S. With a task in its place and a wait of 28 ms in pl
 canceller, the ear on core 0 leaves the voice in time, and on core 1 it does not. How fast the
 VM and the radio stay beside the real canceller is for the robot to show.
 
+The iPhone app can pick the robot's face with a small model of its own instead of Apple's
+(`Feeling`, off at start). Its tests pass on Linux; no VM or app of a Mac has been built with it.
+
 ## Next
 
 #56 has, for each problem, what was changed and what the robot has to show, with commands and
@@ -54,6 +57,9 @@ values.
 2. `/stackchan-device-acceptance`: deploy, check, darwin. A person says a sentence to the robot
    when `listen` asks for it; the Mac makes no sound.
 3. What no step of it checks is listed in #56.
+4. `Feeling` on the iPhone: `stackchan-apple-simulator` up to `status`, then on the device talk in
+   React with it off and on, and compare the faces. Apple's model stays the one at start until the
+   small one does as well in real talk.
 
 ### After the robot passes: is the sound a library?
 

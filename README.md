@@ -99,6 +99,8 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      (the camera task) and picoruby-stackchan-board (the task
                      stack left, letting the BLE central go), the four part
                      of the firmware,
+                     picoruby-stackchan-feeling (a small model that picks a face
+                     for a sentence, in the iPhone app's VM),
                      picoruby-drb-ble (dRuby over BLE),
                      picoruby-stackchan-controller (the Mac-side engine:
                      `StackChan.controller` DSL, BLE central, link
@@ -272,6 +274,13 @@ again only after 3 seconds of rest. On the iPhone every fifth step asks Apple
 Intelligence (Foundation Models) for a reply instead — to a head touch if there
 was one, else to the next fixed question — and the robot speaks the reply in
 its own voice. On the iPhone the model also picks the robot's face with each reply.
+
+`Feeling` changes who picks that face, and changes it back when pressed again. The app
+starts with Apple's model. The other one is a 130 KB model of this repo
+(`mrbgems/picoruby-stackchan-feeling`): Apple's model then writes the reply only, and the
+small one picks the face from its words, or none when it is not sure, and the robot goes on
+with the face of the mode. A press also starts a new conversation. How often the small model
+is right, and where its sentences come from, is in the gem's README.
 
 The iPhone app also has a `React` mode (`react_start`, `react_step`,
 `react_stop`), which watches the front camera (picoruby-vision) instead of

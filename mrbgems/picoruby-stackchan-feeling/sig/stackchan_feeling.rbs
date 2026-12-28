@@ -1,0 +1,3 @@
+module StackchanFeeling
+  def self.choose: (String text) -> String?
+end
