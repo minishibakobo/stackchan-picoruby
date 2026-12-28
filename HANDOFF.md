@@ -11,8 +11,8 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 
 `feat/senses` (PR #55) is the whole of the open work. All that a machine without the
 robot can check passes on it: `bin/picorake test` and `bin/picorake r2p2:qemu_check`.
-Both pass on Linux and on the Mac, where the Mac VM and the signed iPhone app build too. The
-robot, the Mac's daemon and the iPhone have not run it.
+Both pass on Linux and on the Mac, where the signed iPhone app builds too. The robot and the
+Mac's daemon run it, with the problems of #56; the iPhone has not run it.
 
 It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
 spinel 2026.12.22.1, prism 2.1.0 (the one picoruby vendors) and rigor at a commit after
@@ -35,9 +35,8 @@ py32-io-expander, scservo, msgpack, foundation-model and vision are at their `ma
 esp-sr is the 3.0.0 release and dl_fft 0.6.0, the version that release names; a newer
 dl_fft would be the first thing to suspect in a canceller that QEMU cannot run.
 
-The robot carries the firmware and the app of 8e06f06, whose deploy part is in
-`acceptance/results/20261226-170452.md`. It has no `stream_stop`, opens I2S for the
-speaker alone and stays silent on a text with a word its dictionary lacks. The app on
+The robot carries the firmware and the app of 627969b, whose deploy part is in
+`acceptance/results/20261228-092058.md`; `acceptance:check` has not run on it. The app on
 the iPhone 16e still makes its own voice for Speak, so this tree's build has to be
 installed. The watchOS app is on no device. The CoreS3 is on `/dev/cu.usbmodem1101`;
 on another Mac port it left USB several times in one evening.
@@ -49,31 +48,27 @@ without BLE and without camera frames.
 
 ## Next
 
-What is left is on the robot; one firmware write takes all of it to the CoreS3 (it
-needs the owner's go). Stop at the first that fails and look for the cause on the host
-or in QEMU.
+#56 holds what the robot showed: speech breaks up while the microphone is open, `listen` gives
+no words, the first `look` fails, a tap shows no answer, the head touches answer unkindly, and
+steps of `acceptance:check` do not fit the robot.
 
-1. Remove the launchd job of the process the Mac daemon has taken in:
-   `launchctl bootout gui/$(id -u)/com.bash0c7.stackchan-sidecar` and
-   `~/Library/LaunchAgents/com.bash0c7.stackchan-sidecar.plist`.
-2. `acceptance:deploy` (the whole flash layout is written: the app partition is 9 MB and
-   storage is at `0x910000`), then `pc:vm_build`, `pc:app_bundle` and `pc:up`.
-3. GPIO0 carries MCLK: ten resets, one flash read-back, one power-cycle. If one does
-   not boot, `MCLK_PIN` in `boot.rb` goes to -1 (an app write).
+1. Fix #56 off the robot, a failing test first. Work out what arithmetic, the source and the
+   libraries' own figures can tell before the robot is asked.
+2. Write the firmware again (`acceptance:deploy`, which needs the owner's go).
+3. See that the robot starts when its power is cut and given back: GPIO0 carries MCLK. If it
+   does not, `MCLK_PIN` in `boot.rb` goes to -1 (an app write).
 4. `acceptance:check`. Its first run is also the first time the echo canceller computes
    anything. If a step fails, take the parts apart with `remote hear_set aec 0` and
    `hear_set barge 0`.
 5. `remote hear_probe` ten times with the microphone open; the delay goes to
    `bot.hear delay:` (an app write).
 6. By hand, since no machine step judges them:
-   - `tell` with an emoji, and `stop` half-way through `play`.
    - The four corners, both sides and the middle of the screen, three times each, with
      `touch listen`.
    - `talk` with interruptions: a person cuts the robot within 0.6 s, and the robot
      alone for ten minutes never cuts itself. `leak`, `over_echo` and `over_noise` move
      the threshold.
-   - The camera: start and stop twenty times, a photo while the robot speaks
-     (`late:0`), then `watch`. If the head turns away from what moves, the sign in
+   - The camera: `watch`. If the head turns away from what moves, the sign in
      `apps/robot/app.rb` changes (an app write).
    - The iOS app on the iPhone 16e: Speak, `Play a file…`, Stop, Chat, Auto, Listen,
      Look, Watch.

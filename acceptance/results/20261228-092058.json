@@ -1,0 +1,105 @@
+{
+  "stamp": "20261228-092058",
+  "lock": {
+    "firmware": {
+      "R2P2-ESP32": "b76165c9a7f35953193d2ea9b1b9997ac959d502",
+      "picoruby": "8ad6e539c97679c5a1268bfb7aa876cef1ff174a",
+      "repos": {
+        "picoruby-ili9342": "24931a4a2a78c4745f288e3991148bf4c0b9c3d7",
+        "picoruby-py32-io-expander": "8f8b3d3d9aab03ca4dac2b78004b36a0459366c9",
+        "picoruby-scservo": "36281109f3051b510634c6ae3f3d521d197e9064",
+        "picoruby-msgpack": "a2d3845b2a09a3994d43d1bbd03668490a797745"
+      },
+      "aot": {
+        "spinel-mrbgem": "e8e6346112a242125c901a6427203309f290bb75",
+        "spinel": "955e161b4b8b7ddd0b366c81505caae6a6588631",
+        "picoruby-multicore": "c7faa0e3cd985c512e8fd78913772f2c7f964581",
+        "c-mrbgem": "dcd33faf56bdb9b200a657b46f73de12a15b43111bc45ca6ba55c262c6043c63"
+      },
+      "components": {
+        "espressif/esp32-camera": {
+          "version": "2.2.0",
+          "component_hash": "0f387314ef24dcb2b2290333c8efeb3377d5916b862efdab7d4609c7b36bb7d3"
+        },
+        "espressif/esp_jpeg": {
+          "version": "1.3.2",
+          "component_hash": "47d19eac5f76fac06798c04f4d2579c7ab26fd33280ed10f43d8895175376bdf"
+        }
+      },
+      "app": "apps/robot/app.rb",
+      "boot_markers": [
+        "[application] boot",
+        "[boot] step:led-init-ok",
+        "[application] BLE peripheral starting"
+      ]
+    },
+    "darwin": {
+      "R2P2-darwin": "772f682ca724aa9111e001ad9d9bdc67a323bc69",
+      "picoruby": "8ad6e539c97679c5a1268bfb7aa876cef1ff174a",
+      "repos": {
+        "picoruby-foundation-model": "1835a4cfefdb14c0ddbae10f8b888a058d487318",
+        "picoruby-vision": "4ba0de4a7a84feac5df26266b6ac1e2ade307ad9"
+      }
+    }
+  },
+  "root": "627969b1f1fbbe1e32ae43dac9e786c70222c8bc",
+  "deploy": {
+    "lock_digest": "4a5f07990e005b56a0c6725520c5036a5e5b441869c036e9ea441a6a3b0f6492",
+    "steps": [
+      {
+        "name": "pin trees",
+        "ok": true,
+        "detail": "stackchan-picoruby 627969b, R2P2-ESP32 b76165c, 4 cached gems, R2P2-darwin 772f682, picoruby 8ad6e53"
+      },
+      {
+        "name": "pins hold before setup",
+        "ok": true,
+        "detail": "all pins hold"
+      },
+      {
+        "name": "r2p2:setup",
+        "ok": true,
+        "detail": "ok"
+      },
+      {
+        "name": "pins hold after setup",
+        "ok": true,
+        "detail": "all pins hold"
+      },
+      {
+        "name": "r2p2:build_flash",
+        "ok": true,
+        "detail": "ok"
+      },
+      {
+        "name": "pins hold after build",
+        "ok": true,
+        "detail": "all pins hold"
+      },
+      {
+        "name": "app upload",
+        "ok": true,
+        "detail": "ok"
+      },
+      {
+        "name": "flash identity",
+        "ok": true,
+        "detail": "App version 0.5.0-21-gb76165c, storage 0x910000"
+      },
+      {
+        "name": "boot",
+        "ok": true,
+        "detail": "3 markers, no fault"
+      }
+    ],
+    "app_root": "627969b1f1fbbe1e32ae43dac9e786c70222c8bc"
+  },
+  "check": {
+    "steps": [],
+    "timings": {},
+    "human": {}
+  },
+  "darwin": null,
+  "resets": 4,
+  "verdict": "incomplete"
+}
