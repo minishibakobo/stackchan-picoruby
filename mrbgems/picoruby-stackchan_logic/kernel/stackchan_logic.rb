@@ -43,8 +43,10 @@ module StackchanLogic
   def self.ear_stop = EAR.stop
   #: () -> bool
   def self.ear_listening = EAR.listening
+  #: (Integer) -> Integer
+  def self.ear_turn(waited_ms) = EAR.turn(waited_ms)
   #: () -> Integer
-  def self.ear_turn = EAR.turn
+  def self.ear_filter = EAR.filter
   #: () -> void
   def self.ear_before
     EAR.before
@@ -93,10 +95,10 @@ module StackchanLogic
     EAR.probe_end
     nil
   end
-  #: (Integer, Integer, Integer, String) -> String
-  def self.ear_report(aec, aec_us, aec_us_max, port)
+  #: (Integer, Integer, Integer, Integer, Integer, String) -> String
+  def self.ear_report(aec, aec_us, aec_us_max, chunk_us, chunk_us_max, port)
     GC.start
-    EAR.report(aec, aec_us, aec_us_max, port)
+    EAR.report(aec, aec_us, aec_us_max, chunk_us, chunk_us_max, port)
   end
 
   #: (Integer) -> bool

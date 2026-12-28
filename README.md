@@ -603,8 +603,8 @@ on, a blue dot is on the screen and one LED is blue; while the camera is on, a r
 dot and a red LED. Sound and pictures stay in the robot's RAM and are wiped when the
 microphone or the camera stops.
 
-**Microphone.** `hear_open` starts the ES7210. A task on core 0, ahead of the VM and
-behind the radio, takes the microphone and the samples the speaker really played, both numbered by DMA block, brings them to
+**Microphone.** `hear_open` starts the ES7210. A task on core 0, behind the radio and the
+VM, takes the microphone and the samples the speaker really played, both numbered by DMA block, brings them to
 16 kHz, takes the robot's own sound out with esp-sr's echo canceller, and keeps
 8 kHz 4-bit ADPCM in blocks of 32 ms, about 8 seconds of them. `hear_read` hands them
 over, 15 blocks at most. Each block says whether it holds speech. When someone speaks
@@ -615,10 +615,17 @@ follows the played samples for its own, and learns, from the first half second o
 after the microphone opens, how loud the rest is.
 The microphone stops when the link drops or nobody reads for a minute.
 
+The canceller takes most of core 0, so the task works in the time the VM leaves. When
+110 ms of sound wait, of the 170 ms that fit, the two share the core until it has caught up;
+sound that no longer fits is dropped and counted in `ear_drop`. `remote pace` answers how
+long the slowest round of the VM took since it was last asked.
+
 `bot.hear aec: 1, barge: 1, delay: N` in `apps/robot/app.rb` sets the canceller, the
 interruption and the delay between speaker and microphone in 16 kHz samples.
 `stackchan remote hear_set NAME VALUE` changes one of `aec`, `barge`, `delay`, `leak`,
-`over_noise` and `over_echo` until the next boot, `remote hear_probe` plays half a
+`over_noise`, `over_echo`, `filter` (the length of the canceller's filter, 1 to 4, taken when
+`aec` next goes from 0 to 1) and `ahead` (1 puts the task before the VM, to measure the
+canceller alone) until the next boot, `remote hear_probe` plays half a
 second of noise and measures the delay in a few seconds, `remote hear_record SAMPLES` and `hear_tape`
 keep and hand over the raw microphone and speaker sound, and `remote hear` answers the
 counts.

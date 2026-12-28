@@ -13,13 +13,15 @@
 
 static int16_t out48[LINE], in48[LINE], late48[1 << 14];
 static bool ducked, locked, shut_midway;
-static int filled, lag48, sounding, ducks, releases, cuts, aec_runs, aec_opens;
+static int rank = -1, waited_ms = 32, filter, filled, lag48, sounding, ducks, releases, cuts, aec_runs, aec_opens;
 static uint32_t line_at;
 static int64_t now_us;
 static void (*job)(void);
 
 void *stackchan_ear_port_alloc(size_t bytes, bool internal) { (void)internal; return calloc(1, bytes); }
 bool stackchan_ear_port_sounding(void) { return sounding; }
+int stackchan_ear_port_waited_ms(void) { return waited_ms; }
+void stackchan_ear_port_rank(int now) { rank = now; }
 void stackchan_ear_port_duck(int on) { *(on ? &ducks : &releases) += 1; ducked = on; }
 void stackchan_ear_port_cut(void) { cuts++; sounding = 0; }
 void stackchan_ear_port_sleep_ms(int ms) { if (locked) exit(8); now_us += ms * 1000; if (shut_midway && ms == 1) stackchan_ear_stop(); }
@@ -28,7 +30,7 @@ void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; locked = false; }
 int64_t stackchan_ear_port_now_us(void) { return now_us += 7; }
 void stackchan_ear_port_line(char *out, size_t room) { snprintf(out, room, "isr_core:1"); }
 
-bool stackchan_aec_open(int level) { (void)level; aec_opens++; return true; }
+bool stackchan_aec_open(int level, int filter_length) { (void)level; filter = filter_length; aec_opens++; return true; }
 void stackchan_aec_close(void) { aec_opens--; }
 
 void
@@ -86,6 +88,7 @@ listen(int argc, char **argv)
   size_t bytes;
   const int reads = atoi(argv[2]);
   sounding = atoi(argv[3]);
+  if (getenv("WAITED_MS")) waited_ms = atoi(getenv("WAITED_MS"));
   for (int i = 4; i + 1 < argc; i += 2)
     if (!stackchan_ear_set(argv[i], atoi(argv[i + 1]))) return 4;
   stackchan_ear_chunk(mic, reference);
@@ -108,7 +111,7 @@ listen(int argc, char **argv)
     at += bytes;
   }
   fclose(kept);
-  fprintf(stderr, "%s,ducks:%d,cut_calls:%d,aec_runs:%d\n", stackchan_ear_report(), ducks, cuts, aec_runs);
+  fprintf(stderr, "%s,ducks:%d,cut_calls:%d,aec_runs:%d,rank:%d,taps:%d\n", stackchan_ear_report(), ducks, cuts, aec_runs, rank, filter);
   stackchan_ear_stop();
   if (ducked) return 7;
   if (stackchan_ear_read(part, sizeof part) || stackchan_ear_tape(0, part, sizeof part)) return 6;

@@ -19,14 +19,14 @@ esp_aec_handle_from_mode(aec_mode_t mode)
 }
 
 bool
-stackchan_aec_open(int level)
+stackchan_aec_open(int level, int filter_length)
 {
   if (canceller == NULL) {
     aec_config_t config = {
       .mic_num = 1,
       .ref_num = 1,
       .out_num = 1,
-      .filter_length = FILTER_LENGTH,
+      .filter_length = filter_length,
       .sample_rate = SAMPLE_RATE,
       .caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT,
       .mode = AEC_MODE_FD_LOW_COST,
@@ -63,7 +63,7 @@ stackchan_aec_rehearse(void)
   static char line[48];
   const size_t internal = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
   const size_t psram = heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  if (canceller != NULL || !stackchan_aec_open(AEC_NLP_LEVEL_AGGR)) return "closed";
+  if (canceller != NULL || !stackchan_aec_open(AEC_NLP_LEVEL_AGGR, FILTER_LENGTH)) return "closed";
   snprintf(line, sizeof line, "internal:%d,psram:%d",
            (int)(internal - heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT)),
            (int)(psram - heap_caps_get_free_size(MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));

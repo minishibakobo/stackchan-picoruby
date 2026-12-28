@@ -182,6 +182,14 @@ class TickerTest < Picotest::Test
     assert_equal "reads:2,fails:0,taps:1,x:7,y:8,slowest_us:3100", s.report
   end
 
+  def test_the_pace_of_the_vm_is_kept_until_it_is_asked_for
+    t = ticker
+    [1000, 1040, 1140, 1390].each { |now| t.tick(now) }
+    assert_equal ["<pace:rounds:4,slowest_ms:250,over_100_ms:1>\n"], @remote.pace
+    t.tick(1400)
+    assert_equal ["<pace:rounds:1,slowest_ms:10,over_100_ms:0>\n"], @remote.pace
+  end
+
   def test_a_tap_is_answered_while_a_sound_plays
     StackchanStream.reset
     speaker = Object.new

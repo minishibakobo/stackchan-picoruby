@@ -17,7 +17,7 @@ ear_step(void *context)
 bool
 stackchan_tasks_start_ear(bool (*step)(void))
 {
-  static const multicore_task_config_t config = { .name = "ear", .step = ear_step, .core = 0, .priority = 3, .stack_bytes = 6144 };
+  static const multicore_task_config_t config = { .name = "ear", .step = ear_step, .core = 0, .priority = 1, .stack_bytes = 6144 };
   hear = step;
   return MULTICORE_task_start(&ear, &config) == 0;
 }
