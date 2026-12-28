@@ -30,6 +30,7 @@ module StackChan
 
       def tick(now_ms)
         @now_ms = now_ms
+        @remote.paced(now_ms)
         if due?(@touch_at, now_ms, TOUCH_PERIOD_MS)
           @touch_at = now_ms
           @remote.forget_touches(now_ms)

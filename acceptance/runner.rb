@@ -505,7 +505,9 @@ module Acceptance
     def voice_over_microphone
       with_ear do
         before = counts("hear")
+        counts("pace")
         tell
+        pace = counts("pace")
         voice = counts("voice")
         hear = counts("hear")
         raise Stop, "someone spoke, or the robot took its own voice for one: #{voice}" if voice["state"] == "cut"
@@ -514,7 +516,7 @@ module Acceptance
                              "ear_drop of #{before['ear_drop']}" => hear["ear_drop"] == before["ear_drop"],
                              "internal_least of #{INTERNAL_FLOOR}" => hear["internal_least"].to_i >= INTERNAL_FLOOR,
                              "raised:0" => hear["raised"] == "0")
-        "aec_us_max #{hear['aec_us_max']}, internal_least #{hear['internal_least']}, none late, none dropped"
+        "aec_us_max #{hear['aec_us_max']}, internal_least #{hear['internal_least']}, none late, none dropped, the VM's slowest round #{pace['slowest_ms']} ms"
       end
     end
 

@@ -1,7 +1,7 @@
 module StackChan
   class Robot
     class Ear
-      SETTINGS     = [:aec, :barge, :delay, :over_noise, :over_echo, :leak]
+      SETTINGS     = [:aec, :filter, :ahead, :barge, :delay, :over_noise, :over_echo, :leak]
       PART         = 1980
       FORGOTTEN_MS = 60_000
 

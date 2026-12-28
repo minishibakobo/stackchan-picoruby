@@ -229,6 +229,7 @@ class AcceptanceTest < Test::Unit::TestCase
     @ops.cli_out["remote stream"] = STREAM
     @ops.cli_out["remote voice"] = VOICE
     @ops.cli_out["remote hear"] = HEAR
+    @ops.cli_out["remote pace"] = "<pace:rounds:120,slowest_ms:48,over_100_ms:0>\n"
     @ops.cli_out["remote hear_open"] = "true\n"
     @ops.cli_out["remote hear_probe"] = "true\n"
     @ops.cli_out["remote camera"] = CAMERA
@@ -900,7 +901,7 @@ class AcceptanceTest < Test::Unit::TestCase
     r = checked.report
     assert_equal "4800 ms, none late", step(r, "play")["detail"]
     assert_equal "it hears its own noise: score 85, delay 37", step(r, "microphone")["detail"]
-    assert_equal "aec_us_max 11000, internal_least 80000, none late, none dropped", step(r, "voice over the microphone")["detail"]
+    assert_equal "aec_us_max 11000, internal_least 80000, none late, none dropped, the VM's slowest round 48 ms", step(r, "voice over the microphone")["detail"]
     assert_equal "heard=こんにちは、スタックちゃん。今日はいい天気です。", step(r, "listen")["detail"]
     assert_equal "704 bytes, init_ms 320", step(r, "camera")["detail"]
     assert_equal "4800 ms, none late", step(r, "music over the microphone")["detail"]

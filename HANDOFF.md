@@ -40,9 +40,12 @@ the iPhone 16e still makes its own voice for Speak, so this tree's build has to 
 installed. The watchOS app is on no device. The CoreS3 is on `/dev/cu.usbmodem1101`;
 on another Mac port it left USB several times in one evening.
 
-QEMU has no interrupt of I2S. With a task in its place and a wait of 28 ms in place of the
-canceller, the ear on core 0 leaves the voice in time, and on core 1 it does not. How fast the
-VM and the radio stay beside the real canceller is for the robot to show.
+QEMU has no interrupt of I2S and cannot run the canceller. With a task and a wait of the
+processor's time in their places, the VM's slowest round with the microphone open is about 50 ms
+at the canceller's measured 14 to 33 ms (it was 130 to 160), and 100 ms or less at a steady
+28 ms in 11 runs of 12, 129 ms in one (it was 280 to 980). The VM stands before the ear on core 0, and the two share the core when
+110 ms of sound wait. How long the real canceller takes there is for the robot to show:
+`remote pace`, and `chunk_us`, `wait_ms_max` and `ear_drop` of `remote hear`.
 
 The iPhone app can pick the robot's face with a small model of its own instead of Apple's
 (`Feeling`, off at start). Its tests pass on Linux; no VM or app of a Mac has been built with it.
@@ -50,7 +53,9 @@ The iPhone app can pick the robot's face with a small model of its own instead o
 ## Next
 
 #56 has, for each problem, what was changed and what the robot has to show, with commands and
-values.
+values. Its last comment is the VM's delay beside the open microphone, with the comparison of
+the canceller's shorter filters (`hear_set filter`), whose length stays 4 until the robot has
+shown what they leave.
 
 1. On the Mac, `bin/picorake pc:vm_build`, `bin/picorake pc:app_bundle` and `bin/picorake pc:up`: the
    daemon has a new argument, and `look` runs `pc/stackchan-pico/app/boot_see.rb`.
