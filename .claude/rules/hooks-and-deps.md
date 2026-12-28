@@ -30,3 +30,9 @@ paths:
   - `bin/picorake acceptance:deploy`・`bin/picorake acceptance:app`
   - `tools/device.rb`・`tools/acceptance.rb`の直接実行も、同じtask名で同じ判定
 - `context: fork`のSkillおよびsubagent経由の実行には`"agent_id"`が付与されるため自動通過する。緊急overrideは`STACKCHAN_DEVICE_GUARD=off`を前置する。
+
+## `tools/hooks/cloud_prepare.sh`
+
+- cloud環境「stackchan-picoruby」のsetup scriptは、道具（Ruby、ESP-IDF、QEMU、ccache）、`vendor/R2P2-ESP32`、host用mruby、picorakeまでを約5分で用意し、そのsnapshotを次のsessionが使う（記録は`/var/log/stackchan-setup.log`）。入りきらないfirmwareのbuildと起動検査を、このhookがsession開始時に裏で行う（記録は`/tmp/stackchan-picoruby-debug/prepare.log`）。
+- 裏のbuildは`build/prepare.lock`を握り、`bin/picorake`はそれが空くまで待つ。同じtreeで2つのbuildが重なると壊れるため、`bin/picorake`を通さずにbuildを始めない。
+- snapshotのtreeは古くなり得るので、手つかずの`vendor/R2P2-ESP32`だけを`Rakefile`の指すbranchの先頭へ進め、古いpicorubyから作ったhost用mrubyを捨てる。

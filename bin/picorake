@@ -7,6 +7,12 @@ config="$root/build_config/picorake.rb"
 build="$root/build/picorake"
 bin="$build/picorake/bin/picorake"
 
+prepare="$root/build/prepare.lock"
+if [ -z "${STACKCHAN_PREPARING:-}" ] && [ -e "$prepare" ] && ! flock -sn "$prepare" true; then
+  echo "picorake: waiting for tools/hooks/cloud_prepare.sh to finish its build" >&2
+  flock -s "$prepare" true
+fi
+
 default_of() {
   sed -n "s/^$1 *= *ENV\\[[^]]*\\] *|| *\"\\([^\"]*\\)\".*/\\1/p" "$root/Rakefile"
 }
