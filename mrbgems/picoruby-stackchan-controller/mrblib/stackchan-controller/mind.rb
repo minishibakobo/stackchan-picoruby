@@ -75,7 +75,8 @@ module StackChan
         full = situation.empty? ? prompt : "#{situation}\n\n問いかけ: #{prompt}"
         @last_choice = nil
         return session.respond(full, timeout_ms: @timeout_ms) unless @body
-        return felt(session.respond(full, timeout_ms: @timeout_ms)) if @feeling
+        feeling = @feeling
+        return felt(session.respond(full, timeout_ms: @timeout_ms), feeling) if feeling
         @last_choice = session.choose(full, { "say" => SAY_FIELD, "face" => FACES },
                                       timeout_ms: @timeout_ms)
         say = @last_choice["say"]
@@ -87,10 +88,10 @@ module StackChan
 
       private
 
-      def felt(say)
+      def felt(say, feeling)
         return nil if say.nil? || say.empty?
         @last_choice = { "say" => say }
-        face = @feeling.choose(say)
+        face = feeling.choose(say)
         @last_choice["face"] = face if face
         say
       end

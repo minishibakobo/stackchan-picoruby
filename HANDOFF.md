@@ -12,7 +12,8 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 Everything is on `main`, here and in the libraries. The known problems of #56 are fixed as far as
 a machine without the robot can check: `bin/picorake test` and `bin/picorake r2p2:qemu_check`
 pass on Linux. The Mac VM and the Apple apps have not been built from this tree, and the robot has
-not run it. No library changed for it.
+not run it. No library changed for it. #58 and #60 went in before the robot's acceptance, an
+exception the owner made for these two alone.
 
 It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
 matz/spinel at spinel-mrbgem's `spinel.pin`, prism 2.1.0 (the one picoruby vendors) and rigor

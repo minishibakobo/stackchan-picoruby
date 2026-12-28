@@ -37,7 +37,7 @@ module StackChan
 
       private
 
-      def felt: (String? say) -> String?
+      def felt: (String? say, _Feeling feeling) -> String?
       def session: () -> _Session
     end
   end

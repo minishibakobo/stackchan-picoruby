@@ -189,6 +189,25 @@ class MindTest < Picotest::Test
     assert_nil mind.last_choice
   end
 
+  class PressedWhileItThinks
+    attr_accessor :mind
+
+    def respond(_prompt, timeout_ms:)
+      mind.feel_with(nil)
+      "やあ"
+    end
+  end
+
+  def test_a_feeling_taken_away_while_the_reply_is_made_still_picks_its_face
+    thinking = PressedWhileItThinks.new
+    mind = StackChan::Controller::Mind.new(body: true)
+    mind.feel_with(SureOf.new("smile"))
+    mind.instance_variable_set(:@session, thinking)
+    thinking.mind = mind
+    assert_equal "やあ", mind.respond("やあ")
+    assert_equal({ "say" => "やあ", "face" => "smile" }, mind.last_choice)
+  end
+
   def test_the_feeling_goes_back_to_the_session_with_new_instructions
     mind = StackChan::Controller::Mind.new(body: true)
     mind.feel_with(SureOf.new("sad"))
