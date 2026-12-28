@@ -44,8 +44,8 @@ on another Mac port it left USB several times in one evening.
 QEMU has no interrupt of I2S and cannot run the canceller. With a task and a wait of the
 processor's time in their places, the VM's slowest round with the microphone open is about 50 ms
 at the canceller's measured 14 to 33 ms (it was 130 to 160), and 100 ms or less at a steady
-28 ms in 11 runs of 12, 129 ms in one (it was 280 to 980). The VM stands before the ear on core 0, and the two share the core when
-110 ms of sound wait. How long the real canceller takes there is for the robot to show:
+28 ms in 11 runs of 12, 129 ms in one (it was 280 to 980). The VM stands before the ear on
+core 0, and the two share the core when 110 ms of sound wait. How long the real canceller takes there is for the robot to show:
 `remote pace`, and `chunk_us`, `wait_ms_max` and `ear_drop` of `remote hear`.
 
 The iPhone app can pick the robot's face with a small model of its own instead of Apple's
@@ -53,19 +53,19 @@ The iPhone app can pick the robot's face with a small model of its own instead o
 
 ## Next
 
-#56 has, for each problem, what was changed and what the robot has to show, with commands and
-values. Its last comment is the VM's delay beside the open microphone, with the comparison of
-the canceller's shorter filters (`hear_set filter`), whose length stays 4 until the robot has
-shown what they leave.
+The last comment of #56 lists what is left in three parts: what a machine judges, what a person
+looks at or listens to, and what the Mac does without the robot. The comments before it say what
+was changed for each problem.
 
-1. On the Mac, `bin/picorake pc:vm_build`, `bin/picorake pc:app_bundle` and `bin/picorake pc:up`: the
-   daemon has a new argument, and `look` runs `pc/stackchan-pico/app/boot_see.rb`.
-2. `/stackchan-device-acceptance`: deploy, check, darwin. A person says a sentence to the robot
-   when `listen` asks for it; the Mac makes no sound.
-3. What no step of it checks is listed in #56.
-4. `Feeling` on the iPhone: `stackchan-apple-simulator` up to `status`, then on the device talk in
-   React with it off and on, and compare the faces. Apple's model stays the one at start until the
-   small one does as well in real talk.
+1. On the Mac without the robot: `bin/picorake pc:vm_build`, `bin/picorake pc:app_bundle`, and
+   `stackchan-apple-simulator` for iOS (with `feeling` in its batch) and watchOS.
+2. `bin/picorake pc:up`, then `/stackchan-device-acceptance`: deploy, check, darwin. The check judges
+   the microphone, the canceller, the VM's rounds, the photo, the corners of the screen and an old
+   tap by itself; a person speaks and touches when a line starts with `>>>`. The Mac makes no sound.
+3. `bin/picorake acceptance:filters` only when `voice over the microphone` fails on `slowest_ms` or
+   `ear_drop`. The canceller's filter stays 4 until the robot has shown what a shorter one leaves.
+4. In React on the iPhone, compare the faces with `Feeling` off and on. Apple's model stays the one
+   at start until the small one does as well in real talk.
 
 ### After the robot passes: is the sound a library?
 

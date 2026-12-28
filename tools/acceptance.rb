@@ -55,6 +55,10 @@ task "acceptance:darwin" do
   acceptance_do(acceptance_report) { |t| t.run_darwin }
 end
 
+task "acceptance:filters" do
+  acceptance_do(acceptance_report) { |t| t.compare_filters }
+end
+
 task "acceptance:touch" do
   acceptance_do(acceptance_report) { |t| t.run_touch }
 end

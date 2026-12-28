@@ -29,7 +29,21 @@ module Acceptance
     CAMERA_INIT_MS = 1000
     TALK_TRIES = 18
     TALK_WAIT_S = 5
-    OPTIONAL = ["touch listen", "screen"].freeze
+    BOOTS_AGAIN = 3
+    TELLS = 3
+    VM_LIMIT_MS = 100
+    CLOSE_WAIT_S = 1
+    LONG_TEXT = "ぼくはスタックチャンだよ。いまから、すこし長いお話をするね。とちゅうで話しかけてくれたら、ちゃんと止まって聞くからね。"
+    INTERRUPTIONS = 3
+    INTERRUPTIONS_WANTED = 2
+    TAP_TRIES = 30
+    CORNERS = { "top left" => [0..60, 0..60], "top right" => [259..319, 0..60],
+                "bottom right" => [259..319, 179..239], "bottom left" => [0..60, 179..239] }.freeze
+    OLD_TAP_S = 10
+    FILTERS = [4, 3, 2].freeze
+    FILTER_TELLS = 5
+    EAR_AS_BEFORE = [%w[aec 0], %w[filter 4], %w[aec 1], %w[ahead 0], %w[barge 1]].freeze
+    OPTIONAL = ["interruption", "touch listen", "screen", "corners", "old tap", "iPhone look"].freeze
     DETAIL = /<Y[LR]_actual:\d+,PU_actual:\d+>/
     STACK_FLOOR = 512
     VERIFY_TOLERANCE = 3
@@ -84,18 +98,23 @@ module Acceptance
     def check_plan
       [["flash identity", -> { flash_identity }],
        ["boot", -> { boot }],
+       ["boot again", -> { boot_again }],
        ["pc:up", -> { pc_up }],
        ["torque on", -> { out = cli!("torque", "on"); record_connect_ms; out }],
        ["face neutral", -> { cli!("face", "neutral") }],
        ["led", -> { cli!("led", "both", "green", "solid") }],
        ["servo detail", -> { detail!(cli!("servo", "--yaw-left", "50", "--pitch-up", "30", "--time", "500")) }],
        ["servo health", -> { servo_health }],
-       ["tell", -> { tell }],
+       ["tell", -> { tell_with_the_microphone_shut }],
        ["play", -> { play }],
        ["microphone", -> { microphone }],
+       ["probe cut short", -> { probe_cut_short }],
        ["voice over the microphone", -> { voice_over_microphone }],
+       ["canceller alone", -> { canceller_alone }],
        ["music over the microphone", -> { with_ear { play } }],
+       ["silence", -> { silence }],
        ["listen", -> { listen }],
+       ["interruption", -> { interruption }],
        ["camera", -> { camera }],
        ["look", -> { look }],
        ["timings", -> { measure }],
@@ -103,6 +122,8 @@ module Acceptance
        ["selftest detail", -> { detail!(cli!("selftest")) }],
        ["touch listen", -> { touch }],
        ["screen", -> { screen }],
+       ["corners", -> { corners }],
+       ["old tap", -> { old_tap }],
        ["calibrate", -> { calibrate }],
        ["release and reconnect", -> { release_and_reconnect }],
        ["stack high-water", -> { stack_high_water }],
@@ -235,6 +256,8 @@ module Acceptance
     APP_BATCH_LIMIT_S = 120
     STOPPED_MARK = "[acceptance] stopped after"
     APP_WANTS = [APP_CONNECTED, "[batch] OK face=joy"].freeze
+    APP_SPEAKS = "connect;tell こんにちは。;tell いい天気だね。;feeling;feeling"
+    APP_SPEAKS_WANTS = [APP_CONNECTED, "[batch] OK tell", "[batch] OK feeling=own", "[batch] OK feeling=apple"].freeze
 
     def run_darwin
       d = @report["darwin"] = { "steps" => [], "timings" => {} }
@@ -253,8 +276,27 @@ module Acceptance
           raise Stop, "iPhone: no selftest detail in #{out.inspect}" unless detail
           detail
         end
+        step(d, "iPhone speaks") { app_speaks }
+        step(d, "iPhone look") { app_looks }
         step(d, "hand-off Mac → iPhone → Mac") { apple_hand_off(d) }
       end
+    end
+
+    def app_speaks
+      @ops.sleep(quiet)
+      out, t = app_batch!(APP_SPEAKS)
+      APP_SPEAKS_WANTS.each { |line| want!(out, line) }
+      told = out.lines.count { |l| l.strip == "[batch] OK tell" }
+      raise Stop, "iPhone: #{told} of 2 sentences were spoken: #{out.inspect}" unless told == 2
+      format("2 sentences, Feeling on and off, %.1f s", t)
+    end
+
+    def app_looks
+      @ops.sleep(quiet)
+      out, t = app_batch!("connect;look")
+      reply = out[/^\[batch\] reply=(.*)$/, 1].to_s.strip
+      raise Pending, "the iPhone's first look has no reply: #{out.inspect}" if reply.empty? || reply == "(none)"
+      format("reply=%s, %.1f s", reply, t)
     end
 
     def app_batch!(lines)
@@ -420,6 +462,11 @@ module Acceptance
       "#{firmware['boot_markers'].size} markers, no fault"
     end
 
+    def boot_again
+      BOOTS_AGAIN.times { boot }
+      "#{BOOTS_AGAIN} boots, no fault"
+    end
+
     def pc_up
       t0 = @ops.now
       PC_UP_TRIES.times do |i|
@@ -438,7 +485,12 @@ module Acceptance
     def tell
       out = cli!("tell", TELL_TEXT)
       raise Stop, "no `OK tell` in #{out.inspect}" unless out.include?("OK tell")
-      "spoken"
+    end
+
+    def tell_with_the_microphone_shut
+      counts("pace")
+      tell
+      "spoken, the VM's slowest round #{counts('pace')['slowest_ms']} ms"
     end
 
     def counts(name)
@@ -493,6 +545,19 @@ module Acceptance
       end
     end
 
+    def probe_cut_short
+      raised = counts("hear")["raised"]
+      with_ear { cli!("remote", "hear_probe") }
+      got = counts("hear")
+      PROBE_TRIES.times do
+        break unless got["state"] == "probing"
+        @ops.sleep(CLOSE_WAIT_S)
+        got = counts("hear")
+      end
+      holds!("hear", got, "off" => got["state"] == "off", "probe:-1" => got["probe"] == "-1", "raised of #{raised}" => got["raised"] == raised)
+      "the microphone shut in the middle of its probe, nothing raised"
+    end
+
     def probed
       PROBE_TRIES.times do
         got = counts("hear")
@@ -506,18 +571,87 @@ module Acceptance
       with_ear do
         before = counts("hear")
         counts("pace")
-        tell
+        TELLS.times do
+          tell
+          voice = counts("voice")
+          raise Stop, "someone spoke, or the robot took its own voice for one: #{voice}" if voice["state"] == "cut"
+          holds!("voice", voice, "done" => voice["state"] == "done", "late:0" => voice["late"] == "0")
+        end
         pace = counts("pace")
-        voice = counts("voice")
         hear = counts("hear")
-        raise Stop, "someone spoke, or the robot took its own voice for one: #{voice}" if voice["state"] == "cut"
-        holds!("voice", voice, "done" => voice["state"] == "done", "late:0" => voice["late"] == "0")
+        holds!("pace", pace, "slowest_ms within #{VM_LIMIT_MS}" => pace["slowest_ms"].to_i <= VM_LIMIT_MS)
         holds!("hear", hear, "aec:1" => hear["aec"] == "1", "aec_us_max over 0" => hear["aec_us_max"].to_i > 0,
                              "ear_drop of #{before['ear_drop']}" => hear["ear_drop"] == before["ear_drop"],
                              "internal_least of #{INTERNAL_FLOOR}" => hear["internal_least"].to_i >= INTERNAL_FLOOR,
                              "raised:0" => hear["raised"] == "0")
-        "aec_us_max #{hear['aec_us_max']}, internal_least #{hear['internal_least']}, none late, none dropped, the VM's slowest round #{pace['slowest_ms']} ms"
+        "#{TELLS} times, none late, cut or dropped, the VM's slowest round #{pace['slowest_ms']} ms, wait_ms_max #{hear['wait_ms_max']}, " \
+          "internal_least #{hear['internal_least']}"
       end
+    end
+
+    def overheard(text)
+      raise Stop, "the robot did not start to speak" unless cli!("remote", "say", text).strip == "true"
+      readings = []
+      readings << counts("hear") while cli!("remote", "sounding").strip == "true"
+      readings
+    end
+
+    def canceller_alone
+      with_ear do
+        cli!("remote", "hear_set", "ahead", "1")
+        counts("pace")
+        readings = overheard(LONG_TEXT)
+        pace = counts("pace")
+        "aec_us #{self.class.median(readings.map { |r| r['aec_us'].to_i })}, most #{readings.map { |r| r['aec_us_max'].to_i }.max}; " \
+          "the VM's slowest round behind it #{pace['slowest_ms']} ms"
+      ensure
+        @ops.cli(@root, "remote", "hear_set", "ahead", "0")
+      end
+    end
+
+    def compare_filters
+      raise Stop, "report #{@report['stamp']} has no deploy that finished ok; run acceptance:deploy" unless deployed?
+      @report["filters"] = FILTERS.map { |filter| with_filter(filter) }
+      @report
+    end
+
+    def with_filter(filter)
+      with_ear do
+        [%w[aec 0], ["filter", filter.to_s], %w[aec 1], %w[ahead 1], %w[barge 0]].each { |pair| cli!("remote", "hear_set", *pair) }
+        overheard(LONG_TEXT)
+        readings = overheard(LONG_TEXT)
+        [%w[ahead 0], %w[barge 1]].each { |pair| cli!("remote", "hear_set", *pair) }
+        cuts = Array.new(FILTER_TELLS) do
+          tell
+          counts("voice")["state"]
+        end.count("cut")
+        left = readings.select { |r| r["r"].to_i > 0 }.map { |r| r["e"].to_i * 100 / r["r"].to_i }
+        { "filter" => filter, "aec_us" => self.class.median(readings.map { |r| r["aec_us"].to_i }),
+          "aec_us_max" => readings.map { |r| r["aec_us_max"].to_i }.max, "left_percent" => self.class.median(left), "own_cuts" => cuts }
+      ensure
+        EAR_AS_BEFORE.each { |pair| @ops.cli(@root, "remote", "hear_set", *pair) }
+      end
+    end
+
+    def silence
+      heard = cli!("listen")[/^heard=(.*)$/, 1].to_s.strip
+      raise Stop, "nobody was to speak, the robot heard #{heard.inspect}" unless heard == "(nothing)"
+      "nothing heard in a quiet room"
+    end
+
+    def interruption
+      raise Pending, "no TTY, nobody to speak over the robot" unless @ops.tty?
+      stopped = Array.new(INTERRUPTIONS) do |i|
+        with_ear do
+          @ops.notice("speak over the robot until it stops, #{i + 1} of #{INTERRUPTIONS}")
+          cli!("tell", LONG_TEXT)
+          counts("voice")["state"]
+        end
+      end.count("cut")
+      found = "stopped #{stopped} of #{INTERRUPTIONS} times"
+      return found if stopped >= INTERRUPTIONS_WANTED
+      raise Stop, found if @ops.prompt("robotの声に、#{INTERRUPTIONS}回とも重ねて話した") == "y"
+      raise Pending, "#{found}, but nobody spoke over it each time"
     end
 
     def listen
@@ -529,9 +663,18 @@ module Acceptance
     end
 
     def look
-      reply = cli!("look")[/^reply=(.*)$/, 1].to_s.strip
-      raise Stop, "the first look has no reply: #{reply.inspect}" if reply.empty? || reply == "(none)"
-      "reply=#{reply}"
+      connects = status["connects"]
+      replies = ["look first", "look again"].map do |name|
+        ok, out, seconds = @ops.cli(@root, "look")
+        raise Stop, "#{name}: stackchan look failed:\n#{out}" unless ok
+        reply = out[/^reply=(.*)$/, 1].to_s.strip
+        raise Stop, "#{name} has no reply: #{reply.inspect}" if reply.empty? || reply == "(none)"
+        (@report["check"]["timings"][name] ||= []) << seconds
+        reply
+      end
+      after = status["connects"]
+      raise Stop, "the link was lost while the photos were read: connects #{connects} -> #{after}" unless connects == after
+      "reply=#{replies.first}"
     end
 
     def camera
@@ -620,6 +763,54 @@ module Acceptance
       raise Stop, "#{tap}, but no conversation ended within #{TALK_TRIES * TALK_WAIT_S} s"
     end
 
+    def corners
+      raise Pending, "no TTY, nobody to touch the corners" unless @ops.tty?
+      seen = CORNERS.map do |name, (across, down)|
+        got = tapped("touch the #{name} corner of the robot's screen, and stay silent") or raise Pending, "the #{name} corner was not touched within #{TAP_TRIES} s"
+        x, y = got.values_at("x", "y").map(&:to_i)
+        raise Stop, "the #{name} corner answered x=#{x} y=#{y}" unless across.cover?(x) && down.cover?(y)
+        "#{x},#{y}"
+      end
+      @ops.sleep(TALK_WAIT_S)
+      conversation_ended!
+      seen.join(" ")
+    end
+
+    def tapped(request)
+      before = counts("screen")["taps"].to_i
+      @ops.notice(request)
+      TAP_TRIES.times do
+        got = counts("screen")
+        return got if got["taps"].to_i > before
+        @ops.sleep(1)
+      end
+      nil
+    end
+
+    def conversation_ended!
+      TALK_TRIES.times do
+        return if counts("hear")["state"] == "off"
+        @ops.sleep(TALK_WAIT_S)
+      end
+      raise Stop, "the conversation of a tap did not end within #{TALK_TRIES * TALK_WAIT_S} s"
+    end
+
+    def old_tap
+      raise Pending, "no TTY, nobody to touch the robot's screen" unless @ops.tty?
+      before = counts("screen")["taps"].to_i
+      @ops.sleep(quiet)
+      raise Stop, "the robot did not let go of the Mac within #{quiet} s" unless status["link"] == "released"
+      @ops.notice("touch the robot's screen once, now")
+      @ops.sleep(OLD_TAP_S)
+      @ops.sleep(OLD_TAP_S)
+      cli!("face", "joy")
+      @ops.sleep(CLOSE_WAIT_S + 1)
+      state = counts("hear")["state"]
+      raise Pending, "the screen was not touched" unless counts("screen")["taps"].to_i > before
+      raise Stop, "a tap of #{OLD_TAP_S} s ago started a conversation" unless state == "off"
+      "a tap of before the link starts nothing"
+    end
+
     def touched(what, answer)
       raise Pending, "no TTY, nobody to touch #{what}" unless @ops.tty?
       @ops.notice("touch #{what}")
@@ -663,12 +854,12 @@ module Acceptance
       cli!("face", "neutral")
       c0 = status["connects"].to_i
       @ops.sleep(quiet)
-      seen = status["link"] == "released"
+      raise Stop, "the robot did not let go of the Mac within #{quiet} s" unless status["link"] == "released"
       t = face!("joy", {}, "face joy after the release failed")
       c1 = status["connects"].to_i
       raise Stop, "connects #{c0} -> #{c1}, want #{c0 + 1}" unless c1 == c0 + 1
       (@report["check"]["timings"]["release and reconnect"] ||= []) << t
-      format("release seen: %s, reconnect + face %.2f s", seen ? "yes" : "no", t)
+      format("the robot let go, reconnect + face %.2f s", t)
     end
 
     def face!(face, env, why)
@@ -765,6 +956,10 @@ module Acceptance
         end
       end
       out << table("darwin", @report["darwin"]) if @report["darwin"]
+      if @report["filters"]
+        out << "\n## Filters of the echo canceller\n\n| filter | aec_us | aec_us_max | left of its own sound | stopped itself, of #{FILTER_TELLS} |\n|---|---|---|---|---|\n"
+        @report["filters"].each { |f| out << "| #{f['filter']} | #{f['aec_us']} | #{f['aec_us_max']} | #{f['left_percent']} % | #{f['own_cuts']} |\n" }
+      end
       out
     end
   end
