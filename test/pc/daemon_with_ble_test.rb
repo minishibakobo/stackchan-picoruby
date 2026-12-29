@@ -33,10 +33,15 @@ class DaemonWithBleTest < Picotest::Test
     end
   end
 
-  class InterleavingBle < ScriptedCentral
+  class HeldBle < ScriptedCentral
+    attr_accessor :release
+    attr_reader :holding
+
     def initialize(raise_on: nil)
       super()
       @raise_on = raise_on
+      @release = true
+      @holding = false
     end
 
     def send
@@ -44,32 +49,16 @@ class DaemonWithBleTest < Picotest::Test
       yield b
       frame = b.to_frames[0]
       @log << [:start, frame]
-      i = 0
-      while i < 5
-        Task.pass
-        i += 1
-      end
+      @holding = true
+      Task.pass until @release
       if frame == @raise_on
         @log << [:raise, frame]
         raise StackChan::Controller::DeviceError, "rejected #{frame}"
       end
       @log << [:end, frame]
       self
-    end
-  end
-
-  class HeldBle < ScriptedCentral
-    attr_accessor :release
-
-    def initialize
-      super
-      @release = false
-    end
-
-    def send
-      yield StackChan::Controller::SendBuilder.new
-      Task.pass until @release
-      self
+    ensure
+      @holding = false
     end
   end
 
@@ -97,13 +86,23 @@ class DaemonWithBleTest < Picotest::Test
     StackChan::Controller::Daemon.new(link: link, central: central, log: log, actions: FACE)
   end
 
-  def run_two_face_calls(daemon, first, second)
-    t1 = Task.new(name: "first") do
-      daemon.act(:face, [first])
+  def while_a_joy_holds_the_token(daemon, ble, &second)
+    ble.release = false
+    result = nil
+    first = Task.new(name: "first") { result = daemon.act(:face, ["joy"]) }
+    Task.pass until ble.holding || result
+    seen = ble.log.size
+    other = Task.new(name: "second") do
+      second.call
+      ble.log << [:returned]
     end
-    t2 = Task.new(name: "second") { daemon.act(:face, [second]) }
-    t1.join
-    t2.join
+    token = daemon.instance_variable_get(:@token)
+    Task.pass until token.num_waiting == 1 || ble.log.size > seen
+    waiting = token.num_waiting
+    ble.release = true
+    first.join
+    other.join
+    waiting
   end
 
   def setup
@@ -111,44 +110,26 @@ class DaemonWithBleTest < Picotest::Test
   end
 
   def test_a_second_caller_starts_only_after_the_first_body_ends
-    ble = InterleavingBle.new
-    run_two_face_calls(build_daemon(ble), "joy", "sad")
-    assert_equal [[:start, { "F" => 2 }], [:end, { "F" => 2 }], [:drain], [:start, { "F" => 4 }], [:end, { "F" => 4 }]], ble.log
-  end
-
-  def test_a_second_caller_is_parked_on_the_token_while_the_first_holds_it
     ble = HeldBle.new
     daemon = build_daemon(ble)
-    t1 = Task.new(name: "first") { daemon.act(:face, ["joy"]) }
-    t2 = Task.new(name: "second") { daemon.act(:face, ["sad"]) }
-    i = 0
-    while i < 10
-      Task.pass
-      i += 1
-    end
-    waiting = daemon.instance_variable_get(:@token).num_waiting
-    ble.release = true
-    t1.join
-    t2.join
-    assert_equal 1, waiting
+    assert_equal 1, while_a_joy_holds_the_token(daemon, ble) { daemon.act(:face, ["sad"]) }
+    assert_equal [[:start, { "F" => 2 }], [:end, { "F" => 2 }], [:drain], [:start, { "F" => 4 }], [:end, { "F" => 4 }], [:returned]], ble.log
   end
 
   def test_a_second_caller_starts_only_after_the_first_body_raises
-    ble = InterleavingBle.new(raise_on: { "F" => 2 })
-    run_two_face_calls(build_daemon(ble), "joy", "sad")
-    assert_equal [[:start, { "F" => 2 }], [:raise, { "F" => 2 }], [:drain], [:start, { "F" => 4 }], [:end, { "F" => 4 }]], ble.log
+    ble = HeldBle.new(raise_on: { "F" => 2 })
+    daemon = build_daemon(ble)
+    assert_equal 1, while_a_joy_holds_the_token(daemon, ble) { daemon.act(:face, ["sad"]) }
+    assert_equal [[:start, { "F" => 2 }], [:raise, { "F" => 2 }], [:drain], [:start, { "F" => 4 }], [:end, { "F" => 4 }], [:returned]], ble.log
   end
 
   def test_a_tick_waits_for_the_action_that_holds_the_token
-    ble = InterleavingBle.new
+    ble = HeldBle.new
     daemon = build_daemon(ble)
     daemon.act(:face, ["neutral"])
     ble.log.clear
-    t1 = Task.new(name: "action") { daemon.act(:face, ["joy"]) }
-    t2 = Task.new(name: "tick") { daemon.tick }
-    t1.join
-    t2.join
-    assert_equal [[:drain], [:start, { "F" => 2 }], [:end, { "F" => 2 }], [:drain]], ble.log
+    assert_equal 1, while_a_joy_holds_the_token(daemon, ble) { daemon.tick }
+    assert_equal [[:drain], [:start, { "F" => 2 }], [:end, { "F" => 2 }], [:drain], [:returned]], ble.log
   end
 
   def test_a_raising_tick_is_logged_and_the_next_tick_still_runs
@@ -163,7 +144,7 @@ class DaemonWithBleTest < Picotest::Test
   end
 
   def test_status_reports_the_link_next_to_ble_connected
-    daemon = build_daemon(InterleavingBle.new)
+    daemon = build_daemon(HeldBle.new)
     daemon.act(:face, ["joy"])
     status = daemon.status
     assert_equal "held", status[:link]
