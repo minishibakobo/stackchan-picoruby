@@ -13,6 +13,18 @@ class Si12TTest < Picotest::Test
     (0x02..0x06).each { |reg| assert(w.include?([Si12T::ADDR, [reg, 0x33]])) }
   end
 
+  def test_init_writes_these_registers_of_the_sensor_at_0x68_and_no_other
+    enable = (0x0A..0x0F).map { |reg| [reg, 0x00] }
+    sensitivity = (0x02..0x06).map { |reg| [reg, 0x33] }
+    data = [*enable, [0x09, 0x0F], [0x09, 0x07], [0x08, 0x22], *sensitivity]
+    assert_equal data.map { |d| [0x68, d] }, @i2c.writes
+  end
+
+  def test_read_zones_asks_for_the_output_register
+    @si.read_zones
+    assert_equal [[0x68, 1, [0x10]]], @i2c.reads
+  end
+
   def test_read_zones_unpacks_two_bits_per_zone
     @i2c.script_reads(0b00111001)
     assert_equal [1, 2, 3], @si.read_zones
@@ -34,6 +46,14 @@ class Si12TTest < Picotest::Test
     assert_equal 0, @si.poll
     assert_nil   @si.poll
     assert_nil   @si.poll
+  end
+
+  def test_poll_feels_the_lightest_touch_of_every_zone
+    (0..2).each do |zone|
+      @i2c.script_reads(1 << (2 * zone), 0)
+      assert_equal zone, @si.poll
+      assert_nil @si.poll
+    end
   end
 
   def test_poll_refires_after_release

@@ -32,6 +32,11 @@ class FT6336Test < Picotest::Test
     assert_equal [300, 200], @panel.read
   end
 
+  def test_read_takes_the_upper_bits_of_both_axes
+    touch(0x123, 0x145)
+    assert_equal [0x123, 0x145], @panel.read
+  end
+
   def test_read_without_a_finger_is_nil
     lift
     assert_nil @panel.read
@@ -39,6 +44,11 @@ class FT6336Test < Picotest::Test
 
   def test_read_with_more_fingers_than_the_panel_knows_is_nil
     touch(10, 20, fingers: 0x0F)
+    assert_nil @panel.read
+  end
+
+  def test_three_fingers_are_one_more_than_the_panel_knows
+    touch(10, 20, fingers: 3)
     assert_nil @panel.read
   end
 
