@@ -1,5 +1,5 @@
 class IosAppTest < Picotest::Test
-  PATH = "/tmp/_ios_app_test_app.rb"
+  PATH = "#{ENV['TMPDIR']}/_ios_app_test_app.rb"
   DETAIL = "<YR_actual:0,PU_actual:0>"
 
   class Capture
@@ -144,7 +144,7 @@ class IosAppTest < Picotest::Test
   end
 
   def test_play_streams_a_file_of_samples_under_its_title
-    sound = "/tmp/_ios_app_test_sound.pcm"
+    sound = "#{ENV['TMPDIR']}/_ios_app_test_sound.pcm"
     clip = "\x7f\x20\x33" * 4_000
     File.open(sound, "wb") { |f| f.write(clip) }
     assert_equal ok("OK play=わたしの 曲"), @daemon.act("play", "#{sound} わたしの 曲")

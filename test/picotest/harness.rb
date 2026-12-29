@@ -1,3 +1,5 @@
+require "fileutils"
+require "tmpdir"
 require_relative "../../lib/build_paths"
 
 module PicotestHarness
@@ -36,7 +38,7 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
                         *Dir[File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "*.rb")].sort]
   ROBOT_APP_RB = File.join(REPO_ROOT, "apps", "robot", "app.rb")
   MAC_APP_RB = File.join(REPO_ROOT, "apps", "mac", "app.rb")
-  EXTRACTED_ROBOT_APP_RB = "/tmp/_extracted_robot_app.rb"
+  EXTRACTED_ROBOT_APP_RB = File.join(Dir.tmpdir, "_extracted_robot_app_#{Process.pid}.rb")
 
   SUITES = {
     "device" => {
@@ -135,16 +137,17 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
   end
 
   def prepare
-    require "tmpdir"
     require File.join(PICORUBY_ROOT, "mrbgems", "picoruby-picotest", "mrblib", "picotest.rb")
     ENV["RUBY"] = ENV["PICOTEST_VM"] || PICORUBY_VM
     ENV["STACKCHAN_REPO_ROOT"] = REPO_ROOT
     extract_robot_app(ROBOT_APP_RB, EXTRACTED_ROBOT_APP_RB)
+    at_exit { FileUtils.rm_f(EXTRACTED_ROBOT_APP_RB) }
   end
 
   def run_file(suite, file)
     suite[:cruby].call
     Dir.mktmpdir do |dir|
+      ENV["TMPDIR"] = dir
       Picotest::Runner.new(suite[:dir], entries: [file], tmpdir: dir, load_files: suite[:load_files].call).run == 0
     end
   end

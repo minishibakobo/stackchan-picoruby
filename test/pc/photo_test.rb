@@ -71,7 +71,7 @@ class PhotoTest < Picotest::Test
   end
 
   def test_the_mac_app_writes_the_photo_to_the_path
-    path = "/tmp/stackchan-photo-test.jpg"
+    path = "#{ENV['TMPDIR']}/stackchan-photo-test.jpg"
     assert_equal({ status: :ok, out: "OK photo=#{path} bytes=#{JPEG.bytesize}", message: nil }, @daemon.act(:photo, [path]))
     assert_equal JPEG.bytesize, File.open(path, "rb") { |f| f.read }.bytesize
     File.delete(path)

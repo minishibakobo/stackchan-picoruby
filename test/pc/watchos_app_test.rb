@@ -1,5 +1,5 @@
 class WatchosAppTest < Picotest::Test
-  PATH = "/tmp/_watchos_app_test_app.rb"
+  PATH = "#{ENV['TMPDIR']}/_watchos_app_test_app.rb"
 
   def setup
     FakeClock.reset(0)

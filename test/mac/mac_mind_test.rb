@@ -1,6 +1,6 @@
 class MacMindTest < Picotest::Test
   @@made = nil
-  DIR = "/tmp"
+  DIR = ENV['TMPDIR']
 
   def mind(command)
     @@made = (@@made || 0) + 1

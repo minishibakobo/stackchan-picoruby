@@ -1,5 +1,5 @@
 class MacAppLoadTest < Picotest::Test
-  PATH = "/tmp/_mac_app_load_test_app.rb"
+  PATH = "#{ENV['TMPDIR']}/_mac_app_load_test_app.rb"
 
   def setup
     FakeClock.reset(0)
