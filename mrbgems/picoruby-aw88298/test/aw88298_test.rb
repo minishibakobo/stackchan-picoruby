@@ -12,6 +12,10 @@ class AW88298Test < Picotest::Test
     assert_equal 0x14C3, AW88298.aw88298_reg06(16000)
   end
 
+  def test_aw88298_reg06_tells_the_neighbours_of_the_table_apart
+    assert_equal [0x14C1, 0x14C4, 0x14C5], [11025, 22050, 24000].map { |rate| AW88298.aw88298_reg06(rate) }
+  end
+
   def test_aw88298_reg06_clamps_a_rate_above_the_table_to_the_last_entry
     assert_equal 0x14C9, AW88298.aw88298_reg06(192000)
   end
@@ -50,6 +54,12 @@ class AW88298Test < Picotest::Test
 
   def test_volume_db_starts_at_0
     assert_equal 0, speaker(FakeI2C.new).volume_db
+  end
+
+  def test_volume_db_goes_down_to_minus_96
+    i2c = FakeI2C.new
+    speaker(i2c).volume_db = -96
+    assert_equal [0x36, [0x0C, 0xC0, 0x64]], i2c.writes.last
   end
 
   def test_volume_db_outside_0_to_minus_96_raises

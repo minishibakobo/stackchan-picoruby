@@ -13,6 +13,19 @@ class StackchanLedTest < Picotest::Test
     assert_equal [StackchanLed::PIXEL_COUNT], count_call.last
   end
 
+  def test_initialize_drives_pin_13_with_a_pull_up_and_blanks_all_12_pixels
+    assert_equal [[:set_direction, [13, true]], [:set_pull_mode, [13, true]], [:set_drive_mode, [13, false]],
+                  [:set_led_count, [12]], [:write_led_ram, [[[0, 0, 0]] * 12]], [:refresh_leds, []]], @py32.calls
+  end
+
+  def test_the_left_half_is_pixels_0_to_5_and_the_right_half_6_to_11
+    @led.animate_side(:left, 7, 8, 9, :solid)
+    assert_equal [[7, 8, 9]] * 6 + [[0, 0, 0]] * 6, @py32.last_pixels
+    @led.animate_side(:left, 0, 0, 0, :off)
+    @led.animate_side(:right, 7, 8, 9, :solid)
+    assert_equal [[0, 0, 0]] * 6 + [[7, 8, 9]] * 6, @py32.last_pixels
+  end
+
   def test_fill_range_sets_only_the_given_indices
     @led.fill_range(0, 2, 10, 20, 30)
     @led.show
@@ -91,6 +104,16 @@ class StackchanLedTest < Picotest::Test
     assert_equal n + 1, led_ram_writes
   end
 
+  def test_every_part_of_a_colour_counts_as_a_change
+    [[1, 0, 0], [0, 1, 0], [0, 0, 1]].each do |rgb|
+      @led.animate_side(:left, *rgb, :blink)
+      @led.tick(0)
+      assert_equal rgb, @py32.last_pixels[0]
+      @led.tick(500)
+      assert_equal [0, 0, 0], @py32.last_pixels[0]
+    end
+  end
+
   def test_animator_set_always_writes_even_with_the_same_colour
     @led.animate_side(:left, 10, 20, 30, :solid)
     n = led_ram_writes
@@ -107,6 +130,16 @@ class StackchanLedTest < Picotest::Test
     @led.tick(t + 300)
     assert_equal [0, 0, 0], @py32.last_pixels[StackchanLed::LEFT_RANGE.first]
     assert_equal [4, 5, 6], @py32.last_pixels[StackchanLed::RIGHT_RANGE.first]
+  end
+
+  def test_a_flash_on_the_right_ends_at_its_deadline_too
+    t = Machine.board_millis
+    @led.flash_side(:right, 1, 2, 3)
+    deadline = t + 300
+    @led.tick(deadline - 1)
+    assert_equal [1, 2, 3], @py32.last_pixels[6]
+    @led.tick(deadline)
+    assert_equal [0, 0, 0], @py32.last_pixels[6]
   end
 
   def test_animate_side_after_a_flash_is_not_blanked_by_the_flash_deadline
@@ -163,6 +196,17 @@ class StackchanLedAnimatorTest < Picotest::Test
     assert_equal [lut[6], lut[6], lut[6]], @py32.last_pixels[StackchanLed::LEFT_RANGE.first]
   end
 
+  def test_breathing_goes_up_to_the_full_colour_and_down_again_in_3_seconds
+    a = animator
+    a.set(100, 0, 0, :breathing)
+    a.tick(0)
+    seen = (0..12).map do |i|
+      a.tick(i * 250)
+      @py32.last_pixels[0][0]
+    end
+    assert_equal [0, 5, 20, 45, 70, 90, 100, 90, 70, 45, 20, 5, 0], seen
+  end
+
   def test_breathing_returns_to_the_first_ratio_one_lut_period_later
     a = animator
     a.set(100, 0, 0, :breathing)
@@ -183,6 +227,13 @@ class StackchanLedAnimatorTest < Picotest::Test
     assert_equal [[5, 5, 5], [40, 0, 0]], @py32.last_pixels[10, 2]
     led.lamp(11, nil)
     assert_equal [5, 5, 5], @py32.last_pixels[11]
+  end
+
+  def test_two_lamps_are_lit_at_once
+    led = StackchanLed.new(@py32)
+    led.lamp(3, [40, 0, 0])
+    led.lamp(8, [0, 40, 0])
+    assert_equal [[40, 0, 0], [0, 40, 0]], [@py32.last_pixels[3], @py32.last_pixels[8]]
   end
 
   def test_solid_applies_immediately_without_tick
