@@ -25,13 +25,14 @@ paths:
 
 - **1つの振る舞いは1か所で確かめる**: 呼び出しの仕方、待ち、errorの返し方のような共通の動きは、それを持つclassのtestに書く。app（`apps/*/app.rb`）のtestは、そのappだけが決めること（ボタン、文言、色、角度）に限る。
 - **静的な規律は`test-host/source_rules_test.rb`**: コメント禁止、Rubyのwarning、testの外から使われない定義、文書が名指しするfileとtaskの実在、shell scriptの構文。人が読んで守っていた規律が破れたら、ここへ1件足す。
-- **testの効き目**: 行が実行されただけでは足りない。codeを1か所変えて、どのtestも落ちなければ、値まで見るtestを足す。
+- **testの効き目**: 行が実行されただけでは足りない。codeを1か所変えて、どのtestも落ちなければ、値まで見るtestを足す。device gemなら`GEM=<名前> bin/picorake mutation:run`がこれを全部の行で試し、どのtestも落ちなかった変更を並べる（先に`bin/picorake mutation:build`）。間違ったcodeを動かすので、`README.md`「Tests」のcontainerの中で流す。意味の無い変更（`@x = nil`を`nil`にする、上書きされる初期値を変える等）も残るので、0件は目標にせず、`bin/picorake test`にも入れない。
 
 ## Golden・依存VM・Rigor・CI
 
 - **face geometry golden**: `spec/golden/face_<name>.dump`。意図した変更時のみ`bin/picorake face:register_golden FACE=<name>`で更新。
 - **`picoruby-scservo`**: firmware buildがfetchする。build前は`SCSERVO_RB=`でcloneを指す。
 - **host VM build分離**: host VMは`vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/build/host-picotest`に建ち、R2P2-ESP32自身の`build/host`と分離している。全suiteが`uninitialized constant Picotest`になったらbuild名衝突を疑う。
+- **mutation用のVM**: `build_config/picoruby-mutation.rb`から`build/mutation`に建てる。変更を作って判定する側だけで、testを走らせるのは`host-picotest`のまま。mutationのためのgemを`build_config/picoruby-test.rb`へ足さない（実機に無い機能でtestが通ってしまうため）。
 - **`bin/picorake test`**: rigor、picotestの各file、`test-host/`の各file、`theorems/`を、CPUの数だけのprocessで同時に流し、失敗したものの出力だけを出す（`lib/job_pool.rb`）。testは別processと同時に走るので、固定名の一時fileや共有の生成物を使わない（`test-host/logic_library.rb`はlock fileで1つだけがbuildする）。
 - **`bin/picorake test:changed`**: 検査ごとに、読むfileの中身、`vendor/`のtreeとhost VM、Rubyとccの版が、この機械で最後に合格した時と同じなら飛ばす（`lib/test_inputs.rb`、記録は`build/test/passed.json`）。gitの差分は見ないので、commitやbranchの切り替えに左右されない。どの検査が読むか書かれていないfileは、全部の検査が読むものとして扱う。rigorだけは`--incremental`で、変わったfileとそれに依存するfileだけを解析し直す（`docs/rigor.md`）。
 - **検査を足した時、検査が読むfileを増やした時**: `lib/test_inputs.rb`の`READS`へ書き、`bin/picorake test:inputs`（Linux、`strace`が要る）で、実際に読むfileと食い違わないことを確かめる。picotestの注入sourceは`harness.rb`の`load_files`から自動で入る。`READS`に無い`test-host/`のtestは`test_inputs_test.rb`が落とす。

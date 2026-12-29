@@ -120,8 +120,8 @@ aot/kernels/         Ruby compiled ahead of time (spinel, spinel-mrbgem) into th
                      firmware: glyph expansion and motion
                      detection on core 0. See aot/README.md.
 build_config/        picoruby build configs: the firmware
-                     (esp32-stackchan.rb), the host test VM, the Mac VM and
-                     the iOS / watchOS VMs.
+                     (esp32-stackchan.rb), the host test VM, the VM of
+                     mutation:run, the Mac VM and the iOS / watchOS VMs.
 
 pc/stackchan-pico/         Launchd and process glue for the macOS side: the
                            `stackchan` wrapper, the boot files, the Mac's mind
@@ -343,6 +343,8 @@ SUITE=pc FILTER=central bin/picorake test   # one PicoRuby suite, test files who
 bin/picorake test:host                 # only the CRuby tests (test-host/)
 bin/picorake theorems:check            # only the theorems
 bin/picorake r2p2:qemu_check           # the firmware, booted in QEMU
+bin/picorake mutation:build            # the VM that mutation:run uses, beside the test VM
+GEM=si12t bin/picorake mutation:run    # changes one place of a gem's source at a time and lists the changes its tests miss
 ```
 
 `bin/picorake test` runs one process per CPU and prints the output of what failed.
@@ -373,6 +375,24 @@ The test VM builds as `host-picotest` and the firmware's own host tools build as
 does not treat MRUBY_CONFIG as a dependency of objects it has already built:
 with one build directory, whichever config ran last keeps what the other
 left, and every suite fails with `uninitialized constant Picotest`.
+
+`bin/picorake mutation:run` tells whether the tests of a device gem notice a wrong source
+([picoruby-picotest-mutation](https://github.com/minishibakobo/picoruby-picotest-mutation)).
+`GEM` is `stackchan-led`, `si12t`, `ft6336`, `es7210` or `aw88298`; `JOBS` (4) is how many VMs run at once
+and `TIMEOUT` (10) how many seconds one may take. The tests run in the test VM as it is. What changes the
+source is a VM of its own (`build_config/picoruby-mutation.rb`), so the test VM gets no gem that the
+firmware lacks. It exits with 1 while a change survives, and some that survive mean nothing, such as
+`@x = nil` changed to `nil`. So it is no part of `bin/picorake test`; read the list. It looks at the gem's
+own tests only, not at `test/device/`.
+
+A changed source is wrong code that runs, so run it in a container. This one has no network and cannot
+write to the checkout. It needs the VMs built on Linux, on the system of the image (here Ubuntu 24.04), whose
+`/usr` it takes; the VMs that a Mac builds do not run in it:
+
+```bash
+prism=$(bundle show prism)
+docker run --rm --network none --read-only --tmpfs /tmp -v /usr:/usr:ro -v "$PWD:$PWD:ro" -v "$prism:$prism:ro"   -e LC_ALL=C.UTF-8 -e REPO="$PWD" -e PRISM_LIB="$prism/lib" -e GEM=si12t ubuntu:24.04   "$PWD/build/mutation/host-mutation/bin/picorake" -f "$PWD/tools/mutation.rake" run
+```
 
 Every build of PicoRuby goes through `tools/picoruby_build.sh`. It runs the build on the CRuby
 that `.ruby-version` names, as everything else here does, and with ZJIT (`rbenv install`, with Rust installed, or
