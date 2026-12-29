@@ -153,6 +153,23 @@ namespace :picotest do
   end
 end
 
+MUTATION_BUILD = File.expand_path("build/mutation", __dir__)
+
+namespace :mutation do
+  desc "Build the VM that changes sources and runs their tests (build_config/picoruby-mutation.rb), beside the test VM"
+  task :build => "picotest:ensure_vm" do
+    sh PICORUBY_BUILD, "env", "MRUBY_CONFIG=#{File.expand_path('build_config/picoruby-mutation.rb', __dir__)}",
+       "MRUBY_BUILD_DIR=#{MUTATION_BUILD}", "rake", "-C", PICORUBY_ROOT
+  end
+
+  desc "Change one place of a gem's source at a time and list the changes no test of the gem notices. GEM=si12t JOBS=4 TIMEOUT=10. Run it in a container"
+  task :run do
+    prism = `bundle show prism`.strip
+    run "env", "REPO=#{__dir__}", "PRISM_LIB=#{prism}/lib", File.join(MUTATION_BUILD, "host-mutation", "bin", "picorake"),
+        "-f", File.expand_path("tools/mutation.rake", __dir__), "run"
+  end
+end
+
 namespace :aot do
   desc "Fetch spinel-mrbgem / spinel / picoruby-multicore at their pins and build spinel (tools/aot/setup.sh)"
   task :setup do
