@@ -77,7 +77,6 @@ module DeviceCheck
     def features = @definition["features"]
     def robot? = !@homes.empty?
     def auto(section = nil) = @definition["auto"].keys.select { |name| section ? @sections[name] == section : @sections.key?(name) }
-    def iphone? = auto.any? { |name| group(name) == "iphone" }
     def group(name) = @definition["auto"].fetch(name)["group"]
 
     def human(section = nil)
