@@ -1,7 +1,7 @@
 # rigor
 
 [rigor](https://github.com/rigortype/rigor) is a type-inference static analyzer for Ruby.
-It runs on the host over `acceptance/ apps/ lib/ mrbgems/ pc/ test/ test-host/`.
+It runs on the host over `check/ apps/ lib/ mrbgems/ pc/ test/ test-host/`.
 
 ## Why it is not in the Gemfile
 

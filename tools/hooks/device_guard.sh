@@ -65,8 +65,8 @@ case "$cmd" in
 esac
 
 case "$cmd" in
-  *rake*acceptance:deploy*|*rake*acceptance:app*|*acceptance.rb*acceptance:deploy*|*acceptance.rb*acceptance:app*)
-    printf '%s\n' 'BLOCKED: Run acceptance:deploy and acceptance:app in a subagent via /stackchan-device-acceptance, not directly in main context.' >&2
+  *rake*check:deploy*|*rake*check:app*|*check.rb*check:deploy*|*check.rb*check:app*)
+    printf '%s\n' 'BLOCKED: Run check:deploy and check:app in a subagent via /stackchan-check, not directly in main context.' >&2
     exit 2
     ;;
 esac

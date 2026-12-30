@@ -393,39 +393,44 @@ namespace :ios do
   end
 end
 
-namespace :acceptance do
-  desc "Pin every tree in acceptance/lock.yml, build from this checkout and flash the firmware once (the only firmware write of a report), then send the app (~20 min). STAMP= names the report"
+namespace :check do
+  desc "Write the check sheet of this change from check/definition.yml: what to check on the desk, on the robot and by a person, and what is left out and why. BASE= (default: the commit that last passed on the robot) COMMIT= (default: this tree)"
+  task :sheet do
+    tool "check", "check:sheet"
+  end
+
+  desc "Pin every tree in check/lock.yml, build from this checkout and flash the firmware once (the only firmware write of a report), then send the app (~20 min). STAMP= names the report"
   task :deploy do
-    tool "acceptance", "acceptance:deploy"
+    tool "check", "check:deploy"
   end
 
-  desc "Boot the app under QEMU, then on a PASS re-send only the app (never the firmware) to the deployed board, read the identity and boot again; empties the check. STAMP= or the latest report"
+  desc "Boot the app under QEMU, then on a PASS re-send only the app (never the firmware) to the deployed board, read the identity and boot again; empties the checks. STAMP= or the latest report"
   task :app do
-    tool "acceptance", "acceptance:app"
+    tool "check", "check:app"
   end
 
-  desc "Check the deployed firmware without writing flash: identity, boot, pc:up, BLE + dRuby, timings, controller, questions (~25 min). STAMP= or the latest report; FROM=<step> keeps the earlier steps"
-  task :check do
-    tool "acceptance", "acceptance:check"
+  desc "Run the items of the sheet that the machine judges on the deployed robot, without writing flash. ONLY=a,b runs those again. STAMP= or the latest report"
+  task :auto do
+    tool "check", "check:auto"
   end
 
-  desc "Build apps/ios and apps/watchos for the device at the locked R2P2-darwin, run the iPhone app in batch mode against the deployed firmware, then hand the robot Mac → iPhone → Mac (a paired iPhone, no one tapping). STAMP= or the latest report"
-  task :darwin do
-    tool "acceptance", "acceptance:darwin"
+  desc "Build apps/ios and apps/watchos for the device at the locked R2P2-darwin and run the iPhone's items of the sheet (a paired, unlocked iPhone, no one tapping). STAMP= or the latest report"
+  task :iphone do
+    tool "check", "check:iphone"
   end
 
-  desc "Measure the echo canceller with its filter at 4, 3 and 2: its time, what it leaves, how often the robot stops itself (~3 min, a quiet room, after a check). STAMP= or the latest report"
+  desc "Record that a person accepts a failure of a machine's item: ITEM= REASON=. It asks on the terminal. STAMP= or the latest report"
+  task :waive do
+    tool "check", "check:waive"
+  end
+
+  desc "Show a person each item of the sheet, one at a time and without a time limit, and record the answer. Refuses while a machine's item is open. ONLY=a,b. STAMP= or the latest report"
+  task :human do
+    tool "check", "check:human"
+  end
+
+  desc "Measure the echo canceller with its filter at 4, 3 and 2: its time, what it leaves, how often the robot stops itself (~3 min, a quiet room, after check:deploy). STAMP= or the latest report"
   task :filters do
-    tool "acceptance", "acceptance:filters"
-  end
-
-  desc "Ask again for the touches and the voice nobody gave the check: head, screen, corners, interruption. STAMP= or the latest report"
-  task :touch do
-    tool "acceptance", "acceptance:touch"
-  end
-
-  desc "Ask the questions the check left unanswered (it ran without a TTY). STAMP= or the latest report"
-  task :answer do
-    tool "acceptance", "acceptance:answer"
+    tool "check", "check:filters"
   end
 end

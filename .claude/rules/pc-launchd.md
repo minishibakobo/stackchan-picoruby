@@ -16,7 +16,7 @@ paths:
 
 - `apps/mac/app.rb`は`App = StackChan.controller do |c| … end` 1つだけのDSLファイル（`c.action`がCLI verb、`c.hold`、`c.on_reply`）。
 - `pc/stackchan-pico`はlaunchdとprocessの接着のみ: `boot_daemon.rb`がcontroller gemと`apps/mac/app.rb`をsourceで`load`して`App.serve`、`boot_cli.rb`が`cli.rb`と`calibration.rb`のみ`load`してCLI起動、`bin/stackchan`、`StackchanPico-Info.plist`（launchd plistは`lib/launch_agent.rb`生成）、`fake_ble.rb`（`BLE_FAKE=1`）。
-- Macの常駐はdaemon 1つ。AIの返事、写真の説明、曲の読み出し、聞いた声の文字化は`pc/stackchan-pico/app/mac_mind.rb`の`MacMind`（iPhoneと同じ`Mind`の子class）が同じprocessの中で行う。BLEのkeepaliveも同じVMなので、**VMを止める呼び出しを足さない**: `IO.popen`の`read`や`system`で外の終了を待つと、その間linkとほかのverbが止まる。外のcommandは背景で走らせ、結果のfileを`sleep_ms`で待つ（`MacMind#answer_of`）。`FoundationModel::Session`は20 msごとに譲って待つ。`Vision`は終わるまでVMを止めるので、Macでは別processの`boot_see.rb`が呼ぶ（iPhoneは別processを作れず、VMが止まる）。返事を作る`picoruby-foundation-model`は`build_config/darwin-stackchan-pc.rb`でbranch fetchし、shaは`acceptance/lock.yml`の`darwin.repos`。Macは声を作らない。
+- Macの常駐はdaemon 1つ。AIの返事、写真の説明、曲の読み出し、聞いた声の文字化は`pc/stackchan-pico/app/mac_mind.rb`の`MacMind`（iPhoneと同じ`Mind`の子class）が同じprocessの中で行う。BLEのkeepaliveも同じVMなので、**VMを止める呼び出しを足さない**: `IO.popen`の`read`や`system`で外の終了を待つと、その間linkとほかのverbが止まる。外のcommandは背景で走らせ、結果のfileを`sleep_ms`で待つ（`MacMind#answer_of`）。`FoundationModel::Session`は20 msごとに譲って待つ。`Vision`は終わるまでVMを止めるので、Macでは別processの`boot_see.rb`が呼ぶ（iPhoneは別processを作れず、VMが止まる）。返事を作る`picoruby-foundation-model`は`build_config/darwin-stackchan-pc.rb`でbranch fetchし、shaは`check/lock.yml`の`darwin.repos`。Macは声を作らない。
 - `hal-task-darwin`（`vendor/R2P2-darwin/mrbgems`、tickをVM threadにだけ配る）はMac config（`build_config/darwin-stackchan-pc.rb`）にだけ入れる。
 
 ## Build・依存の罠

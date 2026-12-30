@@ -40,4 +40,4 @@ Console shows:
 2. `[batch] link=released …` (output of `status` — the first call that instantiates the BLE central inside the Darwin VM, catching missing language-extension gems such as `mruby-hash-ext`/`mruby-numeric-ext`/`mruby-method` that produce `[batch] vm_call:1: undefined method …`)
 3. `[batch] end`
 
-Do not run `bin/picorake ios:run` or `bin/picorake ios:all` (they block on `open -a Simulator`). Batches reaching a physical robot (`"connect;joy"`) belong to `/stackchan-device-acceptance` (`darwin`).
+Do not run `bin/picorake ios:run` or `bin/picorake ios:all` (they block on `open -a Simulator`). Batches reaching a physical robot (`"connect;joy"`) belong to `/stackchan-check` (`darwin`).

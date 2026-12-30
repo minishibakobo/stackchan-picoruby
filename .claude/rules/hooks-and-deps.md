@@ -3,7 +3,7 @@ paths:
   - ".claude/**"
   - "tools/hooks/**"
   - "tools/check_deps_pushed.sh"
-  - "acceptance/lock.yml"
+  - "check/lock.yml"
 ---
 
 # Claude Code Hooksと依存ガード制約
@@ -27,8 +27,8 @@ paths:
   - `build/repos`への`rm -rf`
 - **main contextのみブロック（hook stdin JSONに`"agent_id"`が無い場合）**:
   - `r2p2:boards`・`r2p2:flash_identity`・`r2p2:qemu_check`・`bin/capture-with-pty`経由の`r2p2:monitor`を除く`bin/picorake r2p2:*`
-  - `bin/picorake acceptance:deploy`・`bin/picorake acceptance:app`
-  - `tools/device.rb`・`tools/acceptance.rb`の直接実行も、同じtask名で同じ判定
+  - `bin/picorake check:deploy`・`bin/picorake check:app`
+  - `tools/device.rb`・`tools/check.rb`の直接実行も、同じtask名で同じ判定
 - `context: fork`のSkillおよびsubagent経由の実行には`"agent_id"`が付与されるため自動通過する。緊急overrideは`STACKCHAN_DEVICE_GUARD=off`を前置する。
 
 ## `tools/hooks/cloud_prepare.sh`

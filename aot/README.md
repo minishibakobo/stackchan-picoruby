@@ -45,4 +45,4 @@ build/host-aot/bin/picoruby bench/aot_ab.rb
 
 Each pair is checked for equal bytes before it is timed. Host wall-clock only;
 device timings come from
-`/stackchan-device-acceptance`.
+`/stackchan-check`.
