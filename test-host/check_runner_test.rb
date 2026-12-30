@@ -36,7 +36,7 @@ class CheckRunnerTest < Test::Unit::TestCase
 
   class FakeOps
     attr_reader :limits, :calls, :heads, :dirty, :submodules, :files, :robot, :exists, :trees
-    attr_accessor :boot_log, :cli_out, :answers, :on_rake, :fail_rake, :tty, :on_now, :app_out, :rake_out
+    attr_accessor :app_alone_out, :boot_log, :cli_out, :answers, :on_rake, :fail_rake, :tty, :on_now, :app_out, :rake_out
 
     def initialize
       @calls = []
@@ -126,7 +126,7 @@ class CheckRunnerTest < Test::Unit::TestCase
       @clock += 9.5
       lines = env["APP_LAUNCH_ARGS"][/\A-StackchanBatch "(.*)"\z/, 1].split(";")
       custom = @app_out[platform]
-      return custom.call(lines) if custom
+      return custom.call(lines) if custom && (lines.first != "feeling" || @app_alone_out)
       own = false
       out = lines.map do |line|
         case line
@@ -134,6 +134,7 @@ class CheckRunnerTest < Test::Unit::TestCase
         when "joy" then app_take(platform) ? "OK face=joy" : APP_BUSY
         when /\Atell ./ then "OK tell"
         when "feeling" then "OK feeling=#{(own = !own) ? 'own' : 'apple'}"
+        when "status" then "link=released connects=0"
         when "look" then "reply=だれかおるね"
         when "selftest" then "OK selftest detail=\"<YL_actual:50,PU_actual:29>\\n\""
         end
@@ -1057,9 +1058,9 @@ class CheckRunnerTest < Test::Unit::TestCase
   def test_only_the_iphone_runs_a_batch_after_both_builds
     run_darwin_only
     runs = rakes.select { |c| c[2].end_with?(":device:run") }
-    assert_equal ["connect;joy;selftest", DeviceCheck::Runner::APP_SPEAKS, "connect;look", "joy"],
+    assert_equal ["feeling;feeling;status", "connect;joy;selftest", DeviceCheck::Runner::APP_SPEAKS, "connect;look", "joy"],
                  runs.map { |c| c[3]["APP_LAUNCH_ARGS"][/\A-StackchanBatch "(.*)"\z/, 1] }
-    assert_equal APP_ENV, runs.first[3]
+    assert_equal APP_ENV, runs[1][3]
     last_build = @ops.calls.rindex { |c| c[0] == :rake && c[2] == "watchos:device:build" }
     assert_operator last_build, :<, @ops.calls.index(runs.first)
   end
@@ -1067,7 +1068,7 @@ class CheckRunnerTest < Test::Unit::TestCase
   def test_darwin_passes_on_the_machine_answers_alone
     r = run_darwin_only
     assert_equal ["pin R2P2-darwin", "ios:device:lib", "ios:gen", "ios:device:build", "watchos:device:lib",
-                  "watchos:gen", "watchos:device:build", "pin R2P2-darwin holds", "iPhone batch",
+                  "watchos:gen", "watchos:device:build", "pin R2P2-darwin holds", "iPhone alone", "iPhone batch",
                   "iPhone speaks", "iPhone look", "hand-off Mac → iPhone → Mac"], iphone_steps(r).map { |s| s["name"] }
     assert iphone_steps(r).all? { |s| s["ok"] }
     assert_equal "<YL_actual:50,PU_actual:29>", darwin_step(r, "iPhone batch")["detail"]
@@ -1105,6 +1106,17 @@ class CheckRunnerTest < Test::Unit::TestCase
     assert_equal "fail", r["verdict"]
   end
 
+  def test_an_iphone_that_takes_the_robot_to_switch_feeling_fails
+    @ops.app_alone_out = true
+    { "[batch] busy: robot is held by another controller or unreachable\n[batch] link=busy connects=0\n[batch] end\n" => /OK feeling=own/,
+      "[batch] OK feeling=own\n[batch] OK feeling=apple\n[batch] link=held connects=1\n[batch] end\n" => /took the robot/ }.each do |out, why|
+      @ops.app_out["ios"] = ->(_lines) { out }
+      s = darwin_step(run_darwin_only, "iPhone alone")
+      assert_equal false, s["ok"]
+      assert_match why, s["detail"]
+    end
+  end
+
   def test_an_iphone_that_never_connects_fails_its_batch
     @ops.app_out["ios"] = ->(_lines) { "[batch] busy: robot is held by another controller or unreachable\n[batch] end\n" }
     r = run_darwin_only
@@ -1130,7 +1142,7 @@ class CheckRunnerTest < Test::Unit::TestCase
 
   def test_an_iphone_batch_stopped_by_the_limit_fails_the_step
     def @ops.rake(dir, *tasks, env: {}, limit: nil)
-      return super unless tasks.first == "ios:device:run"
+      return super unless tasks.first == "ios:device:run" && env["APP_LAUNCH_ARGS"].include?("connect")
       @calls << [:rake, dir, *tasks, env]
       [false, "[batch] Connected; dRuby pair bound\n[check] stopped after 120 s\n", 0]
     end

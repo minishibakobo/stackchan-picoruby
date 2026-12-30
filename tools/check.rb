@@ -24,10 +24,13 @@ end
 
 def commit_here?(sha) = system("git", "-C", ROOT, "cat-file", "-e", "#{sha}^{commit}", err: File::NULL)
 
-def check_session(stamp, base: nil)
+def check_session(stamp, sheet: nil)
   require_relative "../check/runner"
   require_relative "../check/ops"
-  ENV["BASE"] ||= base if base
+  if sheet && !ENV["BASE"]
+    ENV["BASE"] = sheet["base"]
+    ENV["COMMIT"] ||= sheet["head"]
+  end
   device_env = -> { { "ESPPORT" => resolve_espport, "STACKCHAN_USB_SERIAL" => EspPort.serial_from(ENV, ROOT) } }
   runner = nil
   ops = DeviceCheck::Ops.new("/tmp/stackchan-picoruby-debug/check/#{stamp}", device_env: device_env)
@@ -47,7 +50,7 @@ def check_report
   abort "[check] no report #{json || "under #{CHECK_RESULTS}"}" unless json && File.exist?(json)
   before = JSON.parse(File.read(json))
   abort "[check] #{json}は前の形の記録なので、続きから流せない。check:deployで新しい記録を作る" unless before.key?("waived")
-  check_session(before["stamp"], base: before.dig("sheet", "base")).tap { |runner| runner.report.merge!(before) }
+  check_session(before["stamp"], sheet: before["sheet"]).tap { |runner| runner.report.merge!(before) }
 end
 
 def check_do(runner)

@@ -13,8 +13,8 @@ stages:
     name: 実機の自動検査
     what: 本物のrobotを機械が動かし、機械が読み取れる値で判定する。受け入れ検査に進めるかどうかの材料で、使って良いという判断ではない。
     judge: 機械
-    run: check:deploy（appだけ変えた時はcheck:app）、check:auto、検査票にiPhoneの項目があればcheck:iphone
-    result: 失敗が残る間は受け入れ検査を始められず、mergeもしない。人間が認めた失敗だけは、理由を記録して先へ進める（check:waive）。
+    run: firmwareとrobotのapp（apps/robot）を載せるcheck:deploy（robotのappだけ変えた時はcheck:app）、check:auto、検査票にiPhoneの項目があればcheck:iphone。載せた物が同じでも、続きから流せる記録が無ければcheck:deployから始める
+    result: 失敗か未実施が残る間は受け入れ検査を始められず、mergeもしない。人間が認めた失敗と、それを待っていた項目だけは、理由を記録して先へ進める（check:waive）。起動と接続（groupがstart）の失敗は認められない。
   human:
     name: 受け入れ検査
     what: 人間がrobotを見て、聞いて、触って、使って良いかを決める場。
@@ -38,7 +38,7 @@ references:
 
 # 自動検査の項目。上から順に流す。
 # group: start = 起動と接続で、失敗したら全体を止める。quiet = 音が出ない。sound = 音が出る。iphone = iPhoneのappで流す。
-# needs: ここに書いた項目が失敗したら、流さずに未実施とする。それ以外の項目の失敗では止めない。
+# needs: ここに書いた項目が失敗したら、流さずに未実施とする。それ以外の項目の失敗では止めない。ただし、失敗の後でrobotにつながらなければ、残りを全部未実施とする。
 # noise: 雑音を鳴らす。マイクか音を変えた時だけ流す。
 auto:
   "flash identity": {group: start, checks: "載っているfirmwareがcheck/lock.ymlの物"}
@@ -69,13 +69,14 @@ auto:
   "music over the microphone": {group: sound, needs: ["play"], checks: "マイクを開けたまま曲が最後まで鳴る"}
   "stack high-water": {group: sound, checks: "VMのstackが512 B以上残る"}
   "torque off": {group: sound, checks: "サーボの力が抜ける"}
+  "iPhone alone": {group: iphone, checks: "robotにつながっていないiPhoneのappが、表情の選び手の切り替えに答える"}
   "iPhone batch": {group: iphone, checks: "iPhoneのappがつながり、顔と自己診断の命令に答えが返る"}
   "iPhone speaks": {group: iphone, needs: ["iPhone batch"], checks: "iPhoneのappから2文を話し、表情の選び手を切り替える"}
   "iPhone look": {group: iphone, needs: ["iPhone batch"], checks: "iPhoneのappからrobotのカメラで見て、返事が返る"}
   "hand-off Mac → iPhone → Mac": {group: iphone, needs: ["iPhone batch"], checks: "robotの持ち主がMac、iPhone、Macの順に移る"}
 
 # 受け入れ検査の項目。do = する事、good = こうなれば良い、sound = 鳴る音と回数。時間制限は置かない。
-# 人の準備ができてEnterを押してから始まり、何度でもやり直せる。
+# 名前は自動検査の項目と重ねない。人の準備ができてEnterを押してから始まり、何度でもやり直せる。
 human:
   servo:
     do: robotの首を見る。
@@ -89,7 +90,7 @@ human:
     do: 画面を1回タップし、右上に青い丸が出たら「今日はいい天気ですね」と話しかける。返事を聞いたら黙る。
     good: タップで顔とLEDが変わり、話しかけた事に合う返事を声でする。
     sound: 返事の声が1回
-  boot:
+  power_on:
     do: robotの電源を切って入れ直し、画面を見る。
     good: 目を閉じた顔が出る。
     sound: 鳴らない
@@ -117,7 +118,7 @@ human:
     do: 端末に出た場所の写真を開いて見る。
     good: robotの前にある物が、正しい向きと色で写っている。
     sound: 鳴らない
-  watch:
+  follow:
     do: 画面の右上に赤い丸が出たら、robotの前で手を左、右とゆっくり動かす。
     good: 首が、手の動いた方を向く。
     sound: 鳴らない
@@ -186,7 +187,7 @@ features:
     name: 起動
     near: [link]
     auto: ["boot", "boot again", "stack high-water"]
-    human: [boot]
+    human: [power_on]
     files:
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/boot.rb
       - mrbgems/picoruby-stackchan-board/**/*
@@ -281,7 +282,7 @@ features:
     name: カメラ
     near: [link]
     auto: ["camera", "watch", "look"]
-    human: [photo, watch]
+    human: [photo, follow]
     files:
       - mrbgems/picoruby-stackchan-camera/**/*
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/camera.rb
@@ -330,7 +331,7 @@ features:
   iphone:
     name: iPhoneのapp
     near: [link, voice]
-    auto: ["iPhone batch", "iPhone speaks", "iPhone look", "hand-off Mac → iPhone → Mac"]
+    auto: ["iPhone alone", "iPhone batch", "iPhone speaks", "iPhone look", "hand-off Mac → iPhone → Mac"]
     human: [iphone_talk, iphone_camera, iphone_face, iphone_music]
     files:
       - apps/ios/**/*
@@ -341,7 +342,7 @@ features:
   feeling:
     name: 返事に合う顔を選ぶ小さなmodel
     near: [face]
-    auto: ["iPhone batch", "iPhone speaks"]
+    auto: ["iPhone alone", "iPhone batch", "iPhone speaks"]
     human: [iphone_face]
     files:
       - mrbgems/picoruby-stackchan-feeling/**/*
@@ -419,7 +420,7 @@ no_robot:
   - Gemfile.lock
   - Rakefile
   - "{.claude,.github,bench,docs,spec,test,test-host,theorems,aot/test,check}/**/*"
-  - acceptance/**/*   # checkの前の置き場
+  - "{acceptance/**/*,tools/acceptance.rb}"   # checkの前の置き場
   - mrbgems/*/test/**/*
   - bin/{picorake,capture-with-pty}
   - build_config/{picorake,picoruby-aot-host,picoruby-mutation,picoruby-test}.rb

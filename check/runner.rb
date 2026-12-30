@@ -118,7 +118,8 @@ module DeviceCheck
     end
 
     def iphone_plan
-      { "iPhone batch" => -> { app_answers },
+      { "iPhone alone" => -> { app_alone },
+        "iPhone batch" => -> { app_answers },
         "iPhone speaks" => -> { app_speaks },
         "iPhone look" => -> { app_looks },
         "hand-off Mac → iPhone → Mac" => -> { apple_hand_off } }
@@ -128,14 +129,14 @@ module DeviceCheck
       { "servo" => -> { show_servo },
         "voice" => -> { tell; counts("voice").to_s },
         "talk" => -> { cli!("face", "neutral"); by_hand("始めて良い。会話が終わって静かになったら"); "last_action=#{status['last_action']}" },
-        "boot" => -> { by_hand("電源を入れ直して顔が出たら", linked: false); linked? ? "つながった" : raise(Stop, "robotにつながらない") },
+        "power_on" => -> { by_hand("電源を入れ直して顔が出たら", linked: false); linked? ? "つながった" : raise(Stop, "robotにつながらない") },
         "faces" => -> { show(FACES.map { |face| ["face", face] }) },
         "led" => -> { show([%w[led left red solid], %w[led right blue solid], %w[led both green blink], %w[led both green off]]) },
         "music" => -> { play },
         "listen" => -> { listen },
         "interruption" => -> { with_ear { cli!("tell", LONG_TEXT); "voice=#{counts('voice')['state']}" } },
         "photo" => -> { camera.tap { @ops.notice("写真: #{PHOTO}") } },
-        "watch" => -> { follow },
+        "follow" => -> { follow },
         "head" => -> { by_hand("始めて良い。3か所なでて、声が終わったら", linked: false); "人が見る" },
         "corners" => -> { corners },
         "old_tap" => -> { old_tap },
@@ -499,6 +500,13 @@ module DeviceCheck
       detail = out.lines.find { |l| l.start_with?("[batch] OK selftest detail=") }.to_s[DETAIL]
       raise Stop, "iPhone: no selftest detail in #{out.inspect}" unless detail
       detail
+    end
+
+    def app_alone
+      out, = app_batch!("feeling;feeling;status")
+      ["[batch] OK feeling=own", "[batch] OK feeling=apple"].each { |line| want!(out, line) }
+      raise Stop, "iPhone: the app took the robot: #{out.inspect}" unless out.include?("[batch] link=released")
+      "switched twice, link=released"
     end
 
     def app_speaks

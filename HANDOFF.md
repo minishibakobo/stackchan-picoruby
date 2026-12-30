@@ -50,7 +50,7 @@ core 0, and the two share the core when 110 ms of sound wait. How long the real 
 `remote pace`, and `chunk_us`, `wait_ms_max` and `ear_drop` of `remote hear`.
 
 The iPhone app can pick the robot's face with a small model of its own instead of Apple's
-(`Feeling`, off at start). Its tests pass on Linux; no VM or app of a Mac has been built with it.
+(`Feeling`, off at start). Its tests pass on Linux, and the app switched it in the Simulator; no iPhone has run it.
 
 A cloud session of the environment `stackchan-picoruby` starts with the tools, `vendor/R2P2-ESP32`,
 the host VM and picorake in place. The environment's setup script makes them in about four and a half
