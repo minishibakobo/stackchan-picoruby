@@ -53,6 +53,7 @@ class TestInputs
     "host qemu_gate_test.rb" => ["lib/qemu_gate.rb", "build_config/qemu_console.sdkconfig", ROBOT_APP, "mrbgems/**/mrbgem.rake", DEVICE_GEMS],
     "host r2p2_ref_test.rb" => %w[acceptance/lock.yml],
     "host rakefile_qemu_vm_test.rb" => ["tools/*.rb", *DEVICE_TOOLS, DEVICE_GEMS],
+    "host reading_test.rb" => ["test-host/fixtures/reading.c", SOUND],
     "host spoken_test.rb" => ["test-host/fixtures/spoken.c", SOUND],
     "host stackchan_wrapper_test.rb" => %w[pc/stackchan-pico/bin/stackchan],
     "host stream_test.rb" => [*LOGIC, "test-host/fixtures/stream_player.c", SOUND, CONTROLLER],

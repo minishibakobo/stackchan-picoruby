@@ -10,9 +10,15 @@ enum {
   STACKCHAN_VOICE_CUT = 4
 };
 
+enum {
+  STACKCHAN_VOICE_KOYORI = 0,
+  STACKCHAN_VOICE_TABLE = 1
+};
+
 #ifdef __cplusplus
 extern "C" {
 #endif
+bool stackchan_voice_choose(int speaker);
 bool stackchan_voice_start(const char *text, int permille);
 int stackchan_voice_state(void);
 const char *stackchan_voice_report(void);

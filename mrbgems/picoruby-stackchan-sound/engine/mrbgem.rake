@@ -3,6 +3,7 @@ require "#{ENV.fetch('C_MRBGEM_DIR')}/examples/kana/dictionary"
 
 kana = CMrbgem::Build.fetch('https://github.com/kyoro/kana-c-mini', '8f4153cf2f4f4c6256e4968104e1c68926b32a8f')
 koyori = CMrbgem::Build.fetch('https://github.com/yossy79/Koyori-TTS-Nano', '5c923f01cc77edd9ccd8f4e3f8e8b6beb5d91c88')
+hyo = CMrbgem::Build.fetch('https://github.com/minishibakobo/hyo-tts', 'fc1e0856f11edc098d953980a76c1d5f60162301')
 
 work = CMrbgem::Build.dir('stackchan_voice')
 tree = File.join(work, 'koyori')
@@ -12,6 +13,8 @@ FileUtils.rm_rf(tree)
   FileUtils.cp_r(File.join(koyori, part), tree)
 end
 FileUtils.cp_r(File.join(__dir__, 'overlay', '.'), tree)
+
+FileUtils.cp(%w[speak.h speak.c hyo.h kana.h tune.h rom/m-mio-net-5297.h].map { File.join(hyo, _1) }, File.join(tree, 'src'))
 
 model = File.join(tree, 'src', 'a34.h')
 in_static_ram = 'static float H[Max][96],T[Max][96],input[Max][18];'
@@ -25,6 +28,7 @@ File.write(dictionary, KanaDictionary.source("#{kana}/dictionaries/kana-228k.krd
 CMrbgem::Build.gem('stackchan_voice',
   headers: ["#{tree}/src/stackchan_voice.h"],
   sources: [*%w[stackchan_voice KoyoriVoice frontend/reading].map { "#{tree}/src/#{_1}.cpp" },
+            *%w[stackchan_table speak].map { "#{tree}/src/#{_1}.c" },
             *%w[jdict kana_c kana_num].map { "#{kana}/src/#{_1}.c" }, dictionary],
   includes: ["#{tree}/src", "#{kana}/include"],
   license: ['MIT', 'Apache-2.0', 'BSD-3-Clause', 'LicenseRef-Koyori-Model-2.0'],

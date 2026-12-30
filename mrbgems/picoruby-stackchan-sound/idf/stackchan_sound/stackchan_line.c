@@ -118,7 +118,9 @@ stackchan_voice_port_write(const int16_t *samples, int count, int rate)
   int16_t louder[PIECE * 6];
   if (!is_open) return false;
   if (rate != up_rate) {
-    stackchan_resample_init(&up, rate == 8000 ? STACKCHAN_RESAMPLE_8K_TO_48K : STACKCHAN_RESAMPLE_24K_TO_48K);
+    stackchan_resample_init(&up, rate == 8000    ? STACKCHAN_RESAMPLE_8K_TO_48K
+                                 : rate == 16000 ? STACKCHAN_RESAMPLE_16K_TO_48K
+                                                 : STACKCHAN_RESAMPLE_24K_TO_48K);
     up_rate = rate;
   }
   while (count > 0) {
