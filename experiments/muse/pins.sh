@@ -1,0 +1,12 @@
+MUSE_ROOT=$(cd "$(dirname "$0")" && pwd)
+WORK=${MUSE_WORK:-$MUSE_ROOT/build}
+SDK_URL=https://github.com/meta/muse-gadget-sdk.git
+SDK_COMMIT=ce40d732c8a7ba7da31df236a5d8372e81035efa
+R2P2_URL=https://github.com/picoruby/R2P2-ESP32.git
+R2P2_COMMIT=bdb575aeeb61292dfe5a0b007968599a63700b90
+IDF_TAG=v6.0.3
+IDF=${MUSE_IDF:-$HOME/esp/esp-idf-$IDF_TAG}
+export IDF_TOOLS_PATH=${MUSE_IDF_TOOLS:-$HOME/.espressif-6.0.3}
+SDK=$WORK/muse-gadget-sdk
+R2P2=$WORK/R2P2-ESP32
+[ ! -x "$HOME/.rubies/ruby-4.1.0/bin/ruby" ] || PATH=$HOME/.rubies/ruby-4.1.0/bin:$PATH

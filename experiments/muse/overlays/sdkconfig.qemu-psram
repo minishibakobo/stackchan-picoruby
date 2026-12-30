@@ -1,0 +1,5 @@
+# QEMU 9.2.2 (esp_develop_9.2.2_20260417) dies of a segmentation fault when this image starts octal PSRAM.
+CONFIG_SPIRAM_MODE_OCT=n
+CONFIG_SPIRAM_MODE_QUAD=y
+# Its SHA engine cannot read PSRAM by DMA ("[SHA] Error reading from GDMA buffer"): every certificate looks false.
+CONFIG_MBEDTLS_HARDWARE_SHA=n

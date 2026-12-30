@@ -1,0 +1,21 @@
+menu "PicoRuby commands of Muse"
+
+    config MUSE_RUBY_HEAP_KB
+        int "The VM's heap (KB)"
+        default 512 if SPIRAM
+        default 64
+        help
+            One block, taken from PSRAM if there is any, before the SDK starts Wi-Fi and Bluetooth.
+
+    config MUSE_RUBY_STACK
+        int "The VM task's stack (bytes)"
+        default 8192
+
+    config MUSE_RUBY_POWER_GPIO
+        int "GPIO driven high at boot (-1: none)"
+        range -1 48
+        default -1
+        help
+            For a board whose LEDs are behind a power switch the SDK does not know (Chain DualKey: GPIO40).
+
+endmenu
