@@ -8,6 +8,9 @@ if(NOT DEFINED ENV{WITHOUT_HOMEKIT})
 endif()
 
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
+if(DEFINED ENV{WITHOUT_HOMEKIT})
+  idf_build_set_property(DEPENDENCIES_LOCK "${CMAKE_BINARY_DIR}/dependencies.lock")
+endif()
 project(picoruby-homekit)
 
 if(NOT DEFINED ENV{WITHOUT_HOMEKIT})

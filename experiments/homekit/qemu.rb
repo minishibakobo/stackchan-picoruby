@@ -39,7 +39,7 @@ def boot(build, seconds: nil, fresh: true)
   merged_flash(build) if fresh
   File.binwrite("#{build}/qemu_efuse.bin", EFUSES.fetch(chip).call)
   port = ENV.fetch("HAP_PORT", "18080")
-  argv = [QEMU, *machine(chip, build), "-display", "none", "-monitor", "none", "-serial", "stdio",
+  argv = [QEMU, *machine(chip, build), "-display", "none", "-monitor", "none", "-serial", "stdio", "-serial", "file:#{build}/heap.log",
           "-nic", "user,id=net,model=open_eth,hostfwd=tcp:127.0.0.1:#{port}-:80",
           "-object", "filter-dump,id=dump,netdev=net,file=#{build}/qemu.pcap"]
   keyboard, @terminal = IO.pipe

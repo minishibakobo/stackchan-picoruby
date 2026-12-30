@@ -12,7 +12,7 @@ def log = File.binread("#{BUILD}/qemu.log")
 
 def step(name)
   from = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-  File.write("#{BUILD}/steps.log", "#{name} at=#{log.bytesize}\n", mode: "a")
+  File.write("#{BUILD}/steps.log", "#{name} at=#{report.bytesize}\n", mode: "a")
   yield
   puts format("ok   %-55s %.2fs", name, Process.clock_gettime(Process::CLOCK_MONOTONIC) - from)
 rescue => e
@@ -24,7 +24,7 @@ def wait_for(what, seconds = 60)
   deadline = Time.now + seconds
   until yield
     raise "no #{what} in #{seconds} s" if Time.now > deadline
-    raise "the firmware crashed" if log.match?(/Guru Meditation|abort\(\) was called|assert failed|stack overflow|Rebooting/)
+    raise "the firmware crashed" if log.match?(/Guru Meditation|abort\(\) was called|assert failed|stack overflow|Rebooting|Error\)$/)
     sleep 0.1
   end
 end
@@ -42,6 +42,8 @@ rescue HAP::Error => e
   raise unless e.message.match?(pattern)
 end
 
+def report = File.binread("#{BUILD}/heap.log")
+
 def calls = log.scan(Regexp.union(ON_LOG, OFF_LOG)).map { |line| ON_LOG.match?(line) }
 
 def writes_reach(controller, values)
@@ -55,6 +57,7 @@ def writes_reach(controller, values)
 end
 
 File.write("#{BUILD}/steps.log", "")
+File.write("#{BUILD}/heap.log", "")
 at_exit { stop(@qemu) if @qemu }
 @qemu = boot(BUILD)
 controller = HAP::Controller.new("127.0.0.1", PORT)
@@ -71,11 +74,12 @@ step("open the encrypted session") { controller.connect }
 step("ON and OFF reach their blocks") { writes_reach(controller, [true, false]) }
 step("ten writes in a row keep their order") { writes_reach(controller, [true, false] * 5) }
 step("mDNS announces it is paired") { wait_for("sf=0") { announced?(0) } }
+step("two hundred writes keep their order") { 20.times { writes_reach(controller, [true, false] * 5) } }
+step("stacks after all that") { at = report.bytesize; wait_for("report", 30) { report.byteslice(at..).include?("[STACK]") } && sleep(0.5) }
 controller.close
 stop(@qemu)
 @qemu = nil
-FileUtils.cp("#{BUILD}/qemu.log", "#{BUILD}/qemu-paired.log")
-FileUtils.cp("#{BUILD}/qemu.pcap", "#{BUILD}/qemu-paired.pcap")
+FileUtils.cp("#{BUILD}/heap.log", "#{BUILD}/heap-paired.log")
 @qemu = boot(BUILD, fresh: false)
 step("reboot") { started }
 step("the pairing survives the reboot") { controller.connect }

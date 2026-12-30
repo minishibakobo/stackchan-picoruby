@@ -1,6 +1,7 @@
 # Name,       Type, SubType,  Offset,   Size
+# picoruby-littlefs reads its storage at 0x210000, whatever this table says.
 nvs,          data, nvs,      0x9000,   0x6000,
 phy_init,     data, phy,      0xf000,   0x1000,
-factory,      app,  factory,  0x10000,  0x2e0000,
-factory_nvs,  data, nvs,      ,         0x6000,
-storage,      data, littlefs, 0x300000, 0x100000,
+factory,      app,  factory,  0x10000,  2M,
+storage,      data, littlefs, 0x210000, 1M,
+factory_nvs,  data, nvs,      0x310000, 0x6000,

@@ -27,7 +27,9 @@ esac
 
 defaults="$HOMEKIT_ROOT/firmware/sdkconfig.defaults;$HOMEKIT_ROOT/sdkconfig.qemu"
 [ -z "${PSRAM:-}" ] || defaults="$defaults;$R2P2/sdkconfigs/$PSRAM"
+[ -z "${WIFI_RAM:-}" ] || export USE_WIFI=yes
 rm -rf "$picoruby/build/esp32-picoruby"
+rm -f "$out/sdkconfig"
 idf.py -C "$HOMEKIT_ROOT/firmware" -B "$out" -DSDKCONFIG="$out/sdkconfig" -DSDKCONFIG_DEFAULTS="$defaults" \
   -DIDF_TARGET="$IDF_TARGET" -DPICORB_VM=mruby build
 idf.py -C "$HOMEKIT_ROOT/firmware" -B "$out" -DSDKCONFIG="$out/sdkconfig" size

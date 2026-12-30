@@ -118,6 +118,7 @@ HOMEKIT_start(void)
     xSemaphoreTake(request.done, portMAX_DELAY);
   }
   vSemaphoreDelete(request.done);
+  hap_set_debug_level(HAP_DEBUG_LEVEL_WARN);
   return request.result == HAP_SUCCESS;
 }
 

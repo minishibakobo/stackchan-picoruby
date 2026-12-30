@@ -1,11 +1,26 @@
 #include "qemu_eth.h"
+#include <driver/uart.h>
 #include <esp_heap_caps.h>
 #include <freertos/task.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 #define EVERY_MS 200
 #define STACKS_EVERY 10
+
+// The console is Ruby's: a line of another task lands in the middle of one of its lines.
+#define REPORT_UART UART_NUM_1
+
+static void report(const char *format, ...)
+{
+    char line[96];
+    va_list args;
+    va_start(args, format);
+    int size = vsnprintf(line, sizeof(line), format, args);
+    va_end(args);
+    uart_write_bytes(REPORT_UART, line, size);
+}
 
 static void print_stacks(void)
 {
@@ -16,7 +31,7 @@ static void print_stacks(void)
     }
     count = uxTaskGetSystemState(tasks, count, NULL);
     for (UBaseType_t i = 0; i < count; i++) {
-        printf("[STACK] %s=%u\n", tasks[i].pcTaskName, (unsigned)tasks[i].usStackHighWaterMark);
+        report("[STACK] %s=%u\n", tasks[i].pcTaskName, (unsigned)tasks[i].usStackHighWaterMark);
     }
     free(tasks);
 }
@@ -29,7 +44,7 @@ static void heap_report(void *arg)
         size_t least = heap_caps_get_minimum_free_size(internal);
         size_t now = heap_caps_get_free_size(internal);
         if (least != was || round % STACKS_EVERY == 0) {
-            printf("[HEAP] free=%u least=%u largest=%u\n", (unsigned)now, (unsigned)least,
+            report("[HEAP] free=%u least=%u largest=%u\n", (unsigned)now, (unsigned)least,
                    (unsigned)heap_caps_get_largest_free_block(internal));
         }
         if (round % (STACKS_EVERY * 5) == 0) {
@@ -42,5 +57,6 @@ static void heap_report(void *arg)
 
 void heap_report_start(void)
 {
+    ESP_ERROR_CHECK(uart_driver_install(REPORT_UART, 256, 0, 0, NULL, 0));
     xTaskCreate(heap_report, "heap_report", 3072, NULL, tskIDLE_PRIORITY + 1, NULL);
 }
