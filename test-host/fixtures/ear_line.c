@@ -4,7 +4,7 @@
 
 #include "multicore_task.h"
 #include "../../mrbgems/picoruby-stackchan-sound/aec/include/stackchan_aec.h"
-#include "../../mrbgems/picoruby-stackchan-sound/engine/overlay/src/stackchan_voice_port.h"
+#include "../../mrbgems/picoruby-stackchan-sound/engine/stackchan_voice_port.h"
 #include "../../mrbgems/picoruby-stackchan_logic/include/stackchan_desk.h"
 #include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_ear.h"
 #include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_ear_port.h"

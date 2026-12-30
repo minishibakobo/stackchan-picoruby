@@ -4,7 +4,7 @@
 #include "stackchan_desk.h"
 
 #include "../include/stackchan_stream.h"
-#include "../engine/overlay/src/stackchan_voice_port.h"
+#include "../engine/stackchan_voice_port.h"
 
 #define BLOCK_SAMPLES 128
 #define STREAM_RATE   8000

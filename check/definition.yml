@@ -83,7 +83,7 @@ human:
     sound: 鳴らない
   voice:
     do: robotの声を聞きながら顔を見る。
-    good: 1文が最後まで途切れず、割れずに聞こえる。口が声に合わせて動き、字幕が欠けない。
+    good: 1文が最後まで途切れず、割れずに聞こえる。抑揚は付かない声なので、平板で良い。口が声に合わせて動き、字幕が欠けない。
     sound: 声が1回
   talk:
     prepare: bin/picorake ios:device:all

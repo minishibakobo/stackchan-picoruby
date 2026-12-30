@@ -94,9 +94,10 @@ Two checks are left of the cloud session's background build:
 
 ### Towards 0.0.0
 
-`VERSION` is `0.0.0-dev`. `release/needs.yml` holds what a person has to settle first: the robot's voice
-(hyo-tts; which model stays is not decided, and PR #69 waits for it) and a look at what the
-apps lost when each got one job. `/stackchan-release` starts when a person names the number.
+`VERSION` is `0.0.0-dev`. `release/needs.yml` holds what a person has to settle first: that the voice is good as built in, and a look at what the
+apps lost when each got one job. The robot's voice is mio-hyo of rubymiotts; nobody has heard it from the
+robot's speaker, and `Voice::LOUDNESS` (130) only matches the level the voice before it had on a host. PR #69 is the older
+try at the same change, under the library's old name, and can be closed. `/stackchan-release` starts when a person names the number.
 
 What changed since the robot last ran and only a Mac can show: the Swift of `Recogniser.swift` and both
 `ContentView.swift` has not been compiled; the Mac VM has not been built without Foundation Models and
