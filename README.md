@@ -6,6 +6,11 @@ A personal port of [Stack-chan](https://github.com/stack-chan/stack-chan) to
 [M5Stack StackChan AI Desktop Robot (CoreS3)](https://www.switch-science.com/products/11129).
 It is a work in progress; APIs, protocols, and the build flow can change.
 
+The version is in [`VERSION`](VERSION) and nowhere else: the robot's app, the iPhone and Watch apps, the
+Mac's daemon and the MCP server take it from there. The robot answers its version and the commit of its
+app (`remote about`), and a controller of another version says so and does not connect. A person says when
+a version is released (`/stackchan-release`).
+
 Stack-chan is a robot for the M5Stack platform, created by Shinya Ishikawa and
 the Stack-chan community.
 

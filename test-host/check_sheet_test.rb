@@ -54,7 +54,7 @@ class CheckSheetTest < Test::Unit::TestCase
     assert_equal ['pc:up', 'face', 'timings', 'release and reconnect'], s.auto('near')
     assert_equal %w[servo voice talk], s.human
     assert_equal %w[voice talk], s.human('fixed')
-    assert_equal ['flash identity', 'boot', 'tell', 'stack high-water'].sort, s.auto('fixed').sort
+    assert_equal ['flash identity', 'boot', 'tell', 'versions', 'stack high-water'].sort, s.auto('fixed').sort
   end
 
   def test_a_shared_file_brings_each_feature_that_works_through_it

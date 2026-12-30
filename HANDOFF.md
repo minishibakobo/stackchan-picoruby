@@ -92,6 +92,19 @@ Two checks are left of the cloud session's background build:
 - On the Mac: `bin/picorake -T` and `bin/picorake test` run as before. Without `flock` neither lock is
   used, and the hook does nothing outside the cloud.
 
+### Towards 0.0.0
+
+`VERSION` is `0.0.0-dev`. `release/needs.yml` holds what a person has to settle first: the robot's voice
+(hyo-tts; which model stays is not decided, and PR #69 waits for it) and a look at what the
+apps lost when each got one job. `/stackchan-release` starts when a person names the number.
+
+What changed since the robot last ran and only a Mac can show: the Swift of `Recogniser.swift` and both
+`ContentView.swift` has not been compiled; the Mac VM has not been built without Foundation Models and
+Vision; `plutil` writes the version into the app bundle. Robot, iPhone, Watch and Mac have to be installed from the same
+tree, because a controller refuses a robot of another version, and the robot in use now has none.
+
+The Gemfile has the RubyGem `mcp`. A cloud session from a snapshot older than that needs `bundle install` once.
+
 ### After the robot passes: is the sound a library?
 
 Much of `picoruby-stackchan-sound` knows nothing of StackChan. A first drawing of the

@@ -90,6 +90,7 @@ module DeviceCheck
         "boot" => -> { boot },
         "boot again" => -> { boot_again },
         "pc:up" => -> { pc_up },
+        "versions" => -> { versions },
         "torque on" => -> { cli!("torque", "on").tap { record_connect_ms } },
         "servo detail" => -> { detail!(cli!("servo", "--yaw-left", "50", "--pitch-up", "30", "--time", "500")) },
         "servo health" => -> { servo_health },
@@ -663,6 +664,14 @@ module DeviceCheck
     def tell
       out = cli!("tell", TELL_TEXT)
       raise Stop, "no `OK tell` in #{out.inspect}" unless out.include?("OK tell")
+    end
+
+    def versions
+      s = status
+      sent = @report["deploy"]["app_root"] || @report["root"]
+      raise Stop, "the robot has version #{s['robot_version'].inspect}, this Mac #{s['version'].inspect}" unless s["version"] && s["robot_version"] == s["version"]
+      raise Stop, "the robot runs the app of #{s['robot_commit'].inspect}, not of #{sent[0, 7]}" unless s["robot_commit"] == sent[0, 7]
+      "version #{s['version']}, app #{s['robot_commit']}"
     end
 
     def tell_and_time

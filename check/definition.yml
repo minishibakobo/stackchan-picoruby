@@ -24,7 +24,7 @@ stages:
 
 rules:
   human_per_page: 6
-  fixed_auto: ["flash identity", "boot", "pc:up", "torque on", "servo detail", "tell", "release and reconnect", "stack high-water", "torque off"]
+  fixed_auto: ["flash identity", "boot", "pc:up", "versions", "torque on", "servo detail", "tell", "release and reconnect", "stack high-water", "torque off"]
   fixed_human: [servo, voice, talk]
 
 # 参考値。合否を決めない。前回の値と並べて結果に書き、目安（at_most、at_least）があれば外れた事も書く。
@@ -45,6 +45,7 @@ auto:
   "boot": {group: start, checks: "起動の印が揃い、例外が無い"}
   "boot again": {group: start, checks: "3回続けて起動する"}
   "pc:up": {group: start, checks: "Macの常駐がrobotにつながる"}
+  "versions": {group: quiet, checks: "robotの版がMacと同じで、載っているappのcommitがdeployした物"}
   "torque on": {group: quiet, checks: "サーボの力が入る"}
   "servo detail": {group: quiet, needs: ["torque on"], checks: "首を動かし、読んだ位置が返る"}
   "servo health": {group: quiet, checks: "2つのサーボの状態を記録する"}
@@ -413,6 +414,7 @@ shared:
 
 # robotとappの全部のbuildを決める物。変わったら、全部の機能を「変えた機能」とする。
 everything:
+  - VERSION
   - .ruby-version
   - tools/picoruby_build.sh
 
@@ -427,13 +429,13 @@ no_robot:
   - Gemfile
   - Gemfile.lock
   - Rakefile
-  - "{.claude,.github,bench,docs,spec,test,test-host,theorems,aot/test,check}/**/*"
+  - "{.claude,.github,bench,docs,spec,test,test-host,theorems,aot/test,check,release}/**/*"
   - "{acceptance/**/*,tools/acceptance.rb}"   # checkの前の置き場
   - mrbgems/*/test/**/*
   - bin/{picorake,capture-with-pty}
   - build_config/{picorake,picoruby-aot-host,picoruby-mutation,picoruby-test}.rb
   - build_config/qemu_console.sdkconfig
-  - lib/{build_paths,device_lock,esp_port,firmware_inputs,flash_identity,job_pool,qemu_gate,test_inputs}.rb
-  - tools/{check,face_golden,rigor,tasks,test,theorems}.rb
+  - lib/{version,release_sync,build_paths,device_lock,esp_port,firmware_inputs,flash_identity,job_pool,qemu_gate,test_inputs}.rb
+  - tools/{check,release,face_golden,rigor,tasks,test,theorems}.rb
   - tools/{mutation.rake,check_deps_pushed.sh}
   - tools/hooks/**/*

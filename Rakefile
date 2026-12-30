@@ -17,6 +17,8 @@ VISION_REPO   = ENV["PICORUBY_VISION_REPO"]   || "https://github.com/minishibako
 VISION_REF    = ENV["PICORUBY_VISION_REF"]    || "main"
 VISION_GEMDIR = ENV["PICORUBY_VISION_GEMDIR"] || File.expand_path("vendor/picoruby-vision", __dir__)
 
+APPLE_VERSION = File.read(File.expand_path("VERSION", __dir__)).strip.delete_suffix("-dev")
+
 namespace :vendor do
   desc "Fetch the vendored build trees (bin/picorake has fetched R2P2-ESP32 to run at all; R2P2-darwin, picoruby-foundation-model, picoruby-vision)"
   task setup: ["vendor:r2p2_darwin:setup", "vendor:foundation_model:setup", "vendor:vision:setup"]
@@ -316,6 +318,7 @@ namespace :pc do
     sh "mkdir", "-p", macos_dir
     sh "cp", vm, File.join(macos_dir, "picoruby")
     sh "cp", File.expand_path("pc/stackchan-pico/StackchanPico-Info.plist", __dir__), File.join(app, "Contents", "Info.plist")
+    sh "/usr/bin/plutil", "-replace", "CFBundleShortVersionString", "-string", APPLE_VERSION, File.join(app, "Contents", "Info.plist")
     sh "codesign", "--force", "--deep", "-s", "-", "-r=designated => identifier \"com.bash0c7.stackchanpico\"", app
     puts "[pc:app_bundle] #{app} ready"
   end
@@ -353,6 +356,7 @@ def apple_app_env(platform)
   app = APPLE_APPS.fetch(platform)
   { "APP_DIR"             => File.expand_path("apps/#{platform}", __dir__),
     "APP_NAME"            => "stackchan",
+    "STACKCHAN_VERSION"   => APPLE_VERSION,
     "APP_SCHEME"          => app[:scheme],
     "APP_BUNDLE"          => app[:bundle],
     "MRUBY_CONFIG"        => File.expand_path("build_config/darwin-stackchan-#{platform}-sim.rb", __dir__),
@@ -395,6 +399,13 @@ namespace :ios do
   desc "ios: launch apps/ios on a frozen Simulator N times and require the VM to open (vendor/R2P2-darwin ios:app:observe)"
   task :observe do
     apple_app_rake("ios", "observe", "APP_GOLDEN" => "[Stackchan] VM opened")
+  end
+end
+
+namespace :release do
+  desc "Say whether robot, apps, documents, skills, rules and the check sheet are in step for the version a person ordered: VERSION=0.0.0. Makes no tag"
+  task :check do
+    tool "release", "release:check"
   end
 end
 

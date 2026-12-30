@@ -4,6 +4,7 @@ require 'open3'
 require 'qemu_gate'
 
 class QemuGateTest < Test::Unit::TestCase
+  VERSION = "module StackChan\n  VERSION = \"1.2.3\"\n  COMMIT = \"abc1234\"\nend"
   ROOT = File.expand_path('..', __dir__)
 
   def test_pins_cover_the_four_platforms_with_url_and_sha256
@@ -134,7 +135,7 @@ class QemuGateTest < Test::Unit::TestCase
     gem_source.write("class GemHelper\n  def go; :ok; end\nend\n")
     gem_source.close
 
-    source = QemuGate.probe_source(application: application.path, gem_sources: [gem_source.path])
+    source = QemuGate.probe_source(application: application.path, gem_sources: [gem_source.path], version: VERSION)
 
     require_idx = source.index("require 'spi'")
     require2_idx = source.index("require 'gpio'")
@@ -150,7 +151,8 @@ class QemuGateTest < Test::Unit::TestCase
     end
     assert require_idx < require2_idx
     assert require2_idx < require3_idx
-    assert require3_idx < gem_idx
+    assert require3_idx < source.index(VERSION)
+    assert source.index(VERSION) < gem_idx
     assert gem_idx < stub_idx
     assert stub_idx < app_idx
     assert app_idx < wire_idx
@@ -162,7 +164,7 @@ class QemuGateTest < Test::Unit::TestCase
   end
 
   def test_the_probe_calls_the_voice_and_the_stream_of_the_firmware
-    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [], version: VERSION)
     calls = source[/^sound = StackChan::Robot::Voice\.new.*(?=^puts "QEMU_PROBE_OK")/m]
     assert calls, source
     %w[busy? level report stream_report].each { |name| assert_match(/sound\.#{Regexp.escape(name)}/, calls) }
@@ -187,7 +189,7 @@ class QemuGateTest < Test::Unit::TestCase
   end
 
   def test_the_probe_opens_the_echo_canceller_and_fails_when_it_stays_closed
-    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [], version: VERSION)
     check = source[/^echo = StackchanAec\.rehearse.*(?=^deepest = )/m]
     run = ->(answer) { Module.new.module_eval("StackchanAec = Object.new\ndef StackchanAec.rehearse = #{answer.inspect}\n#{check}") }
     run.call("internal:12700,psram:108600")
@@ -195,7 +197,7 @@ class QemuGateTest < Test::Unit::TestCase
   end
 
   def test_the_probe_fails_when_an_integer_past_32_bits_goes_deep_into_the_stack
-    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [], version: VERSION)
     check = source[/^deepest = .*(?=^puts "QEMU_PROBE_OK")/m]
     run = lambda do |*marks|
       Module.new.module_eval("def self.puts(*) = nil\nStackchanBoard = Object.new\nMARKS = #{marks.inspect}\ndef StackchanBoard.stack_free = MARKS.size > 1 ? MARKS.shift : MARKS[0]\n#{check}")
@@ -205,7 +207,7 @@ class QemuGateTest < Test::Unit::TestCase
   end
 
   def test_the_probe_reads_the_camera_of_the_firmware
-    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [])
+    source = QemuGate.probe_source(application: File.join(ROOT, "apps", "robot", "app.rb"), gem_sources: [], version: VERSION)
     assert_match(/StackchanCamera\.report/, source)
     assert_match(/StackchanAot\.motion/, source)
   end
@@ -224,7 +226,7 @@ class QemuGateTest < Test::Unit::TestCase
     RUBY
     application.close
 
-    source = QemuGate.probe_source(application: application.path, gem_sources: [])
+    source = QemuGate.probe_source(application: application.path, gem_sources: [], version: VERSION)
     requires_section = source.split("\n\n").first
 
     assert_equal "require 'top_level'", requires_section
@@ -236,7 +238,7 @@ class QemuGateTest < Test::Unit::TestCase
     mrbc = mrbc_path
     omit "host picotest VM's mrbc not built (run `bin/picorake picotest:build`)" unless mrbc
 
-    source = QemuGate.probe_source(application: fixture_with_no_requires, gem_sources: [])
+    source = QemuGate.probe_source(application: fixture_with_no_requires, gem_sources: [], version: VERSION)
     with_tempfile(source) do |src_path, mrb_path|
       _out, err, status = Open3.capture3(mrbc, '-o', mrb_path, src_path)
       assert status.success?, "mrbc failed:\n#{err}"
@@ -252,7 +254,7 @@ class QemuGateTest < Test::Unit::TestCase
       Dir[File.join(ROOT, 'mrbgems', "picoruby-#{g}", 'mrblib', '**', '*.rb')].sort
     end
 
-    source = QemuGate.probe_source(application: application, gem_sources: gem_sources)
+    source = QemuGate.probe_source(application: application, gem_sources: gem_sources, version: VERSION)
     with_tempfile(source) do |src_path, mrb_path|
       _out, err, status = Open3.capture3(mrbc, '-o', mrb_path, src_path)
       assert status.success?, "mrbc failed on the robot app:\n#{err}"

@@ -18,7 +18,7 @@ class CentralTest < Picotest::Test
   def setup
     FakeClock.reset(1000)
     @logs = []
-    @radio = FakeRadio.new(services: gatt_services)
+    @radio = FakeRobotRadio.new
     @central = build_central(@radio)
     @central.connect
     FakeClock.sleeps.clear
@@ -26,7 +26,7 @@ class CentralTest < Picotest::Test
   end
 
   def test_connect_subscribes_the_drb_tx_and_settles_200ms
-    radio = FakeRadio.new(services: gatt_services)
+    radio = FakeRobotRadio.new
     sleeps_before = FakeClock.sleeps.size
     build_central(radio).connect
     assert_equal [[DCCCD, "\x01\x00"]], radio.descriptor_writes
@@ -92,6 +92,44 @@ class CentralTest < Picotest::Test
     radio = FakeRadio.new(services: services_without_cccd(StackChan::Controller::Gatt.drb_tx_uuid))
     message = connect_error_message(radio)
     assert_equal "dRuby TX CCCD not found; discovery did not finish; discovered services=1 characteristics=6e400004,6e400005", message
+  end
+
+  def robot_of(version)
+    radio = FakeRobotRadio.new
+    radio.remote.define_singleton_method(:about) { ["<about:version:#{version},commit:1234567-dirty>\n"] }
+    radio
+  end
+
+  def refusal(radio)
+    central = build_central(radio)
+    central.connect
+    nil
+  rescue StackChan::Controller::OtherVersion => e
+    assert_false central.connected?
+    e.message
+  end
+
+  def test_a_robot_of_the_same_version_connects_and_its_version_and_commit_are_known
+    central = build_central(robot_of(StackChan::VERSION))
+    central.connect
+    assert_equal [StackChan::VERSION, "1234567-dirty"], [central.robot_version, central.robot_commit]
+  end
+
+  def test_a_robot_of_another_version_is_let_go_with_both_versions_in_the_reason
+    message = refusal(robot_of("0.9.0"))
+    assert_true message.to_s.include?("robotの版は0.9.0、こちらの版は1.2.3")
+  end
+
+  def test_a_robot_from_before_versions_is_let_go_as_unknown
+    radio = FakeRobotRadio.new
+    radio.remote.exposed.delete(:about)
+    radio.instance_variable_set(:@responder, DRbBle::Responder.new(radio.remote, allow: radio.remote.exposed - [:about]))
+    assert_true refusal(radio).to_s.include?("分からない")
+  end
+
+  def test_a_robot_that_never_says_its_version_is_a_failed_connect
+    message = connect_error_message(FakeRadio.new(services: gatt_services))
+    assert_equal "the robot did not say its version", message
   end
 
   def test_not_connected_raises

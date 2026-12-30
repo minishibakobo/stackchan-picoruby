@@ -1,0 +1,7 @@
+# 版を打つ前に済んでいる必要がある事。機械が確かめられない物だけを書く。
+# 1つでもdoneがfalseなら、release:checkは「準備ができていない」とする。doneをtrueにするのは、人間が済んだと言った時だけ。
+"0.0.0":
+  - what: 声を決めて組み込む（hyo-ttsのどのmodelを残すか）
+    done: false
+  - what: iPhone、Mac、Watchの役割分けで外した機能を、人間が見て良いと言う
+    done: false

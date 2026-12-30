@@ -86,6 +86,11 @@ class DrbChannelTest < Picotest::Test
     assert_equal [".\n", "<YL_actual:50,PU_actual:50>\n"], lines
   end
 
+  def test_the_robot_says_its_version_and_commit
+    subscribe
+    assert_equal ["<about:version:1.2.3,commit:abc1234>\n"], @remote.about
+  end
+
   def test_bad_face_id_answers_the_error_line
     subscribe
     assert_equal ["?\n"], @remote.command({ "F" => 9 })
@@ -134,7 +139,7 @@ class DrbChannelTest < Picotest::Test
   end
 
   def test_exposed_is_the_built_ins_then_the_remote_handler_names
-    assert_equal [:command, :stack_free, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop, :stream, :sounding,
+    assert_equal [:about, :command, :stack_free, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop, :stream, :sounding,
                   :servo_health, :amp_volume, :memory, :say, :voice, :screen, :camera_start, :camera_stop,
                   :camera_shoot, :camera_size, :camera_part, :camera, :hear_open, :hear_read, :hear_stop, :hear_set,
                   :hear_probe, :hear_record, :hear_tape, :hear, :pace, :wave], @front.exposed

@@ -138,7 +138,7 @@ class LinkTest < Picotest::Test
     @radio.events.clear
     act_face(:surprised)
     assert_equal 2, @radio.connect_and_discover_calls
-    assert_equal StackChan::Controller::Central::SUBSCRIBE_SETTLE_MS, sleep_total
+    assert_equal StackChan::Controller::Central::SUBSCRIBE_SETTLE_MS + StackChan::Controller::Central::POLLING_UNIT_MS, sleep_total
     assert_equal [[:descriptor, DCCCD], [:frame, "command"]], @radio.events
     assert_equal :held, @link.state
   end
@@ -163,7 +163,7 @@ class LinkTest < Picotest::Test
     @radio.events.clear
     act_face(:surprised)
     assert_equal 2, @radio.connect_and_discover_calls
-    assert_equal StackChan::Controller::Central::SUBSCRIBE_SETTLE_MS, sleep_total
+    assert_equal StackChan::Controller::Central::SUBSCRIBE_SETTLE_MS + StackChan::Controller::Central::POLLING_UNIT_MS, sleep_total
     assert_equal [[:descriptor, DCCCD], [:frame, "command"]], @radio.events
     assert_equal :held, @link.state
   end

@@ -17,11 +17,11 @@ class TestInputs
   FIRMWARE = FirmwareInputs::PATHS.flat_map { |path| [path, "#{path}/**/*"] }.freeze
   LOGIC = %w[test-host/logic_library.rb lib/aot_kernels.rb tools/aot/setup.sh aot/*.pin mrbgems/picoruby-stackchan_logic/**/*].freeze
   DEVICE_GEMS = "mrbgems/picoruby-{stackchan-led,si12t,ft6336,es7210,aw88298,drb-ble,stackchan-robot}/mrblib/**/*.rb"
-  DEVICE_TOOLS = %w[tools/device.rb lib/{qemu_gate,esp_port,device_lock}.rb lib/deploy/*.rb].freeze
+  DEVICE_TOOLS = %w[tools/device.rb VERSION lib/{qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
   ROBOT_APP = "apps/robot/app.rb"
   SOUND = "mrbgems/picoruby-stackchan-sound/**/*"
   CONTROLLER = "mrbgems/picoruby-stackchan-controller/mrblib/**/*.rb"
-  MAC = ["pc/stackchan-pico/app/*.rb", "apps/mac/app.rb", "mrbgems/picoruby-drb-ble/mrblib/*.rb", CONTROLLER].freeze
+  MAC = ["VERSION", "pc/stackchan-pico/app/*.rb", "apps/mac/app.rb", "mrbgems/picoruby-drb-ble/mrblib/*.rb", CONTROLLER].freeze
   READS = {
     "qemu_check" => [*FIRMWARE, *DEVICE_TOOLS, ROBOT_APP, DEVICE_GEMS, "mrbgems/*/mrbgem.rake", "build_config/qemu_console.sdkconfig", "tools/picoruby_build.sh"],
     "theorems" => ["theorems/**/*", "tools/theorems.rb", "mrbgems/picoruby-stackchan_logic/kernel/*.rb", CONTROLLER,
@@ -30,7 +30,7 @@ class TestInputs
     "host check_runner_test.rb" => [*FIRMWARE, ROBOT_APP, "check/*.rb", "check/definition.yml", "lib/{flash_identity,device_lock}.rb"],
     "host aot_kernels_test.rb" => %w[lib/aot_kernels.rb],
     "host app_requires_test.rb" => ["tools/device.rb", ROBOT_APP],
-    "host apple_app_env_test.rb" => %w[tools/picoruby_build.sh],
+    "host apple_app_env_test.rb" => %w[tools/picoruby_build.sh VERSION],
     "host barge_test.rb" => %w[mrbgems/picoruby-stackchan_logic/kernel/*.rb],
     "host board_settings_test.rb" => %w[build_config/partitions.csv build_config/cores3.sdkconfig mrbgems/picoruby-stackchan-board/**/*],
     "host camera_test.rb" => [*LOGIC, "test-host/fixtures/camera_player.c", "mrbgems/picoruby-stackchan-camera/**/*"],
@@ -54,7 +54,9 @@ class TestInputs
     "host qemu_gate_test.rb" => ["lib/qemu_gate.rb", "build_config/qemu_console.sdkconfig", ROBOT_APP, "mrbgems/**/mrbgem.rake", DEVICE_GEMS],
     "host r2p2_ref_test.rb" => %w[check/lock.yml],
     "host rakefile_qemu_vm_test.rb" => ["tools/*.rb", "check/{sheet.rb,definition.yml}", *DEVICE_TOOLS, DEVICE_GEMS],
-    "host robot_mcp_test.rb" => ["lib/robot_mcp.rb", "tools/pc.rb", *MAC],
+    "host robot_mcp_test.rb" => ["lib/robot_mcp.rb", "lib/version.rb", "VERSION", "tools/pc.rb", *MAC],
+    "host version_test.rb" => %w[VERSION lib/version.rb pc/stackchan-pico/StackchanPico-Info.plist apps/{ios,watchos}/project.yml],
+    "host release_sync_test.rb" => %w[lib/release_sync.rb lib/version.rb check/{sheet.rb,definition.yml} README.md Rakefile tools/{device,pc}.rb mrbgems/picoruby-stackchan-controller/mrbgem.rake pc/stackchan-pico/app/boot_daemon.rb apps/{ios,watchos}/project.yml],
     "host spoken_test.rb" => ["test-host/fixtures/spoken.c", SOUND],
     "host stackchan_wrapper_test.rb" => %w[pc/stackchan-pico/bin/stackchan],
     "host stream_test.rb" => [*LOGIC, "test-host/fixtures/stream_player.c", SOUND, CONTROLLER],

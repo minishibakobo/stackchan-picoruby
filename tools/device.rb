@@ -8,6 +8,7 @@ require_relative "tasks"
 require_relative "../lib/build_paths"
 require_relative "../lib/deploy/picomodem"
 require_relative "../lib/qemu_gate"
+require_relative '../lib/version'
 require_relative "../lib/firmware_inputs"
 require_relative "../lib/esp_port"
 require_relative "../lib/device_lock"
@@ -69,10 +70,14 @@ end
 DEVICE_GEM_DIRS = %w[stackchan-led si12t ft6336 es7210 aw88298 drb-ble stackchan-robot].map { |g| "mrbgems/picoruby-#{g}" }
 DEVICE_GEM_SOURCES = DEVICE_GEM_DIRS.flat_map { |d| Dir[File.expand_path("#{d}/mrblib/**/*.rb", ROOT)].sort }
 
+def version_source(src)
+  StackchanVersion.source(StackchanVersion.read(ROOT), StackchanVersion.commit(ROOT, "VERSION", src, *DEVICE_GEM_DIRS))
+end
+
 def bundle_app_source(src)
   out = File.expand_path("tmp/build/#{File.basename(src, '.rb')}.bundled.rb", ROOT)
   mkdir_p File.dirname(out)
-  sections = [QemuGate.top_level_requires(src).join("\n")] + (DEVICE_GEM_SOURCES + [src]).map { |f| File.read(f) }
+  sections = [QemuGate.top_level_requires(src).join("\n"), version_source(src)] + (DEVICE_GEM_SOURCES + [src]).map { |f| File.read(f) }
   File.write(out, sections.join("\n"))
   out
 end
@@ -368,7 +373,7 @@ task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
 
   mkdir_p QEMU_RUN_DIR
   probe_app = File.expand_path(ENV.fetch('QEMU_PROBE_APP', 'apps/robot/app.rb'), ROOT)
-  probe_source = QemuGate.probe_source(application: probe_app, gem_sources: DEVICE_GEM_SOURCES)
+  probe_source = QemuGate.probe_source(application: probe_app, gem_sources: DEVICE_GEM_SOURCES, version: version_source(probe_app))
   storage_bin = File.join(QEMU_RUN_DIR, 'storage.bin')
   qemu_build_storage_image(probe_source, storage_bin)
 

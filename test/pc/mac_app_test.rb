@@ -37,6 +37,19 @@ class MacAppTest < Picotest::Test
     assert_equal({ status: :ok, out: ["<stack_free:unknown>\n"], message: nil }, daemon.remote("stack_free", []))
   end
 
+  def test_a_robot_of_another_version_answers_every_action_with_the_reason_and_is_tried_again
+    said = "0.9.0"
+    @radio.remote.define_singleton_method(:about) { ["<about:version:#{said},commit:1234567>\n"] }
+    result = act("face", "joy")
+    assert_equal :error, result[:status]
+    assert_true result[:message].include?("robotの版は0.9.0")
+    status = @daemon.status
+    assert_equal ["released", "0.9.0", StackChan::VERSION], [status[:link], status[:robot_version], status[:version]]
+    assert_equal [], @radio.rx_frames
+    said = StackChan::VERSION
+    assert_equal ok("OK face=joy"), act("face", "joy")
+  end
+
   def test_face
     assert_equal ok("OK face=joy"), act("face", "joy")
     assert_equal [{ "F" => 2 }], @radio.rx_frames
