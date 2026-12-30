@@ -32,7 +32,7 @@ class PcLifecycleTest < Test::Unit::TestCase
 
   def config(**over)
     { root: "/repo", vm_app: VM_APP, port: 8787,
-      prefix: "StackChan", ble_fake: true, stub: true,
+      prefix: "StackChan", ble_fake: true,
       logdir: LOGDIR, ns: "it" }.merge(over)
   end
 
@@ -61,7 +61,6 @@ class PcLifecycleTest < Test::Unit::TestCase
     needs_plutil
     subject.up
     plist = File.read(File.join(DIR, "com.bash0c7.stackchan-it-daemon.plist"))
-    assert_match(/STACKCHAN_STUB/, plist)
     assert_match(/boot_daemon\.rb/, plist)
   end
 
@@ -84,18 +83,6 @@ class PcLifecycleTest < Test::Unit::TestCase
     }
     assert_match(/was still loaded/, error.message)
     assert_false @calls.any? { |a| a[1] == "bootstrap" }
-  end
-
-  def test_a_second_up_installs_the_new_configuration
-    needs_plutil
-    subject(stub: true).up
-    @calls.clear
-    subject(stub: false).up
-    plist = File.read(File.join(DIR, "com.bash0c7.stackchan-it-daemon.plist"))
-    assert_not_match(/STACKCHAN_STUB/, plist)
-    assert_equal [["bootout", "com.bash0c7.stackchan-it-daemon"],
-                  ["bootstrap", "com.bash0c7.stackchan-it-daemon.plist"]],
-                 launchctl_verbs.reject { |verb, _| verb == "print" }
   end
 
   def test_the_port_check_never_opens_a_connection

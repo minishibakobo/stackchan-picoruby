@@ -76,11 +76,11 @@ class DrbChannelTest < Picotest::Test
     @loop.tick
   end
 
-  def test_servo_call_moves_head_and_returns_the_text_link_lines
+  def test_a_command_moves_head_and_returns_the_text_link_lines
     subscribe
     @yaw.next_read = 332
     @pitch.next_read = 781
-    lines = @remote.servo({ YL: 50, PU: 50, T: 2000 })
+    lines = @remote.command({ YL: 50, PU: 50, T: 2000 })
     assert_equal [[332, 2000, 0]], @yaw.writes
     assert_equal [[781, 2000, 0]], @pitch.writes
     assert_equal [".\n", "<YL_actual:50,PU_actual:50>\n"], lines
@@ -88,12 +88,12 @@ class DrbChannelTest < Picotest::Test
 
   def test_bad_face_id_answers_the_error_line
     subscribe
-    assert_equal ["?\n"], @remote.face(9)
+    assert_equal ["?\n"], @remote.command({ "F" => 9 })
   end
 
   def test_nothing_is_notified_before_subscribe
     req = DRbBle::Writer.new
-    DRb::DRbMessage.new(req).send_request(nil, :read_pos, [], nil)
+    DRb::DRbMessage.new(req).send_request(nil, :stack_free, [], nil)
     @port.queue_write(DRX, req.out)
     @loop.tick
     assert_equal [], @port.notifies
@@ -114,28 +114,27 @@ class DrbChannelTest < Picotest::Test
     @loop.tick
     @loop.disconnected
     subscribe
-    assert_equal ["?\n"], @remote.face(9)
+    assert_equal ["?\n"], @remote.command({ "F" => 9 })
   end
 
   def test_replies_wait_for_a_new_subscribe_after_a_disconnect
     subscribe
     @loop.disconnected
     req = DRbBle::Writer.new
-    DRb::DRbMessage.new(req).send_request(nil, :read_pos, [], nil)
+    DRb::DRbMessage.new(req).send_request(nil, :stack_free, [], nil)
     @port.queue_write(DRX, req.out)
     @loop.tick
     assert_equal [], @port.notifies.select { |n| n[0] == DTX }
   end
 
-  def test_servo_and_led_are_command
+  def test_a_command_lights_the_leds
     subscribe
-    assert_equal [".\n"], @remote.led({ L: 1, M: "s", S: "B", R: 10, G: 20, B: 30 })
+    assert_equal [".\n"], @remote.command({ L: 1, M: "s", S: "B", R: 10, G: 20, B: 30 })
     assert_equal [[:animate_side, [:both, 10, 20, 30, :solid]]], @led.calls
   end
 
   def test_exposed_is_the_built_ins_then_the_remote_handler_names
-    assert_equal [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
-                  :selftest, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop, :stream, :sounding,
+    assert_equal [:command, :stack_free, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop, :stream, :sounding,
                   :servo_health, :amp_volume, :memory, :say, :voice, :screen, :camera_start, :camera_stop,
                   :camera_shoot, :camera_size, :camera_part, :camera, :hear_open, :hear_read, :hear_stop, :hear_set,
                   :hear_probe, :hear_record, :hear_tape, :hear, :pace, :wave], @front.exposed

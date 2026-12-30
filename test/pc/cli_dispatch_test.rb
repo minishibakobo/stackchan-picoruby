@@ -175,7 +175,7 @@ class CliDispatchTest < Picotest::Test
   def test_remote_that_failed_in_the_daemon_prints_the_error_and_exits_1
     daemon = ScriptedDaemon.new(remote_result: { status: :error, out: nil, message: "drbble: no reply in 3000 ms" })
     cli = ScriptedCLI.new(daemon)
-    assert_equal 1, cli.dispatch("remote", ["servo", "YL=40"])
+    assert_equal 1, cli.dispatch("remote", ["command", "YL=40"])
     assert_equal ["error: drbble: no reply in 3000 ms"], cli.lines
   end
 

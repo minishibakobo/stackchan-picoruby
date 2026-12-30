@@ -38,21 +38,11 @@ App = StackChan.controller do |c|
 
   c.action(:stop) { |s, _a| s.stop ? "OK stop" : "nothing is playing" }
 
-  c.action(:chat, flags: ["no-speak"]) do |s, a|
-    reply = s.chat(a.text, speak: !a.flag?("no-speak"))
-    reply ? "reply=#{reply}" : "reply=(none)"
-  end
-
   c.action(:photo) do |s, a|
     next "photo: a file path required" unless a[0]
     jpeg = a[1] ? s.photo(a[1].to_i) : s.photo
     File.open(a[0], "wb") { |f| f.write(jpeg) }
     "OK photo=#{a[0]} bytes=#{jpeg.bytesize}"
-  end
-
-  c.action(:look) do |s, _a|
-    reply = s.look
-    reply ? "reply=#{reply}" : "reply=(none)"
   end
 
   c.action(:watch) do |s, a|
@@ -64,9 +54,4 @@ App = StackChan.controller do |c|
     text = s.listen
     "heard=#{text || '(nothing)'}"
   end
-
-  c.action(:talk) { |s, _a| "OK talk=#{s.converse}" }
-
-  c.on_tap { |s, _x, _y| s.converse }
-  c.on_reply { |s, _text| s.face(:smile) }
 end

@@ -22,12 +22,17 @@ class PhotoTest < Picotest::Test
     end
   end
 
+  LookApp = StackChan.controller do |c|
+    c.action(:look) { |s, _a| "reply=#{s.look}" }
+  end
+
   def setup
     FakeClock.reset(0)
     @radio = FakeRobotRadio.new
     @voice = SeeingVoice.new
     central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: @radio, log_fn: ->(_line) {})
-    @daemon = App.wire(central: central, voice: @voice, clock: -> { FakeClock.now }, log: ->(_line) {}, out: ->(_line) {})
+    @daemon = App.wire(central: central, clock: -> { FakeClock.now }, log: ->(_line) {}, out: ->(_line) {})
+    @looking = LookApp.wire(central: central, voice: @voice, clock: -> { FakeClock.now }, log: ->(_line) {}, out: ->(_line) {})
     @eye = @radio.camera
   end
 
@@ -78,7 +83,7 @@ class PhotoTest < Picotest::Test
   end
 
   def test_look_talks_about_what_the_photo_shows
-    result = @daemon.act(:look, [])
+    result = @looking.act(:look, [])
     assert_equal "reply=だれかおるね", result[:out]
     assert_equal [JPEG], @voice.seen
     assert_equal ["（自分のカメラで前を見た。人の顔が1つ見える）見えたものについて、ひとこと話して"], @voice.asked
@@ -87,7 +92,7 @@ class PhotoTest < Picotest::Test
 
   def test_look_waits_for_a_recogniser_that_takes_longer_than_the_robot_waits_for_a_word
     slow = @voice
-    daemon = @daemon
+    daemon = @looking
     slow.define_singleton_method(:see) do |jpeg|
       128.times do
         sleep_ms 250
@@ -95,13 +100,13 @@ class PhotoTest < Picotest::Test
       end
       super(jpeg)
     end
-    assert_equal "reply=だれかおるね", @daemon.act(:look, [])[:out]
-    assert_equal 1, @daemon.status[:connects]
+    assert_equal "reply=だれかおるね", @looking.act(:look, [])[:out]
+    assert_equal 1, @looking.status[:connects]
   end
 
   def test_look_with_nothing_to_recognise_says_so_to_the_model
     @voice.sight = nil
-    @daemon.act(:look, [])
+    @looking.act(:look, [])
     assert_equal ["（自分のカメラで前を見た。何が写っているかは見分けられなかった）見えたものについて、ひとこと話して"], @voice.asked
   end
 

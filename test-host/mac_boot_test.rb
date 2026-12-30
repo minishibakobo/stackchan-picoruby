@@ -40,9 +40,9 @@ class MacBootTest < Test::Unit::TestCase
     end
   end
 
-  def test_boot_daemon_loads_every_controller_file_but_the_cli_exactly_once
+  def test_boot_daemon_loads_every_controller_file_but_the_cli_and_the_mind_exactly_once
     loads = load_paths(parse('boot_daemon.rb')).select { |p| p.start_with?(CONTROLLER) }
-    expected = controller_files.reject { |p| p.end_with?('/cli.rb') }
+    expected = controller_files.reject { |p| p.end_with?('/cli.rb', '/mind.rb', '/auto_demo.rb') }
     assert_equal expected.sort, loads.sort
     assert_equal loads.uniq, loads
   end
@@ -96,7 +96,7 @@ class MacBootTest < Test::Unit::TestCase
     assert_operator loads.index(MAC_APP), :>, last_gem
   end
 
-  def test_boot_daemon_serves_the_app_with_the_mind_of_the_mac
+  def test_boot_daemon_serves_the_app_with_the_ear_and_the_music_of_the_mac
     calls = serve_call
     assert_equal 1, calls.size
     keys = calls.first.arguments.arguments.first.elements.map { |e| e.key.unescaped }
@@ -106,7 +106,7 @@ class MacBootTest < Test::Unit::TestCase
                     :>, body.index { |n| load_paths(n).include?(MAC_APP) }
     source = File.read(File.join(APP, 'boot_daemon.rb'))
     assert_match(/logdir = ARGV\[3\]/, source)
-    assert_match(/STACKCHAN_STUB.* \? StubMind : MacMind/, source)
+    assert_match(/voice: MacSound\.new/, source)
   end
 
   def test_the_mac_app_is_exactly_one_app_assignment_of_a_controller

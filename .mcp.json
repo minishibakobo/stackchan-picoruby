@@ -8,6 +8,14 @@
       ],
       "env": {}
     },
+    "stackchan": {
+      "type": "stdio",
+      "command": "bin/picorake",
+      "args": [
+        "pc:mcp"
+      ],
+      "env": {}
+    },
     "rigor": {
       "type": "stdio",
       "command": "bin/picorake",

@@ -32,6 +32,4 @@ MRuby::Build.new do |conf|
   conf.gem gemdir: "#{HAL_DARWIN}/hal-cyw43-darwin"
   conf.gem core: "picoruby-picotest"
   conf.gem gemdir: "#{HAL_DARWIN}/hal-task-darwin"
-  conf.gem github: "minishibakobo/picoruby-foundation-model", branch: "main"
-  conf.gem github: "minishibakobo/picoruby-vision", branch: "main"
 end

@@ -12,7 +12,7 @@ class LaunchAgentTest < Test::Unit::TestCase
 
   def daemon(**over)
     LaunchAgent.daemon_job(root: ROOT, vm_app: VM_APP, port: 8787, prefix: "StackChan",
-                           ble_fake: false, stub: false, logdir: LOGDIR, **over)
+                           ble_fake: false, logdir: LOGDIR, **over)
   end
 
   def test_daemon_job_runs_the_bundle_binary_with_the_boot_script
@@ -20,7 +20,7 @@ class LaunchAgentTest < Test::Unit::TestCase
     assert_equal "com.bash0c7.stackchan-daemon", job["Label"]
     assert_equal ["#{VM_APP}/Contents/MacOS/picoruby",
                   "#{ROOT}/pc/stackchan-pico/app/boot_daemon.rb",
-                  ROOT, "8787", "StackChan", LOGDIR, "#{VM_APP}/Contents/MacOS/picoruby"], job["ProgramArguments"]
+                  ROOT, "8787", "StackChan", LOGDIR], job["ProgramArguments"]
     assert_equal "#{LOGDIR}/daemon.log", job["StandardOutPath"]
     assert_equal "#{LOGDIR}/daemon.log", job["StandardErrorPath"]
   end
@@ -33,15 +33,6 @@ class LaunchAgentTest < Test::Unit::TestCase
   def test_the_job_runs_at_load_and_restarts_only_on_failure
     assert_equal true, daemon["RunAtLoad"]
     assert_equal({ "SuccessfulExit" => false }, daemon["KeepAlive"])
-  end
-
-  def test_stub_flag_is_present_only_when_requested
-    assert_equal "1", daemon(stub: true)["EnvironmentVariables"]["STACKCHAN_STUB"]
-    assert_false daemon(stub: false)["EnvironmentVariables"].key?("STACKCHAN_STUB")
-    ENV["STACKCHAN_STUB"] = "1"
-    assert_false daemon(stub: false)["EnvironmentVariables"].key?("STACKCHAN_STUB")
-  ensure
-    ENV.delete("STACKCHAN_STUB")
   end
 
   def test_namespace_separates_labels_so_tests_cannot_touch_the_real_jobs

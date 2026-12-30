@@ -185,7 +185,6 @@ class CheckRunnerTest < Test::Unit::TestCase
       when "watch" then "OK watch=#{args[1]}\n"
       when "selftest" then "OK selftest detail=\"<YL_actual:50,PU_actual:29>\\n\"\n"
       when "calibrate" then CALIBRATION
-      when "chat" then "reply=こんにちは！元気だよ\n"
       else "OK"
       end
     end
@@ -211,7 +210,7 @@ class CheckRunnerTest < Test::Unit::TestCase
   def cache(name) = File.join(picoruby, "build", "repos", "esp32-picoruby", name)
   def darwin = File.join(ROOT, "vendor", "R2P2-darwin")
   def darwin_picoruby = File.join(darwin, "vendor", "picoruby")
-  def darwin_cache(name) = File.join(darwin, "build", "repos", "host", name)
+  def darwin_cache(name) = File.join(ROOT, "vendor", name)
 
   def boot(extra = "")
     "segment 1: paddr=001135c0 vaddr=3fc9e600 size\nI (1387) app_init: App version:      0.2.21-30-g#{FW['R2P2-ESP32'][0, 7]}\n" \
@@ -237,7 +236,7 @@ class CheckRunnerTest < Test::Unit::TestCase
     @ops.rake_out["r2p2:flash_identity"] = -> { identity }
     @ops.on_rake["r2p2:reset_and_capture"] = ->(_dir, env) { @ops.boot_log[env["SERIAL_LOG"]] = boot }
     @ops.cli_out["servo"] = "servo detail=\"<YL_actual:50,PU_actual:29>\\n\""
-    @ops.cli_out["remote text"] = ".\n"
+    @ops.cli_out["remote command"] = ".\n"
     @ops.cli_out["remote servo_health"] = "<yaw_err:none,yaw_status:0,pitch_err:none,pitch_status:0>\n"
     @ops.cli_out["tell"] = "OK tell"
     @ops.cli_out["remote stack_free"] = "<stack_free:2024>\n"
@@ -254,7 +253,6 @@ class CheckRunnerTest < Test::Unit::TestCase
     @ops.cli_out["remote screen"] = ->(_args, _env) { screen }
     @ops.cli_out["listen"] = "heard=(nothing)\n"
     @ops.cli_out["remote voice"] = VOICE
-    @ops.cli_out["look"] = "reply=だれかおるね\n"
     @ops.cli_out["photo"] = lambda do |args, _env|
       @ops.files[args[1]] = JPEG
       "OK photo=#{args[1]} bytes=#{JPEG.bytesize}\n"
@@ -842,9 +840,8 @@ class CheckRunnerTest < Test::Unit::TestCase
     assert_equal "4800 ms, none late", step(r, "play")["detail"]
     assert_equal "it hears its own noise: score 85, delay 37", step(r, "microphone")["detail"]
     assert_equal "3 times, none late, cut or dropped", step(r, "voice over the microphone")["detail"]
-    assert_equal "704 bytes, init_ms 320", step(r, "camera")["detail"]
+    assert_equal "704 bytes, init_ms 320; 704 bytes, init_ms 320", step(r, "camera")["detail"]
     assert_equal "4800 ms, none late", step(r, "music over the microphone")["detail"]
-    assert_equal "reply=だれかおるね", step(r, "look")["detail"]
     assert_equal "900 reads, none failed", step(r, "screen")["detail"]
     assert_equal "10 frames in 2 s, then off", step(r, "watch")["detail"]
   end
@@ -921,9 +918,10 @@ class CheckRunnerTest < Test::Unit::TestCase
     assert_fails "silence", /nobody was to speak/
   end
 
-  def test_a_link_lost_while_the_photo_is_read_fails
-    @ops.cli_out["look"] = ->(_args, _env) { @ops.robot[:connects] += 1; "reply=だれかおるね\n" }
-    assert_fails "look", /link was lost/
+  def test_a_link_lost_while_the_photos_are_read_fails
+    photo = @ops.cli_out["photo"]
+    @ops.cli_out["photo"] = ->(args, env) { @ops.robot[:connects] += 1; photo.call(args, env) }
+    assert_fails "camera", /link was lost/
   end
 
   def test_a_robot_that_keeps_the_mac_fails
@@ -947,13 +945,6 @@ class CheckRunnerTest < Test::Unit::TestCase
 
   def test_the_filters_need_a_deploy
     assert_raise(DeviceCheck::Stop) { runner.compare_filters }
-  end
-
-  def test_a_look_without_a_reply_fails
-    @ops.cli_out["look"] = "reply=(none)\n"
-    assert_fails "look", /no reply/
-    @ops.cli_out["look"] = [1, "error: link changed while the token was handed back\n"]
-    assert_fails "look", /link changed/
   end
 
   def test_a_photo_that_is_not_the_whole_jpeg_or_a_slow_camera_fails
@@ -998,17 +989,6 @@ class CheckRunnerTest < Test::Unit::TestCase
   def test_calibrate_with_a_forward_verify_delta_over_three_fails
     @ops.cli_out["calibrate"] = FakeOps::CALIBRATION.sub('"pitch_delta":-2', '"pitch_delta":-4')
     assert_equal "calibrate", failed(checked.report["auto"])["name"]
-  end
-
-  def test_a_reply_that_is_none_or_from_the_stub_fails_the_chat
-    ["reply=(none)\n", "reply=stub返答:こんにちは\n", "reply=\n", [1, "error: no model\n"]].each do |out|
-      setup
-      @ops.cli_out["chat"] = out
-      t = checked
-      assert_equal "chat", failed(t.report["auto"])["name"], out.inspect
-      assert_equal "fail", t.report["verdict"]
-      assert step(t.report, "torque off")["ok"]
-    end
   end
 
   def test_release_is_seen_and_the_next_face_reconnects_once

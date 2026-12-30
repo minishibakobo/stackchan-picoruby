@@ -75,10 +75,11 @@ was changed for each problem.
    Nothing has passed on the robot since 20261226-125221, so the sheet holds nearly every item. The items
    the machine judges do not wait for a person; `check:human` starts when they are all settled. This order,
    the items `watch` and `screen` of the machine and all of `check:human` have run against no robot yet.
-3. `bin/picorake check:filters` only when `voice over the microphone` fails on `ear_drop` or the VM's
+3. On the Mac, approve the `stackchan` MCP server of `.mcp.json` and ask it for `status` and `photo`.
+4. `bin/picorake check:filters` only when `voice over the microphone` fails on `ear_drop` or the VM's
    slowest round is far over its 100 ms. The canceller's filter stays 4 until the robot has shown what a
    shorter one leaves.
-4. In React on the iPhone, compare the faces with `Feeling` off and on. Apple's model stays the one
+5. In React on the iPhone, compare the faces with `Feeling` off and on. Apple's model stays the one
    at start until the small one does as well in real talk.
 
 Two checks are left of the cloud session's background build:

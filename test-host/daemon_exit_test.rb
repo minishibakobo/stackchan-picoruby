@@ -14,7 +14,7 @@ class DaemonExitTest < Test::Unit::TestCase
     taken = TCPServer.new('127.0.0.1', 0)
     Dir.mktmpdir do |dir|
       out, status = Timeout.timeout(20) do
-        Open3.capture2e({ 'STACKCHAN_STUB' => '1' }, VM, BOOT, ROOT, taken.addr[1].to_s, 'fake', dir)
+        Open3.capture2e(VM, BOOT, ROOT, taken.addr[1].to_s, 'fake', dir)
       end
       assert_match(/FATAL/, out)
       assert_equal 1, status.exitstatus

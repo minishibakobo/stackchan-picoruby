@@ -10,7 +10,7 @@
       "severity": "info",
       "rule": "rbs.coverage.missing-gem",
       "source_family": "builtin",
-      "message": "5 gem(s) in Gemfile.lock have no RBS available: drb, power_assert, rake, serialport, test-unit. Consider `rbs collection install` to fetch community RBS from `ruby/gem_rbs_collection`, ship `sig/` in the gem itself, or opt the gem into `dependencies.source_inference:` in `.rigor.yml`."
+      "message": "10 gem(s) in Gemfile.lock have no RBS available: drb, hana, json_schemer, mcp, power_assert, and 5 more. Consider `rbs collection install` to fetch community RBS from `ruby/gem_rbs_collection`, ship `sig/` in the gem itself, or opt the gem into `dependencies.source_inference:` in `.rigor.yml`."
     },
     {
       "path": "lib/deploy/picomodem.rb",
@@ -147,7 +147,7 @@
     },
     {
       "path": "test/device/drb_channel_test.rb",
-      "line": 172,
+      "line": 171,
       "column": 61,
       "severity": "error",
       "rule": "call.possible-nil-receiver",

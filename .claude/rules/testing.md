@@ -17,9 +17,9 @@ paths:
 ## picotest Suite注入の仕組み
 
 - **device suite（`test/device/`）**: `test/picotest/harness.rb`がfakes（`test/fake_*.rb`）+stub（`test/picotest/stubs.rb`）+robot gemのmrblib（`peripheral.rb`除く）+scservo source+`apps/robot/app.rb`をhost VMに注入する。appはCRuby側でprismがtop-level `require`を落とし、`RobotApp.robot`に包み、`StackChan::Robot#run`をself返却stubに差し替えて読ませる（`test/device/app_test.rb`がfakeにwireして検証）。`picoruby-drb`はmrblibをsource注入、AOT kernelは`aot/kernels`のRubyを注入。
-- **pc suite（`test/pc/`）**: `mrbgems/picoruby-stackchan-controller`のmrblibと`apps/mac/app.rb`をそのままsource注入。`apps/ios/app.rb`/`apps/watchos/app.rb`は各testが`App`定数名だけ変えて`load`。`test/pc/stubs.rb`（偽の`FoundationModel`を含む。`Mind`とiOS appのAI返答が使う）+`FakeRadio`（切断・拒否模擬）/`FakeRobotRadio`+時計注入で回す。`PICOTEST_VM=`で別VM指定可。
+- **pc suite（`test/pc/`）**: `mrbgems/picoruby-stackchan-controller`のmrblibと`apps/mac/app.rb`をそのままsource注入。`apps/ios/app.rb`/`apps/watchos/app.rb`は各testが`App`定数名だけ変えて`load`。`test/pc/stubs.rb`（偽の`FoundationModel`を含む。`Mind`とiOS appのAI返答が使う。会話や感想の`Session`の動きは、test fileの中の小さい`StackChan.controller`で見る）+`FakeRadio`（切断・拒否模擬）/`FakeRobotRadio`+時計注入で回す。`PICOTEST_VM=`で別VM指定可。
 - **CRuby runnerとhost VMの二重読み込み**: picotest runnerはCRubyでtest fileを`load`して`Picotest::Test`サブクラスを列挙し、classごとにhost VM scriptを生成するため、test fileとstubはCRubyでも読める形を保つ。host VMは実物の`Task`を持ち`DRb`を持たないため、harnessが`picoruby-drb` mrblibをsource注入し、`Task` stubは`unless Object.const_defined?(:Task)`で囲んでhost VM実物を残す。
-- **mac suite（`test/mac/`）**: `Mind`と`pc/stackchan-pico/app/mac_mind.rb`だけをsource注入し、本物の`sleep_ms`と本物のshell commandで動かす（pc suiteの`sleep_ms`は時計を進めるだけの偽物なので、外のcommandの終了を待つcodeはそこで回せない）。picotestは注入sourceを1本のscriptに埋め込むため`__FILE__ == $0`が真になる。
+- **mac suite（`test/mac/`）**: `Dictation`と`pc/stackchan-pico/app/mac_sound.rb`だけをsource注入し、本物の`sleep_ms`と本物のshell commandで動かす（pc suiteの`sleep_ms`は時計を進めるだけの偽物なので、外のcommandの終了を待つcodeはそこで回せない）。picotestは注入sourceを1本のscriptに埋め込むため`__FILE__ == $0`が真になる。
 
 ## どこに書くか
 
