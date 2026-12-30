@@ -143,9 +143,9 @@ human:
     good: Lookは見えた物を話す。Reactは表情をまねし、同じ方を向く。止めると静かになる。
     sound: Lookの声が1回。Reactの間は挨拶と返事が何度か
   iphone_face:
-    do: iPhoneのappで、Chatに「悲しい事があった」と書いて送る。Feelingを押して、もう一度送る。
-    good: 2回とも、返事の内容に合う顔になる。
-    sound: 声が2回
+    do: iPhoneのappでAutoを始め、robotが2回話すまで見て止める。Feelingを押し、もう一度Autoを始めて2回話すまで見て止める。
+    good: 話す時の顔が、話す内容に合っている。Feelingを押す前も後も同じくらい合う。
+    sound: 声が4回
   iphone_music:
     do: iPhoneのappのPlay a file…で曲を選び、途中でStopを押す。
     good: 曲が途切れずに鳴り、Stopですぐに止まる。
