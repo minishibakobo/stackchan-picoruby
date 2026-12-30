@@ -1,0 +1,5 @@
+idf_component_register(SRCS main.c PRIV_REQUIRES picoruby-esp32 qemu_eth esp_wifi nvs_flash)
+if(DEFINED ENV{WIFI_RAM})
+  target_compile_definitions(${COMPONENT_LIB} PRIVATE WIFI_RAM)
+endif()
+littlefs_create_partition_image(storage $ENV{STORAGE_DIR} FLASH_IN_PROJECT)

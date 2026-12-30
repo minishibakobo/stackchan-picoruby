@@ -1,0 +1,9 @@
+HOMEKIT_ROOT=$(cd "$(dirname "$0")" && pwd)
+WORK=${HOMEKIT_WORK:-$HOMEKIT_ROOT/build}
+SDK_URL=https://github.com/espressif/esp-homekit-sdk.git
+SDK_COMMIT=7aba0cf7804daf427142bc9be2f8285dc8f6491a
+R2P2_URL=https://github.com/picoruby/R2P2-ESP32.git
+R2P2_COMMIT=bdb575aeeb61292dfe5a0b007968599a63700b90
+IDF_EXPORT=${IDF_EXPORT:-$HOME/esp/esp-idf-v5.5.4/export.sh}
+SDK=$WORK/esp-homekit-sdk
+R2P2=$WORK/R2P2-ESP32
