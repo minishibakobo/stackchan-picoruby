@@ -92,9 +92,9 @@ module HAP
       u = integer(Crypto.sha512(@public_key, bytes(b)))
       x = integer(Crypto.sha512(salt, Crypto.sha512("#{USER}:#{@code}")))
       secret = ((b - k * G.pow(x, N)) % N).pow(@a + u * x, N)
-      @session_key = Crypto.sha512(bytes(secret))
+      @session_key = Crypto.sha512(bytes(secret).b.sub(/\A\0+/n, ""))
       group = integer(Crypto.sha512(bytes(N))) ^ integer(Crypto.sha512([G].pack("C")))
-      @proof = Crypto.sha512(bytes(group, 64), Crypto.sha512(USER), salt, @public_key, bytes(b), @session_key)
+      @proof = Crypto.sha512(bytes(group, 64), Crypto.sha512(USER), salt, @public_key, their_key, @session_key)
     end
 
     def proves?(their_proof) = their_proof == Crypto.sha512(@public_key, @proof, @session_key)

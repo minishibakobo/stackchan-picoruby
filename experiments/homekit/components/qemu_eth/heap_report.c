@@ -9,7 +9,6 @@
 #define EVERY_MS 200
 #define STACKS_EVERY 10
 
-// The console is Ruby's: a line of another task lands in the middle of one of its lines.
 #define REPORT_UART UART_NUM_1
 
 static void report(const char *format, ...)

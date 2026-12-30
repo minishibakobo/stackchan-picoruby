@@ -1,5 +1,3 @@
-# Boots a build of build_*.sh under QEMU: ruby qemu.rb <build dir> [seconds]
-# The accessory's port 80 is on 127.0.0.1:HAP_PORT (default 18080), its network on <build dir>/qemu.pcap.
 require "json"
 require "fileutils"
 

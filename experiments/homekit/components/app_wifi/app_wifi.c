@@ -9,7 +9,6 @@ int __wrap_hap_init(hap_transport_t transport)
     return __real_hap_init(HAP_TRANSPORT_ETHERNET);
 }
 
-// QEMU reads GPIO0 as 0, which the example takes for its reset button held down.
 esp_err_t __wrap_iot_button_new_gpio_device(const void *button, const void *gpio, void **handle)
 {
     return ESP_ERR_NOT_SUPPORTED;

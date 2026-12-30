@@ -1,4 +1,3 @@
-# Pairs with a build under QEMU and writes its switch: ruby check.rb <build dir> [on pattern] [off pattern]
 require_relative "qemu"
 require_relative "controller/hap_controller"
 

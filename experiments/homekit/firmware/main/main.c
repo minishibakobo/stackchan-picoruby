@@ -7,7 +7,6 @@
 #include <nvs_flash.h>
 #include <stdio.h>
 
-// QEMU has no radio: esp_wifi_init() returns, esp_wifi_start() does not.
 static void take_wifi_ram(void)
 {
     const uint32_t internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;

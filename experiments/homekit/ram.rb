@@ -1,4 +1,3 @@
-# Free internal RAM per step of check.rb: ruby ram.rb <build dir>
 build = ARGV.fetch(0)
 log = File.binread("#{build}/heap-paired.log")
 steps = File.readlines("#{build}/steps.log").map { |line| line.match(/(.*) at=(\d+)/).captures }
