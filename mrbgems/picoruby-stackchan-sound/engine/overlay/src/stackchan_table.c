@@ -1,5 +1,5 @@
 #include "stackchan_table.h"
-#include "m-mio-net-5297.h"
+#include "mio.h"
 
 int
 stackchan_table_open(uint32_t *work)
