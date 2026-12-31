@@ -24,7 +24,7 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
   DEVICE_STUBS_RB     = File.join(REPO_ROOT, "test", "picotest", "stubs.rb")
   FACE_GOLDEN_HASH_RB = File.join(REPO_ROOT, "test", "face_golden_hash.rb")
   ROBOT_TABLES_RB     = File.join(REPO_ROOT, "test", "robot_tables.rb")
-  DEVICE_FAKES        = %w[fake_display fake_led fake_py32 fake_uart fake_i2c fake_stackchan_voice fake_stackchan_stream fake_stackchan_camera fake_stackchan_ear].map { |f| File.join(REPO_ROOT, "test", "#{f}.rb") }
+  DEVICE_FAKES        = %w[fake_display fake_led fake_py32 fake_uart fake_i2c fake_stackchan_voice fake_stackchan_stream fake_stackchan_camera fake_stackchan_live fake_stackchan_ear].map { |f| File.join(REPO_ROOT, "test", "#{f}.rb") }
   PC_STUBS_RB         = File.join(REPO_ROOT, "test", "pc", "stubs.rb")
   PC_FAKE_RADIO_RB    = File.join(REPO_ROOT, "test", "pc", "fake_radio.rb")
   PC_PASSING_RADIO_RB = File.join(REPO_ROOT, "test", "pc", "passing_radio.rb")
@@ -88,6 +88,11 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
     dir: File.join(REPO_ROOT, "mrbgems", "picoruby-drb-ble", "test"),
     cruby: lambda {},
     load_files: lambda { [*DRB_MRBLIB, *DRB_BLE_MRBLIB] },
+  }
+  SUITES["live-chunk"] = {
+    dir: File.join(REPO_ROOT, "mrbgems", "picoruby-live-chunk", "test"),
+    cruby: lambda {},
+    load_files: lambda { [] },
   }
   DEVICE_GEMS.each do |gem|
     mrblib = Dir[File.join(gem, "mrblib", "*.rb")].sort

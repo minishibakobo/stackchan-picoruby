@@ -5,6 +5,7 @@ class StackchanCameraLogic
   BAND_BYTES   = LINE_BYTES * CELL
   JPEG_BYTES   = 65_536
   IN_PSRAM     = 16_640
+  HALF_BYTES   = LINE_BYTES / 2
 
   REST     = 0
   CLOSE    = 1
@@ -143,6 +144,25 @@ class StackchanCameraLogic
     StackchanDesk.stackchan_desk_give(@line, 0, THUMB_WIDTH, 0)
   end
 
+  def halve
+    StackchanDesk.stackchan_desk_take(@band, 0, LINE_BYTES * 2, 0)
+    at = 0
+    to = 0
+    while to < HALF_BYTES
+      under = at + LINE_BYTES
+      @band.set_value(:U8, to, average(at, at + 2, under, under + 2))
+      @band.set_value(:U8, to + 1, average(at + 1, at + 5, under + 1, under + 5))
+      @band.set_value(:U8, to + 2, average(at + 4, at + 6, under + 4, under + 6))
+      @band.set_value(:U8, to + 3, average(at + 3, at + 7, under + 3, under + 7))
+      at += 8
+      to += 4
+    end
+  end
+
+  def half_line
+    StackchanDesk.stackchan_desk_give(@band, 0, HALF_BYTES, 0)
+  end
+
   def seen(ms)
     @thumb_stops = @looking
     @thumbs += 1
@@ -199,6 +219,8 @@ class StackchanCameraLogic
   end
 
   private
+
+  def average(a, b, c, d) = (@band.get_value(:U8, a) + @band.get_value(:U8, b) + @band.get_value(:U8, c) + @band.get_value(:U8, d)) / 4
 
   def pending? = @asked != @done && @asked_stops == @stops
 

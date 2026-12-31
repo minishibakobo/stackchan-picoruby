@@ -4,6 +4,7 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 
+#include "stackchan_camera.h"
 #include "stackchan_camera_port.h"
 
 #define SYSTEM_I2C_PORT 0
@@ -86,6 +87,14 @@ stackchan_camera_port_encode(const stackchan_camera_frame_t *frame, int quality,
 {
   album_t album = { .out = out, .room = room, .size = 0 };
   return frame2jpg_cb(frame->handle, (uint8_t)quality, keep, &album) ? album.size : 0;
+}
+
+size_t
+stackchan_camera_port_encode_live(const uint8_t *yuv, int quality, uint8_t *out, size_t room)
+{
+  album_t album = { .out = out, .room = room, .size = 0 };
+  return fmt2jpg_cb((uint8_t *)yuv, STACKCHAN_CAMERA_LIVE_BYTES, STACKCHAN_CAMERA_LIVE_WIDTH, STACKCHAN_CAMERA_LIVE_HEIGHT,
+                    PIXFORMAT_YUV422, (uint8_t)quality, keep, &album) ? album.size : 0;
 }
 
 void *

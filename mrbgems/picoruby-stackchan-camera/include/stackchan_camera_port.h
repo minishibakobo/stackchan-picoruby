@@ -17,6 +17,7 @@ const char *stackchan_camera_port_init(void);
 bool stackchan_camera_port_take(stackchan_camera_frame_t *frame);
 void stackchan_camera_port_return(stackchan_camera_frame_t *frame);
 size_t stackchan_camera_port_encode(const stackchan_camera_frame_t *frame, int quality, uint8_t *out, size_t room);
+size_t stackchan_camera_port_encode_live(const uint8_t *yuv, int quality, uint8_t *out, size_t room);
 void stackchan_camera_port_deinit(void);
 void *stackchan_camera_port_alloc(size_t bytes);
 int64_t stackchan_camera_port_now_us(void);

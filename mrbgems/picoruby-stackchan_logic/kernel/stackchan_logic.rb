@@ -3,6 +3,7 @@ require_relative "barge"
 require_relative "stream"
 require_relative "ear"
 require_relative "camera"
+require_relative "live"
 
 module StackchanDesk
   ffi_func :stackchan_desk_take, [:ptr, :int, :int, :int], :void
@@ -15,6 +16,7 @@ module StackchanLogic
   STREAM = StackchanStreamLogic.new
   EAR    = StackchanEarLogic.new
   CAMERA = StackchanCameraLogic.new
+  LIVE   = StackchanLiveLogic.new
 
   #: () -> bool
   def self.stream_open = STREAM.open
@@ -142,6 +144,16 @@ module StackchanLogic
   #: () -> Integer
   def self.camera_slot = CAMERA.slot
   #: () -> void
+  def self.camera_halve
+    CAMERA.halve
+    nil
+  end
+  #: () -> void
+  def self.camera_half_line
+    CAMERA.half_line
+    nil
+  end
+  #: () -> void
   def self.camera_shrink
     CAMERA.shrink
     nil
@@ -172,5 +184,53 @@ module StackchanLogic
   def self.camera_report(internal_free, internal_least)
     GC.start
     CAMERA.report(internal_free, internal_least)
+  end
+
+  #: (Integer) -> void
+  def self.live_open(quality)
+    LIVE.open(quality)
+    nil
+  end
+  #: () -> void
+  def self.live_close
+    LIVE.close
+    nil
+  end
+  #: () -> Integer
+  def self.live_quality = LIVE.quality
+  #: () -> bool
+  def self.live_wipe = LIVE.wipe?
+  #: (Integer) -> void
+  def self.live_linked(link)
+    LIVE.linked(link)
+    nil
+  end
+  #: (Integer) -> bool
+  def self.live_wants(kind) = LIVE.wants?(kind)
+  #: (Integer) -> Integer
+  def self.live_slot(kind) = LIVE.slot(kind)
+  #: (Integer) -> Integer
+  def self.live_number(kind) = LIVE.number(kind)
+  #: (Integer, Integer, Integer) -> bool
+  def self.live_fill(kind, slot, size) = LIVE.fill(kind, slot, size)
+  #: () -> bool
+  def self.live_waiting = LIVE.waiting?
+  #: (Integer) -> Integer
+  def self.live_turn(room) = LIVE.turn(room)
+  #: () -> Integer
+  def self.live_sending = LIVE.sending
+  #: () -> Integer
+  def self.live_at = LIVE.at
+  #: () -> Integer
+  def self.live_count = LIVE.count
+  #: () -> void
+  def self.live_sent
+    LIVE.sent
+    nil
+  end
+  #: () -> String
+  def self.live_report
+    GC.start
+    LIVE.report
   end
 end

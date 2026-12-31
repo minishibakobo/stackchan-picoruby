@@ -9,6 +9,7 @@ class CameraTest < Picotest::Test
 
   def setup
     StackchanCamera.reset
+    StackchanLive.reset
     @i2c     = FakeI2C.new
     @display = FakeDisplay.new
     @led     = FakeLed.new
@@ -305,6 +306,46 @@ class CameraTest < Picotest::Test
     assert_equal [], lamps
   end
 
+  def test_live_starts_the_camera_at_100_ms_and_answers_where_to_connect
+    assert_equal 0xD1, @remote.live_start(60, 35)
+    assert_equal [[:start, 100]], camera_calls(:start)
+    assert_equal [[:start, 35]], StackchanLive.calls
+    assert_equal ["<live:off,links:0>\n"], @remote.live
+    StackchanCamera.state = :on
+    ticks(59_900)
+    assert_equal 1, StackchanLive.calls.size
+    ticks(200)
+    assert_equal [:stop], StackchanLive.calls.last
+    assert_equal 1, camera_calls(:stop).size
+  end
+
+  def test_live_ends_with_the_camera_whoever_stops_it
+    [:live_stop, :camera_stop, :central_gone].each do |ends|
+      setup
+      @remote.live_start
+      @remote.send(ends)
+      assert_equal [[:start, 40], [:stop]], StackchanLive.calls
+      assert_equal 1, camera_calls(:stop).size
+    end
+  end
+
+  def test_a_central_that_goes_leaves_a_camera_that_was_not_live_alone
+    @remote.camera_start
+    @remote.central_gone
+    assert_equal [], camera_calls(:stop)
+    assert_equal [], StackchanLive.calls
+  end
+
+  def test_live_that_cannot_start_leaves_the_camera_off
+    [0, 101, "40"].each { |quality| assert_equal false, @remote.live_start(30, quality) }
+    assert_equal false, @remote.live_start(0)
+    assert_equal [], StackchanCamera.calls
+    StackchanLive.refuse
+    assert_equal false, @remote.live_start
+    assert_equal 1, camera_calls(:stop).size
+    assert_equal 1, StackchanLive.calls.size
+  end
+
   def test_remote_camera_reports_the_state
     assert_equal ["<camera:off,error:none>\n"], @remote.camera
   end
@@ -313,6 +354,9 @@ class CameraTest < Picotest::Test
     robot = StackChan.robot { |bot| bot.face(:neutral); bot.face(:closed, eyes: :closed, mouth: :none) }
     remote = robot.wire(display: @display, led: @led, stdout: nil).remote
     assert_equal ["?\n"], remote.camera
+    assert_equal ["?\n"], remote.live
+    assert_equal false, remote.live_start
+    assert_equal false, remote.live_stop
     assert_equal false, remote.camera_start
     assert_equal false, remote.camera_shoot
     assert_equal(-1, remote.camera_size)

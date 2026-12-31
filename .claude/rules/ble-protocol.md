@@ -11,7 +11,8 @@ paths:
 
 ## dRuby over BLE単一経路
 
-- controllerとrobot間の命令・応答・頭タッチ・音声はすべてdRuby over BLEを通る。robotのGATT表はdRuby pair（`6e400004` write / `6e400005` notify、Nordic UART base `6e40xxxx`）のみ持ち例外経路は無い。末尾にService Changed（`0x1801`/`0x2A05` indicate）を持つが、bondしないcentralは接続ごとにdiscoveryし直す前提でindicationは送らない。
+- controllerとrobot間の命令・応答・頭タッチ・音声はすべてdRuby over BLEを通る。robotのGATT表はdRuby pair（`6e400004` write / `6e400005` notify、Nordic UART base `6e40xxxx`）のみ持ち例外経路は、実験branch `claude/ble-live`の映像だけ（次の項）。末尾にService Changed（`0x1801`/`0x2A05` indicate）を持つが、bondしないcentralは接続ごとにdiscoveryし直す前提でindicationは送らない。
+- **例外（実験branch `claude/ble-live`の中だけ）**: カメラの映像は、dRubyではなくL2CAPのchannel（PSM 0xD1、robotから相手への片方向）で送る。始める、止める、数を読む命令（`live_start`/`live_stop`/`live`）はdRubyのまま。形式は`mrbgems/picoruby-live-chunk/README.md`、道と順番は`mrbgems/picoruby-stackchan-live/README.md`。このbranchを取り込むと人が決めるまで、ほかのbranchにこの例外は無い。
 - `mrbgems/picoruby-drb-ble`がDRbのTCP streamをそのまま180B chunkで流す。4096B超のrequestは捨てる（`DRbBle::Responder::MAX_REQUEST`）。
 - **版の照合**: controllerは接続の最後に`about`（`<about:version:X,commit:Y>`）を聞き、`StackChan::VERSION`と違えばlinkを捨てて`OtherVersion`を上げる（`Central#meet`）。`about`を持たないrobotも同じ扱い。`busy`とは別の、理由の文が入ったerrorになる。robotの版とcommitは`app.mrb`を作る時に刻む（`tools/device.rb`の`version_source`）。
 - frontは`StackChan::Robot::Remote`:

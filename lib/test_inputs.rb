@@ -20,6 +20,7 @@ class TestInputs
   DEVICE_TOOLS = %w[tools/device.rb VERSION lib/{qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
   ROBOT_APP = "apps/robot/app.rb"
   SOUND = "mrbgems/picoruby-stackchan-sound/**/*"
+  LIVE = "mrbgems/picoruby-{stackchan-live,live-chunk}/**/*"
   CONTROLLER = "mrbgems/picoruby-stackchan-controller/mrblib/**/*.rb"
   MAC = ["VERSION", "pc/stackchan-pico/app/*.rb", "apps/mac/app.rb", "mrbgems/picoruby-drb-ble/mrblib/*.rb", CONTROLLER].freeze
   READS = {
@@ -33,7 +34,8 @@ class TestInputs
     "host apple_app_env_test.rb" => %w[tools/picoruby_build.sh VERSION],
     "host barge_test.rb" => %w[mrbgems/picoruby-stackchan_logic/kernel/*.rb],
     "host board_settings_test.rb" => %w[build_config/partitions.csv build_config/cores3.sdkconfig mrbgems/picoruby-stackchan-board/**/*],
-    "host camera_test.rb" => [*LOGIC, "test-host/fixtures/camera_player.c", "mrbgems/picoruby-stackchan-camera/**/*"],
+    "host camera_test.rb" => [*LOGIC, "test-host/fixtures/camera_player.c", "mrbgems/picoruby-stackchan-camera/**/*", LIVE],
+    "host live_test.rb" => [*LOGIC, "test-host/fixtures/live_player.c", "mrbgems/picoruby-stackchan-camera/**/*", LIVE],
     "host cloud_prepare_test.rb" => [],
     "host daemon_exit_test.rb" => MAC,
     "host deps_guard_test.rb" => %w[tools/check_deps_pushed.sh tools/hooks/pre_push_guard.sh],

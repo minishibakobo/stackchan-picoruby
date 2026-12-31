@@ -6,6 +6,7 @@
 #include "../../mrbgems/picoruby-stackchan_logic/include/stackchan_desk.h"
 #include "../../mrbgems/picoruby-stackchan-camera/include/stackchan_camera.h"
 #include "../../mrbgems/picoruby-stackchan-camera/include/stackchan_camera_port.h"
+#include "../../mrbgems/picoruby-stackchan-live/include/stackchan_live.h"
 
 static uint8_t picture[STACKCHAN_CAMERA_FRAME_BYTES];
 static size_t picture_size = STACKCHAN_CAMERA_FRAME_BYTES;
@@ -22,6 +23,11 @@ static int64_t now_us;
 static bool locked;
 void MULTICORE_lock(multicore_lock_t *lock) { (void)lock; if (locked) exit(9); locked = true; }
 void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; locked = false; }
+bool stackchan_live_wants(int kind) { (void)kind; return false; }
+int stackchan_live_quality(void) { return 0; }
+uint8_t *stackchan_live_take(int kind) { (void)kind; return NULL; }
+void stackchan_live_give(int kind, uint8_t *body, size_t size, uint32_t time_ms) { (void)kind; (void)body; (void)size; (void)time_ms; }
+size_t stackchan_camera_port_encode_live(const uint8_t *yuv, int quality, uint8_t *out, size_t room) { (void)yuv; (void)quality; (void)out; (void)room; return 0; }
 void stackchan_ear_port_duck(int on) { (void)on; }
 void stackchan_ear_port_cut(void) {}
 

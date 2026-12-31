@@ -3,7 +3,9 @@
 
 #include "multicore_task.h"
 #include "spinel_mrbgem/stackchan_logic.h"
+#include "live_chunk.h"
 #include "stackchan_desk.h"
+#include "stackchan_live.h"
 
 #include "../include/stackchan_camera.h"
 #include "../include/stackchan_camera_port.h"
@@ -15,7 +17,7 @@
 
 enum { REST, CLOSE, BRING_UP, LOOK };
 
-static uint8_t *thumbs, *jpeg;
+static uint8_t *thumbs, *jpeg, *half;
 static multicore_task_t task;
 
 static int
@@ -32,6 +34,7 @@ close_camera(void)
   if (up) stackchan_camera_port_deinit();
   memset(thumbs, 0, THUMBS);
   memset(jpeg, 0, STACKCHAN_CAMERA_JPEG_BYTES);
+  if (half) memset(half, 0, STACKCHAN_CAMERA_LIVE_BYTES);
   STACKCHAN_ASK(NULL, camera_closed());
 }
 
@@ -68,6 +71,21 @@ develop(const stackchan_camera_frame_t *frame, int quality)
 }
 
 static void
+show_live(const uint8_t *yuv, int64_t from)
+{
+  if (!stackchan_live_wants(LIVE_CHUNK_PICTURE)) return;
+  if (!half) half = stackchan_camera_port_alloc(STACKCHAN_CAMERA_LIVE_BYTES);
+  uint8_t *picture = half ? stackchan_live_take(LIVE_CHUNK_PICTURE) : NULL;
+  if (!picture) return;
+  for (int row = 0; row < STACKCHAN_CAMERA_LIVE_HEIGHT; row++) {
+    STACKCHAN_ASK((void *)(yuv + row * STACKCHAN_CAMERA_WIDTH * 4), camera_halve());
+    STACKCHAN_ASK(half + row * STACKCHAN_CAMERA_LIVE_WIDTH * 2, camera_half_line());
+  }
+  const size_t size = stackchan_camera_port_encode_live(half, stackchan_live_quality(), picture, STACKCHAN_LIVE_PICTURE_BYTES);
+  stackchan_live_give(LIVE_CHUNK_PICTURE, picture, size, (uint32_t)(from / 1000));
+}
+
+static void
 look(void)
 {
   const int64_t from = stackchan_camera_port_now_us();
@@ -82,6 +100,7 @@ look(void)
   shrink(frame.data);
   STACKCHAN_ASK(NULL, camera_seen(ms_since(from), &quality));
   if (quality >= 0) develop(&frame, (int)quality);
+  show_live(frame.data, from);
   stackchan_camera_port_return(&frame);
 }
 

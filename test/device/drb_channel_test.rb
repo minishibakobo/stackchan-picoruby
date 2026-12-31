@@ -141,7 +141,7 @@ class DrbChannelTest < Picotest::Test
   def test_exposed_is_the_built_ins_then_the_remote_handler_names
     assert_equal [:about, :command, :stack_free, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop, :stream, :sounding,
                   :servo_health, :amp_volume, :memory, :say, :voice, :screen, :camera_start, :camera_stop,
-                  :camera_shoot, :camera_size, :camera_part, :camera, :hear_open, :hear_read, :hear_stop, :hear_set,
+                  :camera_shoot, :camera_size, :camera_part, :camera, :live_start, :live_stop, :live, :hear_open, :hear_read, :hear_stop, :hear_set,
                   :hear_probe, :hear_record, :hear_tape, :hear, :pace, :wave], @front.exposed
   end
 

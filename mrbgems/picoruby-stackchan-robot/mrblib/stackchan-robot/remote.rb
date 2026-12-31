@@ -4,6 +4,7 @@ module StackChan
       BUILT_INS = [:about, :command, :stack_free, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop,
                    :stream, :sounding, :servo_health, :amp_volume, :memory, :say, :voice, :screen,
                    :camera_start, :camera_stop, :camera_shoot, :camera_size, :camera_part, :camera,
+                   :live_start, :live_stop, :live,
                    :hear_open, :hear_read, :hear_stop, :hear_set, :hear_probe, :hear_record, :hear_tape, :hear, :pace]
 
       TOUCH_QUEUE_CAP = 16
@@ -141,6 +142,22 @@ module StackChan
         lines
       end
 
+      def live_start(seconds = Camera::RUN_S, quality = Camera::LIVE_QUALITY)
+        camera = @camera
+        camera ? camera.start_live(seconds, quality) : false
+      end
+
+      def live_stop
+        camera = @camera
+        camera ? camera.stop : false
+      end
+
+      def live
+        lines = Lines.new
+        lines.write(@camera ? "<live:#{StackchanLive.report}>\n" : "?\n")
+        lines
+      end
+
       def hear_open
         ear = @ear
         ear ? ear.open : false
@@ -201,6 +218,9 @@ module StackChan
         hear_stop
       rescue => e
         puts "[application] the ear did not stop: #{e.class}: #{e.message}"
+      ensure
+        camera = @camera
+        camera.central_gone if camera
       end
 
       def say(s, loudness = nil)

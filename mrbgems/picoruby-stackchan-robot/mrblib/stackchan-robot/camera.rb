@@ -16,6 +16,8 @@ module StackChan
       THRESHOLD       = 24
       LEAST_CELLS     = 20
       HEAD_SETTLE_MS  = 800
+      LIVE_MS         = 100
+      LIVE_QUALITY    = 40
 
       def initialize(i2c, badge:, dispatcher:, handlers: [])
         @i2c        = i2c
@@ -29,14 +31,15 @@ module StackChan
         @on_since   = nil
         @quality    = nil
         @seen       = nil
+        @live       = false
         @look_at    = 0
         @head_moves = 0
       end
 
-      def start(seconds = RUN_S)
+      def start(seconds = RUN_S, interval_ms = INTERVAL_MS)
         return false unless seconds.is_a?(Integer) && seconds > 0 && seconds <= LONGEST_RUN_S
         power_on unless @running
-        unless StackchanCamera.start(INTERVAL_MS)
+        unless StackchanCamera.start(interval_ms)
           port1(SENSOR_IN_RESET)
           return false
         end
@@ -50,12 +53,29 @@ module StackChan
 
       def stop
         return false unless @running
+        StackchanLive.stop if @live
+        @live = false
         StackchanCamera.stop unless @stopping
         @stopping = true
         @quality  = nil
         @on_since = nil
         @seen     = nil
         true
+      end
+
+      def start_live(seconds = RUN_S, quality = LIVE_QUALITY)
+        return false unless quality.is_a?(Integer) && quality > 0 && quality <= 100
+        return false unless start(seconds, LIVE_MS)
+        unless StackchanLive.start(quality)
+          stop
+          return false
+        end
+        @live = true
+        StackchanLive::PSM
+      end
+
+      def central_gone
+        stop if @live
       end
 
       def shoot(quality = QUALITY)

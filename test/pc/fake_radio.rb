@@ -169,6 +169,9 @@ class FakeRobotCamera
     true
   end
 
+  def central_gone
+  end
+
   def shoot(quality)
     @calls << [:shoot, quality]
     true

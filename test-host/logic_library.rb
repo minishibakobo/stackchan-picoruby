@@ -20,7 +20,7 @@ module LogicLibrary
       lock.flock(File::LOCK_EX)
       build unless File.file?(LIBRARY) && File.read("#{LIBRARY}.stamp") == stamp
     end
-    ["-I#{DIR}/gen/include", "-I#{GEM}/include", "-I#{AotKernels.aot_dir(ROOT)}/picoruby-multicore/include", "#{GEM}/src/stackchan_desk.c", LIBRARY, '-lm', '-lpthread']
+    ["-I#{DIR}/gen/include", "-I#{GEM}/include", "-I#{ROOT}/mrbgems/picoruby-live-chunk/include", "-I#{ROOT}/mrbgems/picoruby-stackchan-live/include", "-I#{AotKernels.aot_dir(ROOT)}/picoruby-multicore/include", "#{GEM}/src/stackchan_desk.c", LIBRARY, '-lm', '-lpthread']
   end
 
   def stamp

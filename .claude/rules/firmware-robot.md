@@ -8,6 +8,8 @@ paths:
   - "mrbgems/picoruby-es7210/**"
   - "mrbgems/picoruby-stackchan-sound/**"
   - "mrbgems/picoruby-stackchan-camera/**"
+  - "mrbgems/picoruby-stackchan-live/**"
+  - "mrbgems/picoruby-live-chunk/**"
   - "mrbgems/picoruby-stackchan-board/**"
   - "mrbgems/picoruby-aw88298/**"
   - "apps/robot/**"
