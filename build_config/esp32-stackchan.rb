@@ -14,6 +14,7 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.cc.flags << '-Wno-unused-function'
   conf.cc.flags << '-Wno-maybe-uninitialized'
   conf.cc.flags << '-mlongcalls'
+  conf.cc.flags << '-specs=picolibc.specs' if ENV['CONFIG_LIBC_PICOLIBC']
 
   conf.cc.defines << 'MRB_TICK_UNIT=10'
   conf.cc.defines << 'MRB_TIMESLICE_TICK_COUNT=1'
