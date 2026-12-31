@@ -99,7 +99,7 @@ class Gadget
 
   def connect
     100.times do
-      return UNIXSocket.new("#{@build}/bench.sock")
+      return UNIXSocket.new(bench_socket(@build))
     rescue Errno::ENOENT, Errno::ECONNREFUSED
       sleep 0.05
     end

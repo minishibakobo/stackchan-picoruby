@@ -1,12 +1,15 @@
 # Boots a build of build.sh under ESP-IDF 6.0.3's QEMU: ruby qemu.rb <build dir> [seconds]
 # UART0 is the firmware's console (<build dir>/qemu.log), UART1 a Unix socket (<build dir>/bench.sock) for check.rb.
 require "json"
+require "pathname"
 require "socket"
 
 FLASH_SIZE = 8 * 1024 * 1024
 TOOLS = ENV["IDF_TOOLS_PATH"] || File.expand_path("~/.espressif-6.0.3")
 QEMU = ENV["QEMU"] || Dir["#{TOOLS}/tools/qemu-xtensa/*/qemu/bin/qemu-system-xtensa"].max ||
        abort("QEMU=<path of qemu-system-xtensa>")
+
+def bench_socket(build) = Pathname("#{build}/bench.sock").relative_path_from(Dir.pwd).to_s
 
 def merged_flash(build)
   flash = "\xFF".b * FLASH_SIZE
@@ -31,7 +34,7 @@ def boot(build, seconds: nil)
   psram = config.match?(/^CONFIG_SPIRAM=y/) ? ["-m", "8M", "-global", "driver=ssi_psram,property=is_octal,value=#{octal}"] : []
   merged_flash(build)
   File.binwrite("#{build}/qemu_efuse.bin", efuse)
-  socket = "#{build}/bench.sock"
+  socket = bench_socket(build)
   File.delete(socket) if File.exist?(socket)
   argv = [QEMU, "-M", "esp32s3", *psram,
           "-drive", "file=#{build}/qemu_flash.bin,if=mtd,format=raw",

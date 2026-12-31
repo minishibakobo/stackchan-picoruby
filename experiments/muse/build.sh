@@ -10,6 +10,7 @@ board=${2:-psram}
 picoruby=$R2P2/components/picoruby-esp32/picoruby
 esp32=$SDK/esp32
 export LC_ALL=C.UTF-8 IDF_CCACHE_ENABLE=1 R2P2 MUSE_SDK=$SDK MUSE_ROOT
+export RBENV_VERSION=$(cat "$MUSE_ROOT/../../.ruby-version")
 bench=${BENCH:-}
 [ "$kind" != bench ] || bench=1
 

@@ -186,6 +186,8 @@ MUSE_ready(void)
   take_lock();
   ready = true;
   give_lock();
+  for (int i = 0; i < command_count; i++) ESP_LOGI(TAG, "command %s", commands[i].name);
+  ESP_LOGI(TAG, "Muse.run with %d commands", command_count);
 }
 
 bool
