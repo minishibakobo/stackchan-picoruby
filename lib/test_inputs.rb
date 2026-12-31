@@ -57,7 +57,6 @@ class TestInputs
     "host robot_mcp_test.rb" => ["lib/robot_mcp.rb", "lib/version.rb", "VERSION", "tools/pc.rb", *MAC],
     "host version_test.rb" => %w[VERSION lib/version.rb pc/stackchan-pico/StackchanPico-Info.plist apps/{ios,watchos}/project.yml],
     "host release_sync_test.rb" => %w[lib/release_sync.rb lib/version.rb check/{sheet.rb,definition.yml} README.md Rakefile tools/{device,pc}.rb mrbgems/picoruby-stackchan-controller/mrbgem.rake pc/stackchan-pico/app/boot_daemon.rb apps/{ios,watchos}/project.yml],
-    "host reading_test.rb" => ["test-host/fixtures/reading.c", SOUND],
     "host voice_test.rb" => ["test-host/fixtures/voice_player.c", "test-host/fixtures/voice/*", SOUND],
     "host stackchan_wrapper_test.rb" => %w[pc/stackchan-pico/bin/stackchan],
     "host stream_test.rb" => [*LOGIC, "test-host/fixtures/stream_player.c", SOUND, CONTROLLER],

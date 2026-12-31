@@ -28,11 +28,11 @@ class VoiceTest < Test::Unit::TestCase
 
   def said(lines) = lines.grep(/\Asay /).map { |line| line.delete_prefix('say ') }
 
-  def test_a_text_becomes_a_reading_and_16_khz_sound_and_ends_done
-    lines = run_with('きょうは、いい？')
-    assert_equal ['キョウハ_イイ?'], said(lines)
+  def test_each_sentence_s_reading_reaches_the_voice_with_its_accents_and_becomes_16_khz_sound
+    lines = run_with("キョ'ーワ/イ'イ_テ'ンキ。ハ'イ？")
+    assert_equal ["キョ'ーワ/イ'イ_テ'ンキ。", "ハ'イ？"], said(lines)
     assert_equal 'started 1 allocations 1 loudest 1000 rate 16000 finished 1', lines[-2]
-    assert_match(/\Adone,error:,kana_ms:0,first_ms:0,speech_ms:18,spent_ms:0,late:0,stack_free:1,internal_free:2,internal_least:3\z/, lines[-1])
+    assert_match(/\Adone,error:,kana_ms:0,first_ms:0,speech_ms:37,spent_ms:0,late:0,stack_free:1,internal_free:2,internal_least:3\z/, lines[-1])
   end
 
   def test_the_memory_is_taken_once
@@ -45,39 +45,30 @@ class VoiceTest < Test::Unit::TestCase
     assert_match(/loudest -32768 /, run_with('sample=-30000', 'permille=2000', 'あ')[-2])
   end
 
-  def test_a_long_text_is_spoken_piece_by_piece_with_nothing_lost
-    text = 'あいうえおかきくけこさしすせそたちつてと' * 6
-    pieces = said(run_with(text))
-    assert_operator pieces.size, :>, 1
-    assert_equal text.tr('ぁ-ん', 'ァ-ン'), pieces.join
+  def test_what_has_no_sound_is_passed_over_and_an_empty_text_is_done
+    assert_equal %w[ア。 イ。], said(run_with('ア。★。イ。'))
+    ['', '★'].each do |text|
+      lines = run_with(text)
+      assert_empty said(lines)
+      assert_match(/\Adone,error:,/, lines[-1])
+    end
   end
 
-  def test_a_piece_the_voice_finds_too_long_is_made_shorter
-    pieces = said(run_with('most=20', 'あ' * 40))
-    assert_equal ['ア' * 20, 'ア' * 20], pieces
-  end
-
-  def test_what_the_voice_cannot_read_is_tried_with_its_small_letters_alone_and_what_has_no_sound_is_passed_over
-    assert_equal ['カヤ'], said(run_with('かゃ'))
-    lines = run_with('😀🎉')
-    assert_empty said(lines)
-    assert_match(/\Adone,error:,/, lines[-1])
-  end
-
-  def test_a_piece_that_cannot_be_said_is_told_and_does_not_fail_the_rest
-    lines = run_with('most=0', 'あい')
-    assert_match(/\Adone,error:reading -3,/, lines[-1])
+  def test_a_sentence_the_voice_refuses_is_told_and_the_rest_is_spoken
+    lines = run_with('ア。ャ。イ。')
+    assert_equal %w[ア。 イ。], said(lines)
+    assert_match(/\Adone,error:reading -2,/, lines[-1])
   end
 
   def test_someone_who_speaks_over_it_ends_it_as_cut_and_it_speaks_again
-    lines = run_with('cut=1', 'あ', 'cut=-1', 'い')
+    lines = run_with('cut=1', 'ア。イ。', 'cut=-1', 'ウ。')
+    assert_equal %w[ア。 ウ。], said(lines)
     assert_match(/\Acut,error:,/, lines.grep(/\Acut/).first)
     assert_match(/\Adone,/, lines[-1])
   end
 
   def test_what_is_missing_fails_with_its_name
     assert_equal ['started 0 allocations 1 loudest 0 rate 0 finished 0', 'failed,error:memory'], run_with('dictionary=-2', 'あ').then { |a, b| [a, b[/\A[^,]+,[^,]+/]] }
-    assert_match(/\Afailed,error:kana,/, run_with('kana=-1', 'あ')[-1])
     assert_match(/\Afailed,error:task,/, run_with('runs=0', 'あ')[-1])
   end
 

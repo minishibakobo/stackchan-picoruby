@@ -4,28 +4,22 @@
 #include <stdio.h>
 #include <string.h>
 
-#include "kana_c.h"
 #include "mio-hyo.h"
 #include "speak.h"
-#include "stackchan_reading.h"
 #include "stackchan_voice_port.h"
+#include "yomi.h"
 
-#define TEXT_BYTES     1024
-#define LONGEST_PIECE  120
-#define SHORTEST_PIECE 45
-#define PIECE_STEP     15
-#define BLOCK          128
-#define REST_BLOCKS    10
-#define READING_FLAGS  (KANA_SPOKEN | KANA_KEEP_ASCII | KANA_NUMBERS | KANA_GUESS_UNKNOWN)
+#define TEXT_BYTES  1024
+#define BLOCK       128
+#define REST_BLOCKS 10
 
-extern const uint32_t kana_dictionary[];
-extern const size_t kana_dictionary_bytes;
+extern const uint8_t yomi_dictionary[];
+extern const uint32_t yomi_dictionary_bytes;
 
 typedef struct {
-  uint32_t voice[HYO_SPEAK_WORDS];
-  char text[TEXT_BYTES], kana[TEXT_BYTES], piece[LONGEST_PIECE + 1], reading[STACKCHAN_READING_BYTES];
-  kana_reader_t reader;
-  kana_workspace_t work;
+  uint32_t voice[HYO_SPEAK_WORDS], reading[YOMI_WORDS];
+  char text[TEXT_BYTES];
+  yomi_dic dictionary;
 } desk_t;
 
 static desk_t *desk;
@@ -33,8 +27,8 @@ static int state = STACKCHAN_VOICE_IDLE, loudness;
 static char problem[48];
 
 static struct {
-  int64_t started, queued_until, in_write;
-  int first_ms, kana_ms, spent_ms, samples, late, stack_free, internal_free, internal_least;
+  int64_t started, queued_until, in_write, reading;
+  int first_ms, spent_ms, samples, late, stack_free, internal_free, internal_least;
 } timing;
 
 static void
@@ -89,34 +83,21 @@ rest(void)
   return true;
 }
 
-static int
-prepare(const char *kana, size_t bytes)
+static const char *
+next_reading(const char **text)
 {
-  int made = HYO_SPEAK_BAD_TEXT;
-  memcpy(desk->piece, kana, bytes);
-  desk->piece[bytes] = 0;
-  for (int alone = 0; alone < 2 && made == HYO_SPEAK_BAD_TEXT; alone++) {
-    if (!stackchan_reading_of(desk->piece, desk->reading, alone)) return HYO_SPEAK_TOO_LONG;
-    if (!*desk->reading) return 0;
-    made = (int)hyo_speak_say(desk->voice, desk->reading);
-  }
-  return made;
+  const int64_t before = stackchan_voice_port_now_us();
+  const char *reading = yomi_next(&desk->dictionary, desk->reading, text);
+  timing.reading += stackchan_voice_port_now_us() - before;
+  return reading;
 }
 
 static int
 say(void)
 {
-  const int status = kana_convert(&desk->reader, &desk->work, desk->text, desk->kana, sizeof desk->kana, READING_FLAGS);
-  timing.kana_ms = (int)((stackchan_voice_port_now_us() - timing.started) / 1000);
-  if (status < 0) return fail("kana");
-  for (const char *rest_of_text = desk->kana; *rest_of_text;) {
-    size_t limit = LONGEST_PIECE, bytes = kana_chunk(rest_of_text, limit);
-    int made;
-    while ((made = prepare(rest_of_text, bytes)) < 0 && limit > SHORTEST_PIECE) {
-      limit -= PIECE_STEP;
-      bytes = kana_chunk(rest_of_text, limit);
-    }
-    rest_of_text += bytes;
+  const char *text = desk->text;
+  for (const char *reading; (reading = next_reading(&text));) {
+    const int made = (int)hyo_speak_say(desk->voice, reading);
     if (made < 0) snprintf(problem, sizeof problem, "reading %d", made);
     if (made > 0 && (!play() || !rest())) return fail("i2s");
   }
@@ -142,7 +123,7 @@ open_desk(void)
   static desk_t *made;
   if (desk) return true;
   if (!made) made = stackchan_voice_port_alloc(sizeof *made);
-  if (!made || kana_open(&made->reader, kana_dictionary, kana_dictionary_bytes) != KANA_OK) return false;
+  if (!made || yomi_open(&made->dictionary, yomi_dictionary, yomi_dictionary_bytes) != 0) return false;
   if (hyo_speak_open(made->voice, hyo_voice_data, sizeof hyo_voice_data) != 0) return false;
   desk = made;
   return true;
@@ -179,7 +160,7 @@ stackchan_voice_report(void)
   if (now == STACKCHAN_VOICE_WORKING || now == STACKCHAN_VOICE_IDLE) return names[now];
   snprintf(line, sizeof line,
            "%s,error:%s,kana_ms:%d,first_ms:%d,speech_ms:%d,spent_ms:%d,late:%d,stack_free:%d,internal_free:%d,internal_least:%d",
-           names[now], problem, timing.kana_ms, timing.first_ms, timing.samples / (HYO_SPEAK_RATE / 1000), timing.spent_ms, timing.late,
+           names[now], problem, (int)(timing.reading / 1000), timing.first_ms, timing.samples / (HYO_SPEAK_RATE / 1000), timing.spent_ms, timing.late,
            timing.stack_free, timing.internal_free, timing.internal_least);
   return line;
 }

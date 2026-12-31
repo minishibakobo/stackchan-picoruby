@@ -21,7 +21,7 @@ StackChan.robot do |bot|
                  "3" => :surprised, "4" => :sad, "5" => :angry
 
   bot.on_touch(:back)  { |r| r.face(:joy);   r.led(:both,  [0, 60, 0],  flash: 300); r.say("なでてくれて、ありがとう。") }
-  bot.on_touch(:right) { |r| r.face(:smile); r.led(:right, [60, 30, 0], flash: 300); r.say("えへへ、うれしいな。") }
+  bot.on_touch(:right) { |r| r.face(:smile); r.led(:right, [60, 30, 0], flash: 300); r.say("エヘヘ、うれしいな。") }
   bot.on_touch(:left)  { |r| r.face(:joy);   r.led(:left,  [60, 0, 30], flash: 300); r.say("もっと、なでてほしいな。") }
 
   bot.on_tap do |r, _x, _y|

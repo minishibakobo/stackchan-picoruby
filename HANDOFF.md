@@ -98,7 +98,9 @@ Two checks are left of the cloud session's background build:
 ### Towards 0.0.0
 
 `VERSION` is `0.0.0-dev`. `release/needs.yml` holds what a person has to settle first: that the voice is good as built in. The owner has accepted what the
-apps lost when each got one job. The robot's voice is mio-hyo of rubymiotts; nobody has heard it from the
+apps lost when each got one job. The robot's voice is mio-hyo of rubymiotts, and picoruby-yomi gives it
+the reading with the accent. It misreads some words (`何か食べに` as ショクベニ, `昔々` as ムカシ, `青巻紙` as アオマキシ); that is
+for picoruby-yomi to mend, and its pin is in `engine/mrbgem.rake`. Nobody has heard it from the
 robot's speaker, and `Voice::LOUDNESS` (130) only matches the level the voice before it had on a host. `/stackchan-release` starts when a person names the number.
 
 What changed since the robot last ran and only a Mac can show: the Swift of `Recogniser.swift` and both

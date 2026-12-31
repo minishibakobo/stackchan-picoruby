@@ -1,16 +1,15 @@
 require "#{ENV.fetch('C_MRBGEM_DIR')}/lib/c_mrbgem"
-require "#{ENV.fetch('C_MRBGEM_DIR')}/examples/kana/dictionary"
 
-kana = CMrbgem::Build.fetch('https://github.com/kyoro/kana-c-mini', '8f4153cf2f4f4c6256e4968104e1c68926b32a8f')
+yomi = CMrbgem::Build.fetch('https://github.com/minishibakobo/picoruby-yomi', '0ec1d9cea9d59eccabefae8a2474cb3cecac6594')
 mio = CMrbgem::Build.fetch('https://github.com/minishibakobo/rubymiotts', '1a90f926edd37e9fdcf6dae421806ec6593eb4a4')
 
-work = CMrbgem::Build.dir('stackchan_voice')
-dictionary = File.join(work, 'kana_dictionary.c')
-File.write(dictionary, KanaDictionary.source("#{kana}/dictionaries/kana-228k.krd"))
+dictionary = File.join(CMrbgem::Build.dir('stackchan_voice'), 'yomi_dictionary.c')
+rows = File.binread("#{yomi}/dic/yomi-l.dic").bytes.each_slice(64).map { |row| row.join(',') }
+File.write(dictionary, "#include <stdint.h>\nconst uint8_t yomi_dictionary[] = {\n#{rows.join(",\n")}\n};\nconst uint32_t yomi_dictionary_bytes = sizeof yomi_dictionary;\n")
 
 CMrbgem::Build.gem('stackchan_voice',
   headers: ["#{__dir__}/stackchan_voice.h"],
-  sources: ["#{__dir__}/stackchan_voice.c", "#{mio}/src/speak.c", *%w[jdict kana_c kana_num].map { "#{kana}/src/#{_1}.c" }, dictionary],
-  includes: [__dir__, "#{mio}/src", "#{mio}/voices", "#{kana}/include"],
+  sources: ["#{__dir__}/stackchan_voice.c", "#{mio}/src/speak.c", "#{yomi}/src/yomi.c", dictionary],
+  includes: [__dir__, "#{mio}/src", "#{mio}/voices", "#{yomi}/src"],
   license: ['MIT', 'Apache-2.0', 'BSD-3-Clause'],
   tool: ENV.fetch('SPINEL_MRBGEM_DIR'))

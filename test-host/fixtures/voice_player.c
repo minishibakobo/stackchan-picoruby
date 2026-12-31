@@ -4,10 +4,10 @@
 
 #include "../../mrbgems/picoruby-stackchan-sound/engine/stackchan_voice.c"
 
-const uint32_t kana_dictionary[1];
-const size_t kana_dictionary_bytes = 4;
-int dictionary_result, kana_result;
-static int allocations, most_kana = 60, left, sample = 1000, cut_after = -1, written, runs = 1, rate_seen, finished;
+const uint8_t yomi_dictionary[4];
+const uint32_t yomi_dictionary_bytes = 4;
+int dictionary_result;
+static int allocations, left, sample = 1000, cut_after = -1, written, runs = 1, rate_seen, finished;
 static bool cut, starts_in_the_job;
 static int16_t loudest;
 static int64_t now;
@@ -22,9 +22,7 @@ hyo_speak_open(void *work, const uint8_t *voice, int size)
 int32_t
 hyo_speak_say(void *work, const char *kana)
 {
-  const int letters = (int)strlen(kana) / 3;
-  if (*(uint32_t *)work != 7 || !letters || strstr(kana, "ャ")) return HYO_SPEAK_BAD_TEXT;
-  if (letters > most_kana) return HYO_SPEAK_TOO_LONG;
+  if (*(uint32_t *)work != 7 || strstr(kana, "ャ")) return HYO_SPEAK_BAD_TEXT;
   printf("say %s\n", kana);
   return left = 300;
 }
@@ -100,8 +98,6 @@ main(int argc, char **argv)
     *value++ = 0;
     const int number = atoi(value);
     if (!strcmp(argv[i], "dictionary")) dictionary_result = number;
-    if (!strcmp(argv[i], "kana")) kana_result = number;
-    if (!strcmp(argv[i], "most")) most_kana = number;
     if (!strcmp(argv[i], "sample")) sample = number;
     if (!strcmp(argv[i], "permille")) permille = number;
     if (!strcmp(argv[i], "cut")) cut_after = number;
