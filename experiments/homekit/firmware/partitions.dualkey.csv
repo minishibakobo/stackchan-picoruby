@@ -1,0 +1,5 @@
+nvs,          data, nvs,      0x9000,   0x6000,
+phy_init,     data, phy,      0xf000,   0x1000,
+factory_nvs,  data, nvs,      0x10000,  0x6000,
+storage,      data, littlefs, 0x210000, 1M,
+factory,      app,  factory,  0x310000, 0x4F0000,

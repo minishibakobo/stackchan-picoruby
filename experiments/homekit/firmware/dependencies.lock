@@ -69,6 +69,6 @@ direct_dependencies:
 - espressif/libsodium
 - espressif/mdns
 - joltwallet/littlefs
-manifest_hash: fab6d505f3bab07cda596fccd2bb4c3c14f663bbc34fc5dc632a5ba19d642093
+manifest_hash: 4c884996cca1be47b0e7f5c4932bc374a9f816c7efb90f61b570ea929130766b
 target: esp32s3
 version: 2.0.0

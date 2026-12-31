@@ -1,10 +1,12 @@
-#include "qemu_eth.h"
+#include "heap_report.h"
 #include <driver/uart.h>
 #include <esp_heap_caps.h>
+#include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 
 #define EVERY_MS 200
 #define STACKS_EVERY 10
@@ -18,7 +20,11 @@ static void report(const char *format, ...)
     va_start(args, format);
     int size = vsnprintf(line, sizeof(line), format, args);
     va_end(args);
+#ifdef CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
+    write(STDOUT_FILENO, line, size);
+#else
     uart_write_bytes(REPORT_UART, line, size);
+#endif
 }
 
 static void print_stacks(void)
@@ -56,6 +62,8 @@ static void heap_report(void *arg)
 
 void heap_report_start(void)
 {
+#ifndef CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG
     ESP_ERROR_CHECK(uart_driver_install(REPORT_UART, 256, 0, 0, NULL, 0));
+#endif
     xTaskCreate(heap_report, "heap_report", 3072, NULL, tskIDLE_PRIORITY + 1, NULL);
 }

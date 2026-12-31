@@ -1,5 +1,10 @@
+#include <heap_report.h>
 #include <picoruby-esp32.h>
+#ifdef BOARD_WIFI
+#include <board_wifi.h>
+#else
 #include <qemu_eth.h>
+#endif
 
 #ifdef WIFI_RAM
 #include <esp_heap_caps.h>
@@ -21,8 +26,12 @@ static void take_wifi_ram(void)
 void app_main(void)
 {
     heap_report_start();
+#ifdef BOARD_WIFI
+    board_wifi_start(pdMS_TO_TICKS(30000));
+#else
     ESP_ERROR_CHECK(qemu_eth_init());
     ESP_ERROR_CHECK(qemu_eth_start(pdMS_TO_TICKS(30000)));
+#endif
 #ifdef WIFI_RAM
     take_wifi_ram();
 #endif

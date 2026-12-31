@@ -1,5 +1,6 @@
 #include "app_wifi.h"
 #include <hap.h>
+#include <heap_report.h>
 #include <qemu_eth.h>
 
 int __real_hap_init(hap_transport_t transport);

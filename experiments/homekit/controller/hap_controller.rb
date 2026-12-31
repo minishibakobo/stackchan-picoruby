@@ -182,6 +182,18 @@ module HAP
       @host, @port, @id, @key = host, port, id, key
     end
 
+    def reach(host, port)
+      @host, @port = host, port
+    end
+
+    def keep = Marshal.dump([@id, @key.raw_private_key, @accessory_id, @accessory.raw_public_key])
+
+    def restore(bytes)
+      @id, mine, @accessory_id, theirs = Marshal.load(bytes)
+      @key = OpenSSL::PKey.new_raw_private_key("ED25519", mine)
+      @accessory = OpenSSL::PKey.new_raw_public_key("ED25519", theirs)
+    end
+
     def pair(code)
       with_connection do |connection|
         srp = SRP.new(code)
@@ -222,6 +234,11 @@ module HAP
       connection.encrypt(Crypto.hkdf(secret, "Control-Salt", "Control-Read-Encryption-Key"),
                          Crypto.hkdf(secret, "Control-Salt", "Control-Write-Encryption-Key"))
       @connection = connection
+    end
+
+    def unpair
+      exchange(@connection, "/pairings", state: 1, method: 4, identifier: @id)
+      close
     end
 
     def close = @connection.close
