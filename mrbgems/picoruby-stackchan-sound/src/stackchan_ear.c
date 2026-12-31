@@ -3,6 +3,7 @@
 
 #include "spinel_mrbgem/stackchan_logic.h"
 #include "stackchan_desk.h"
+#include "stackchan_live.h"
 
 #include "../aec/include/stackchan_aec.h"
 #include "../engine/stackchan_voice_port.h"
@@ -66,6 +67,15 @@ cancel_echo(bool wanted)
   aec_us = took(from, &aec_us_max);
 }
 
+static void
+hand_to_live(uint32_t time_ms)
+{
+  uint8_t block[STACKCHAN_EAR_BLOCK_BYTES];
+  intptr_t bytes = 0;
+  STACKCHAN_ASK(block, ear_read_for_live(sizeof block, &bytes));
+  if (bytes > 0) stackchan_live_hear(block, (size_t)bytes, time_ms);
+}
+
 void
 stackchan_ear_chunk(const int16_t *mic, const int16_t *reference)
 {
@@ -86,16 +96,17 @@ stackchan_ear_chunk(const int16_t *mic, const int16_t *reference)
   STACKCHAN_ASK(frames->voice, ear_listen(sounding, &doubtful));
   for (int step = 0; doubtful && step < COMPARE_STEPS; step++) STACKCHAN_ASK(NULL, ear_compare(step, &doubtful));
   STACKCHAN_ASK(NULL, ear_after(sounding));
+  hand_to_live((uint32_t)(from / 1000 - waited_ms));
   chunk_us = took(from, &chunk_us_max);
 }
 
 bool
-stackchan_ear_start(void)
+stackchan_ear_start(bool for_live)
 {
   bool started = false;
   if (!frames) frames = stackchan_ear_port_alloc(sizeof *frames, true);
   if (!frames) return false;
-  STACKCHAN_ASK(NULL, ear_start(&started));
+  STACKCHAN_ASK(NULL, ear_start(for_live, &started));
   return started;
 }
 

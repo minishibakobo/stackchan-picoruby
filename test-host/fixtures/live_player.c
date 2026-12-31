@@ -12,7 +12,6 @@
 #include "../../mrbgems/picoruby-stackchan-camera/include/stackchan_camera_port.h"
 
 #define PARTS      4096
-#define IN_THE_AIR 3000
 #define TOLD       16
 
 typedef struct {
@@ -40,7 +39,7 @@ static const char *answer = "ok";
 static runner_t camera, live;
 static void (*on_change)(void);
 static double now_ms, free_at, rate = 20000;
-static int first, last, frames, link_number, link_kept, cut_at = -1, kept_count, jpeg_bytes = 3000, sound_ms, dump;
+static int first, last, frames, link_number, link_kept, cut_at = -1, kept_count, jpeg_bytes = 3000, sound_ms, dump, packets_ahead = STACKCHAN_LIVE_PACKETS_AHEAD;
 static long parts_sent;
 static uint32_t next_sound;
 static bool locked, closed;
@@ -160,13 +159,18 @@ stackchan_live_port_close(void)
   link_number = 0;
 }
 
+static int
+packets_of(size_t count)
+{
+  return (int)(count + 2 + 4 + STACKCHAN_LIVE_ACL_BYTES - 1) / STACKCHAN_LIVE_ACL_BYTES;
+}
+
 bool
 stackchan_live_port_ready(void)
 {
-  size_t flying = 0;
-  if (!link_number) return false;
-  for (int i = first; i < last; i++) flying += air[i % PARTS].count;
-  return flying + STACKCHAN_LIVE_SDU_BYTES <= IN_THE_AIR;
+  int flying = 0;
+  for (int i = first; i < last; i++) flying += packets_of(air[i % PARTS].count);
+  return link_number && flying <= packets_ahead;
 }
 
 bool
@@ -181,7 +185,7 @@ stackchan_live_port_send(int link, const uint8_t *head, size_t head_count, const
   part->count = head_count + count;
   memcpy(part->bytes, head, head_count);
   if (count) memcpy(part->bytes + head_count, bytes, count);
-  free_at = (free_at > now_ms ? free_at : now_ms) + (double)(part->count + 2) * 1000 / rate;
+  free_at = (free_at > now_ms ? free_at : now_ms) + (double)(part->count + 2 + 4 + 4 * packets_of(part->count)) * 1000 / rate;
   part->arrives = free_at;
   return true;
 }
@@ -239,7 +243,8 @@ hear_request(int which, const sdu_t *sdu)
     if (request->type == MOQT_SETUP && !moqt_read_setup(body, &implementation)) printf("setup now=%d by=%.*s\n", (int)now_ms, (int)implementation.size, implementation.bytes);
     else if (request->type == MOQT_PUBLISH && !moqt_read_publish(body, &publish)) answer_publish(&publish, sdu->stream);
     else if (request->type == MOQT_PUBLISH_DONE && !moqt_read_publish_done(body, &done) && sdu->kind == SDU_LAST)
-      printf("done now=%d stream=%d,status=%d,streams=%d,begun=%d\n", (int)now_ms, (int)sdu->stream, (int)done.code, (int)done.count, pictures_begun);
+      printf("done now=%d stream=%d,status=%d,streams=%d,begun=%d,why=%.*s\n", (int)now_ms, (int)sdu->stream, (int)done.code, (int)done.count, pictures_begun,
+             (int)done.reason.size, done.reason.bytes);
     else exit(3);
   }
 }
@@ -297,11 +302,10 @@ speak(void)
 {
   if (!sound_ms || now_ms < next_sound) return;
   next_sound += (uint32_t)sound_ms;
-  uint8_t *body = stackchan_live_take(STACKCHAN_LIVE_SOUND);
-  if (!body) return;
-  const size_t size = (size_t)sound_ms * 4;
-  for (size_t i = 0; i < size; i++) body[i] = (uint8_t)((uint32_t)now_ms + i);
-  stackchan_live_give(STACKCHAN_LIVE_SOUND, body, size, (uint32_t)now_ms);
+  uint8_t block[STACKCHAN_LIVE_SOUND_BYTES];
+  const size_t size = 4 + (size_t)sound_ms * 4;
+  for (size_t i = 0; i < size; i++) block[i] = (uint8_t)((uint32_t)now_ms + i);
+  stackchan_live_hear(block, size, (uint32_t)now_ms);
 }
 
 static void
@@ -333,6 +337,8 @@ main(int argc, char **argv)
     if (!strcmp(argv[i], "rate")) rate = number;
     if (!strcmp(argv[i], "jpeg")) jpeg_bytes = number;
     if (!strcmp(argv[i], "sound")) { sound_ms = number; next_sound = (uint32_t)now_ms; }
+    if (!strcmp(argv[i], "ahead")) packets_ahead = number;
+    if (!strcmp(argv[i], "refuse")) stackchan_live_refuse_sound(number);
     if (!strcmp(argv[i], "dump")) dump = number;
     if (!strcmp(argv[i], "cut")) cut_at = number;
     if (!strcmp(argv[i], "start")) printf("start %d %d\n", stackchan_camera_start(number), stackchan_live_start(40));

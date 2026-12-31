@@ -24,6 +24,21 @@ live_number(mrb_state *mrb, mrb_value self)
 }
 
 static mrb_value
+live_wants_sound(mrb_state *mrb, mrb_value self)
+{
+  return mrb_bool_value(stackchan_live_wants(STACKCHAN_LIVE_SOUND));
+}
+
+static mrb_value
+live_refuse_sound(mrb_state *mrb, mrb_value self)
+{
+  mrb_int reason;
+  mrb_get_args(mrb, "i", &reason);
+  stackchan_live_refuse_sound((int)reason);
+  return mrb_nil_value();
+}
+
+static mrb_value
 live_report(mrb_state *mrb, mrb_value self)
 {
   return mrb_str_new_cstr(mrb, stackchan_live_report());
@@ -37,6 +52,10 @@ mrb_picoruby_stackchan_live_gem_init(mrb_state *mrb)
   mrb_define_module_function(mrb, m, "start", live_start, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, m, "stop", live_stop, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, m, "number", live_number, MRB_ARGS_NONE());
+  mrb_define_const(mrb, m, "IN_USE", mrb_fixnum_value(STACKCHAN_LIVE_IN_USE));
+  mrb_define_const(mrb, m, "BROKEN", mrb_fixnum_value(STACKCHAN_LIVE_BROKEN));
+  mrb_define_module_function(mrb, m, "wants_sound", live_wants_sound, MRB_ARGS_NONE());
+  mrb_define_module_function(mrb, m, "refuse_sound", live_refuse_sound, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, m, "report", live_report, MRB_ARGS_NONE());
 }
 

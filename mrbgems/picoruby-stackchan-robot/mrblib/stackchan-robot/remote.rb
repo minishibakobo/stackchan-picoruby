@@ -215,7 +215,8 @@ module StackChan
       end
 
       def central_gone
-        hear_stop
+        ear = @ear
+        ear.central_gone if ear
       rescue => e
         puts "[application] the ear did not stop: #{e.class}: #{e.message}"
       ensure

@@ -86,8 +86,12 @@ module StackChan
       end
 
       def tick_senses
-        @camera.tick(@now_ms) if @camera
-        @ear.tick(@now_ms) if @ear
+        tick_sense(@camera)
+        tick_sense(@ear)
+      end
+
+      def tick_sense(sense)
+        sense.tick(@now_ms) if sense
       rescue => e
         puts "[application] senses error: #{e.class}: #{e.message}"
       end

@@ -4,6 +4,9 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define STACKCHAN_LIVE_PACKETS_AHEAD 2
+#define STACKCHAN_LIVE_ACL_BYTES     251
+
 #ifdef __cplusplus
 extern "C" {
 #endif

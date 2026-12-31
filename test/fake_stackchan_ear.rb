@@ -2,6 +2,7 @@ module StackchanEar
   def self.reset
     @opened = []
     @listening = false
+    @for_live = false
     @settings = {}
     @blocks = ""
     @tape = ""
@@ -15,6 +16,7 @@ module StackchanEar
   def self.recorded = @recorded
   def self.probes = @probes
   def self.listening? = @listening
+  def self.for_live? = @for_live
 
   def self.refuse
     @accepts = false
@@ -33,8 +35,9 @@ module StackchanEar
     @accepts
   end
 
-  def self.start
+  def self.start(for_live = false)
     return false unless @accepts
+    @for_live = for_live
     @listening = true
   end
 

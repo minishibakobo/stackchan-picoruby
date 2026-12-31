@@ -7,12 +7,13 @@
 #define STACKCHAN_EAR_LINE_FRAMES   1536
 #define STACKCHAN_EAR_FRAMES        512
 #define STACKCHAN_EAR_BLOCK_SAMPLES 256
+#define STACKCHAN_EAR_BLOCK_BYTES   132
 #define STACKCHAN_EAR_LONGEST_DELAY 1023
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-bool stackchan_ear_start(void);
+bool stackchan_ear_start(bool for_live);
 void stackchan_ear_stop(void);
 bool stackchan_ear_listening(void);
 void stackchan_ear_chunk(const int16_t *mic, const int16_t *reference);

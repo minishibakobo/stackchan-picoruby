@@ -10,6 +10,8 @@
 #include "os/os_mbuf.h"
 #include "os/os_mempool.h"
 
+#include "../src/ble_hs_priv.h"
+
 #include "../mrbgems/picoruby-ble/ports/esp32/ble_common.h"
 
 #include "../../include/live_door.h"
@@ -18,9 +20,12 @@
 
 #define BLOCKS         4
 #define BLOCK_BYTES    (sizeof(struct os_mbuf) + sizeof(struct os_mbuf_pkthdr) + STACKCHAN_LIVE_SDU_BYTES)
-#define BUFFERS_IN_USE 12
+#define FEWEST_BUFFERS 5
+#define SMALLEST_PIECE 97
 #define ALL_BUFFERS    (CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT + CONFIG_BT_NIMBLE_MSYS_2_BLOCK_COUNT)
-#define DATA_BYTES     251
+_Static_assert(STACKCHAN_LIVE_PACKETS_AHEAD + FEWEST_BUFFERS <= CONFIG_BT_NIMBLE_MSYS_1_BLOCK_COUNT, "a packet is never cut for want of buffers");
+
+#define DATA_BYTES     STACKCHAN_LIVE_ACL_BYTES
 #define DATA_US        2120
 
 #define GET(shared)        __atomic_load_n(&(shared), __ATOMIC_ACQUIRE)
@@ -36,6 +41,7 @@ static struct ble_l2cap_chan *channel;
 static int links;
 
 static int link_now, part_link;
+static uint16_t viewer;
 static bool sending;
 static struct os_mbuf *part;
 
@@ -178,13 +184,14 @@ connected(struct ble_l2cap_chan *chan, uint16_t conn)
 {
   struct ble_l2cap_chan_info info;
   if (ble_l2cap_get_chan_info(chan, &info) != 0) return;
-  if (info.peer_coc_mtu < STACKCHAN_LIVE_SDU_BYTES) {
+  if (info.peer_coc_mtu < STACKCHAN_LIVE_SDU_BYTES || chan->peer_coc_mps < SMALLEST_PIECE) {
     ble_l2cap_disconnect(chan);
     return;
   }
   ble_gap_set_data_len(conn, DATA_BYTES, DATA_US);
   ble_gap_set_prefered_le_phy(conn, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_2M_MASK, BLE_GAP_LE_PHY_CODED_ANY);
   channel = chan;
+  SET(viewer, conn);
   links = links % INT16_MAX + 1;
   SET(link_now, links);
 }
@@ -261,10 +268,21 @@ stackchan_live_port_link(void)
   return GET(link_now);
 }
 
+static int
+packets_ahead(void)
+{
+  int packets = ALL_BUFFERS - os_msys_num_free();
+  ble_hs_lock();
+  const struct ble_hs_conn *conn = ble_hs_conn_find(GET(viewer));
+  if (conn) packets += conn->bhc_outstanding_pkts;
+  ble_hs_unlock();
+  return packets;
+}
+
 bool
 stackchan_live_port_ready(void)
 {
-  return GET(link_now) != 0 && !GET(sending) && os_msys_num_free() >= ALL_BUFFERS - BUFFERS_IN_USE;
+  return GET(link_now) != 0 && !GET(sending) && packets_ahead() <= STACKCHAN_LIVE_PACKETS_AHEAD;
 }
 
 bool

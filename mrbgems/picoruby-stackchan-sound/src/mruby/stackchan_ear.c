@@ -14,7 +14,9 @@ line_open(mrb_state *mrb, mrb_value self)
 static mrb_value
 ear_start(mrb_state *mrb, mrb_value self)
 {
-  return mrb_bool_value(stackchan_ear_start());
+  mrb_bool for_live = FALSE;
+  mrb_get_args(mrb, "|b", &for_live);
+  return mrb_bool_value(stackchan_ear_start(for_live));
 }
 
 static mrb_value
@@ -78,7 +80,7 @@ stackchan_ear_define(mrb_state *mrb)
 {
   struct RClass *m = mrb_define_module(mrb, "StackchanEar");
   mrb_define_module_function(mrb, m, "open", line_open, MRB_ARGS_REQ(1));
-  mrb_define_module_function(mrb, m, "start", ear_start, MRB_ARGS_NONE());
+  mrb_define_module_function(mrb, m, "start", ear_start, MRB_ARGS_OPT(1));
   mrb_define_module_function(mrb, m, "stop", ear_stop, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, m, "read", ear_read, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, m, "set", ear_set, MRB_ARGS_REQ(2));

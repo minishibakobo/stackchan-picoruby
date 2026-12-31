@@ -37,6 +37,8 @@
 enum { TURN_SOUND = 1, TURN_PICTURE, TURN_HELLO, TURN_ASK_SOUND, TURN_ASK_PICTURE, TURN_RESET, TURN_END_SOUND, TURN_END_PICTURE, TURN_GOODBYE, TURN_HANG_UP };
 enum { FROM_CONTROL, FROM_SOUND, FROM_PICTURE, LISTENED };
 
+_Static_assert(HEAD_ROOM + STACKCHAN_LIVE_SOUND_BYTES <= PART_BYTES, "a sound fits one packet");
+
 #define TEXT(words) ((moqt_text_t){(const uint8_t *)(words), sizeof(words) - 1})
 
 static uint8_t *shelves;
@@ -112,9 +114,13 @@ static bool
 send_end(int link, int kind)
 {
   uint8_t message[MESSAGE_BYTES];
-  intptr_t streams = 0;
+  intptr_t streams = 0, refused = 0;
   STACKCHAN_ASK(NULL, live_streams(kind, &streams));
-  const moqt_end_t done = {.code = MOQT_TRACK_ENDED, .count = (uint64_t)streams};
+  if (kind == STACKCHAN_LIVE_SOUND) STACKCHAN_ASK(NULL, live_refused(&refused));
+  const moqt_end_t done = {
+    .code = refused ? MOQT_INTERNAL_ERROR : MOQT_TRACK_ENDED, .count = (uint64_t)streams,
+    .reason = refused == 0 ? TEXT("") : refused == STACKCHAN_LIVE_IN_USE ? TEXT("the microphone is in use") : TEXT("the microphone did not start"),
+  };
   return send_message(link, kind == STACKCHAN_LIVE_SOUND ? ASK_SOUND : ASK_PICTURE, true, message, moqt_write_publish_done(message, sizeof message, &done));
 }
 
@@ -311,10 +317,26 @@ stackchan_live_give(int kind, uint8_t *body, size_t size, uint32_t time_ms)
   wake();
 }
 
+void
+stackchan_live_hear(const uint8_t *block, size_t size, uint32_t time_ms)
+{
+  uint8_t *body = size <= STACKCHAN_LIVE_SOUND_BYTES ? stackchan_live_take(STACKCHAN_LIVE_SOUND) : NULL;
+  if (!body) return;
+  memcpy(body, block, size);
+  stackchan_live_give(STACKCHAN_LIVE_SOUND, body, size, time_ms);
+}
+
+void
+stackchan_live_refuse_sound(int reason)
+{
+  STACKCHAN_ASK(NULL, live_refuse_sound(reason));
+  wake();
+}
+
 const char *
 stackchan_live_report(void)
 {
-  static char line[256];
+  static char line[320];
   const char *report = "";
   size_t length = 0;
   stackchan_desk_open(NULL);

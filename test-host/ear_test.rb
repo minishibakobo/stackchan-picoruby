@@ -29,9 +29,9 @@ class EarTest < Test::Unit::TestCase
 
   def tape = File.join(self.class.dir, 'tape')
 
-  def listen(mic, reference: nil, reads: true, sounding: false, waited_ms: 32, **settings)
+  def listen(mic, reference: nil, reads: true, sounding: false, waited_ms: 32, live: nil, **settings)
     reference ||= [0] * mic.size
-    out, err, status = Open3.capture3({ 'TAPE' => tape, 'WAITED_MS' => waited_ms.to_s }, self.class.bin, 'listen', reads ? '1' : '0', sounding ? '1' : '0',
+    out, err, status = Open3.capture3({ 'TAPE' => tape, 'WAITED_MS' => waited_ms.to_s, 'LIVE' => live&.to_s }, self.class.bin, 'listen', reads ? '1' : '0', sounding ? '1' : '0',
                                       *settings.flat_map { |k, v| [k.to_s, v.to_s] },
                                       stdin_data: mic.zip(reference).flatten.pack('s<*'), binmode: true)
     assert status.success?, "#{status} #{err}"
@@ -64,6 +64,25 @@ class EarTest < Test::Unit::TestCase
     assert_in_delta 1000 / Math.sqrt(2), rms(heard[2000..]), 25
     assert_operator rms(fit(heard[2000, 8000], 440, 8000)), :<, 40
     assert_match(/lost:0/, err)
+  end
+
+  def test_what_a_live_viewer_hears_is_the_same_block_without_the_echo_canceller_or_a_cut
+    mic = tone(50, peak: 8000)
+    blocks, err = listen(mic, reference: tone(50, hz: 700), reads: false, sounding: true, live: 1000, aec: 1, barge: 1, over_noise: 0, over_echo: 0)
+    assert_equal 50, blocks.size
+    assert_in_delta 8000 / Math.sqrt(2), rms(blocks.drop(8).flat_map { |b| pcm(b) }), 200
+    assert_match(/ducks:0,cut_calls:0,aec_runs:0,.*lives:50/, err)
+  end
+
+  def test_the_microphone_closes_with_the_live_picture_without_waiting_for_the_vm
+    blocks, err = listen(tone(50), reads: false, live: 20)
+    assert_equal 20, blocks.size
+    assert_match(/listening:0/, err)
+  end
+
+  def test_what_is_heard_for_a_conversation_never_reaches_a_viewer
+    _, err = listen(tone(10))
+    assert_match(/lives:0/, err)
   end
 
   def test_every_block_can_be_read_without_the_ones_before_it

@@ -39,14 +39,19 @@ module StackchanLogic
     STREAM.report
   end
 
-  #: () -> bool
-  def self.ear_start = EAR.start
+  #: (bool) -> bool
+  def self.ear_start(plain) = EAR.start(plain)
   #: () -> bool
   def self.ear_stop = EAR.stop
   #: () -> bool
   def self.ear_listening = EAR.listening
   #: (Integer) -> Integer
-  def self.ear_turn(waited_ms) = EAR.turn(waited_ms)
+  def self.ear_turn(waited_ms)
+    EAR.stop if EAR.plain && !LIVE.wants?(StackchanLiveLogic::SOUND)
+    EAR.turn(waited_ms)
+  end
+  #: (Integer) -> Integer
+  def self.ear_read_for_live(room) = EAR.plain ? EAR.read(room) : 0
   #: () -> Integer
   def self.ear_filter = EAR.filter
   #: () -> void
@@ -231,6 +236,13 @@ module StackchanLogic
     LIVE.answer(kind, agreed)
     nil
   end
+  #: (Integer) -> void
+  def self.live_refuse_sound(reason)
+    LIVE.refuse_sound(reason)
+    nil
+  end
+  #: () -> Integer
+  def self.live_refused = LIVE.refused
   #: (Integer) -> bool
   def self.live_answered(kind) = LIVE.answered?(kind)
   #: (Integer) -> void

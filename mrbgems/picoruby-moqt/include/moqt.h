@@ -49,6 +49,7 @@ enum {
   MOQT_PROPERTY_DEFAULT_GROUP_ORDER     = 0x22,
   MOQT_ASCENDING                        = 1,
   MOQT_DESCENDING                       = 2,
+  MOQT_INTERNAL_ERROR                   = 0x0,
   MOQT_TRACK_ENDED                      = 0x2,
   MOQT_CANCELLED                        = 0x1,
 };

@@ -42,6 +42,7 @@ class StackchanEarLogic
     @coder = StackchanAdpcm.new
     @barge = StackchanBarge.new
     @listening = false
+    @plain = false
     @fresh = false
     @aec = false
     @filter = LONGEST_FILTER
@@ -70,10 +71,11 @@ class StackchanEarLogic
     @lost = 0
   end
 
-  attr_reader :listening, :probing, :filter
+  attr_reader :listening, :probing, :filter, :plain
 
-  def start
-    return true if @listening
+  def start(plain)
+    return plain == @plain if @listening
+    @plain = plain
     @first = 0
     @kept = 0
     @fresh = true
@@ -83,6 +85,7 @@ class StackchanEarLogic
   def stop
     return false unless @listening
     @listening = false
+    @plain = false
     @kept = 0
     @tape_length = 0
     @tape_at = 0
@@ -95,7 +98,7 @@ class StackchanEarLogic
   def turn(waited_ms)
     return IDLE unless @listening
     @waited = waited_ms if waited_ms > @waited || @fresh
-    want = (@aec ? 1 : 0) + rank(waited_ms)
+    want = (@aec && !@plain ? 1 : 0) + rank(waited_ms)
     return want unless @fresh
     @fresh = false
     @past.clear
@@ -154,7 +157,7 @@ class StackchanEarLogic
   def after(sounding)
     return unless @listening
     action = @barge.feed(@louder, @alike, sounding)
-    answer(action) if @barging && !@probing
+    answer(action) if @barging && !@probing && !@plain
     keep((@barge.speech ? SPEECH : 0) | (sounding ? SOUNDING : 0))
   end
 

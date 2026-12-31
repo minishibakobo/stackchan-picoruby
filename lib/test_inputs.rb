@@ -44,7 +44,7 @@ class TestInputs
     "host device_lock_test.rb" => %w[lib/device_lock.rb],
     "host dma_clock_test.rb" => ["test-host/fixtures/dma_clock.c", SOUND],
     "host duplex_test.rb" => ["test-host/fixtures/duplex_line.c", SOUND],
-    "host ear_test.rb" => [*LOGIC, "test-host/fixtures/ear_line.c", SOUND, CONTROLLER],
+    "host ear_test.rb" => [*LOGIC, "test-host/fixtures/ear_line.c", SOUND, LIVE, CONTROLLER],
     "host esp_port_test.rb" => %w[lib/esp_port.rb],
     "host feeling_test.rb" => %w[test-host/fixtures/feeling_* mrbgems/picoruby-stackchan-feeling/**/*],
     "host flash_identity_test.rb" => %w[lib/flash_identity.rb test-host/fixtures/cores3_*],

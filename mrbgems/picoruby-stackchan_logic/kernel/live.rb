@@ -132,6 +132,8 @@ class StackchanLiveLogic
 
   MOST_WAITS = 100
 
+  PACKET_ROOM = 475
+
   SOUND_SLOTS    = 16
   SOUNDS_KEPT    = 14
   PICTURE_SLOTS  = 3
@@ -197,6 +199,13 @@ class StackchanLiveLogic
     kind == PICTURE ? drop_pictures : @sounds.clear
   end
 
+  def refuse_sound(reason)
+    @refused = reason if @refused == 0
+    @sounds.clear
+  end
+
+  attr_reader :refused
+
   def answered?(kind) = @answers[kind] != ASKED
 
   def fail(code)
@@ -204,7 +213,8 @@ class StackchanLiveLogic
     @ending = true
   end
 
-  def wants?(kind) = @on && !@ending && @link != 0 && (kind == SOUND || kind == PICTURE) && @setup && @answers[kind] == AGREED
+  def wants?(kind) = @on && !@ending && @link != 0 && (kind == SOUND || kind == PICTURE) && @setup && @answers[kind] == AGREED &&
+                      (kind == PICTURE || @refused == 0)
 
   def slot(kind)
     return StackchanLiveShelf::NONE unless wants?(kind)
@@ -219,7 +229,7 @@ class StackchanLiveLogic
 
   def fill(kind, slot, from, upto)
     return false if !wants?(kind) || @taken[kind] != @stops
-    if upto == 0
+    if upto == 0 || (kind == SOUND && upto - from > PACKET_ROOM)
       @failed += 1
       return true
     end
@@ -227,12 +237,13 @@ class StackchanLiveLogic
     true
   end
 
-  def waiting? = @link != 0 && (@ending || @greeted < GREETINGS || @sounds.anything? || @pictures.anything?)
+  def waiting? = @link != 0 && (@ending || @greeted < GREETINGS || (@refused != 0 && @answers[SOUND] == AGREED) || @sounds.anything? || @pictures.anything?)
 
   def turn(room)
     @turn = due
     return @turn if @turn == 0 || @turn > PICTURE
     left = shelf(@turn).left
+    return @turn = 0 if @turn == SOUND && left > room
     @count = room < left ? room : left
     @turn
   end
@@ -262,7 +273,7 @@ class StackchanLiveLogic
   end
 
   def report
-    "#{state},links:#{@links},pictures:#{@pictures.made},sent:#{@pictures.sent}," \
+    "#{state},sound:#{sound_state},links:#{@links},pictures:#{@pictures.made},sent:#{@pictures.sent}," \
       "dropped:#{@pictures.dropped},failed:#{@failed},sounds:#{@sounds.made},sounds_sent:#{@sounds.sent},sounds_dropped:#{@sounds.dropped},bytes:#{@bytes}"
   end
 
@@ -277,6 +288,7 @@ class StackchanLiveLogic
     @streams = 0
     @cut = 0
     @code = 0
+    @refused = 0
     @bye = false
     @waits = 0
   end
@@ -289,12 +301,21 @@ class StackchanLiveLogic
     @answers[PICTURE] == AGREED ? "sending" : "refused"
   end
 
+  def sound_state
+    return "off" if !@on || @link == 0
+    return "busy" if @refused == 1
+    return "broken" if @refused != 0
+    return "asking" if !@setup || @answers[SOUND] == ASKED
+    @answers[SOUND] == AGREED ? "sending" : "refused"
+  end
+
   def due
     return 0 if @link == 0
     return HANG_UP if @bye
     return GOODBYE if @code != 0 || (@ending && @greeted < GREETINGS)
     return HELLO + @greeted if @greeted < GREETINGS
     return RESET if @cut != 0
+    return END_SOUND if @refused != 0 && @answers[SOUND] == AGREED
     return media unless @ending
     return END_SOUND if @answers[SOUND] == AGREED
     return END_PICTURE if @answers[PICTURE] == AGREED

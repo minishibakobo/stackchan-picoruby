@@ -3,6 +3,7 @@ require 'fileutils'
 require 'open3'
 require 'tmpdir'
 require_relative 'logic_library'
+require_relative '../mrbgems/picoruby-stackchan_logic/kernel/live'
 
 class LiveTest < Test::Unit::TestCase
   GEMS = File.join(LogicLibrary::ROOT, 'mrbgems')
@@ -62,7 +63,7 @@ class LiveTest < Test::Unit::TestCase
     assert_operator of(PICTURE).size, :>=, 5
     assert @said['end'].key?('sending')
     { 'none' => 'asking', 'mute' => 'asking', 'no' => 'refused' }.each do |answer, state|
-      play("answer=#{answer}", 'start=100', 'link', 'sound=64', 'run=1000', 'say=end')
+      play("answer=#{answer}", 'start=100', 'link', 'sound=32', 'run=1000', 'say=end')
       assert_equal 2, told('publish').size
       assert_empty @got
       assert_equal %w[0 0], @said['end'].values_at('pictures', 'sounds')
@@ -104,23 +105,23 @@ class LiveTest < Test::Unit::TestCase
     assert_operator numbers.each_cons(2).count { |a, b| b > a + 1 }, :>, numbers.size / 2
     assert_in_delta 6000 * 20 / 4020, numbers.size, 2
     ages = of(PICTURE).map(&:age)
-    assert_operator ages.max, :<=, (4020 + 3000 + 480) * 1000 / 6000 + 110
+    assert_operator ages.max, :<=, (4020 + 4 * 251 + 480) * 1000 / 6000 + 110
     assert_in_delta ages[2], ages.last, 150
     made, sent, dropped = @said['end'].values_at('pictures', 'sent', 'dropped').map(&:to_i)
     assert_include 0..2, made - sent - dropped
   end
 
   def test_sound_passes_a_picture_that_is_on_its_way
-    play('start=100', 'link', 'sound=64', 'rate=12000', 'jpeg=8000', 'run=10000', 'say=end')
+    play('start=100', 'link', 'sound=32', 'rate=12000', 'jpeg=8000', 'run=10000', 'say=end')
     assert_equal (0...of(SOUND).size).to_a, of(SOUND).map(&:number)
     assert_operator of(SOUND).size, :>=, 150
-    assert_operator of(SOUND).map(&:age).max, :<=, (3000 + 480 + 272) * 1000 / 12_000 + 20
+    assert_operator of(SOUND).map(&:age).max, :<=, (4 * 251 + 153) * 1000 / 12_000 + 20
     assert_operator of(PICTURE).size, :>=, 8
     assert_equal '0', @said['end']['sounds_dropped']
   end
 
   def test_a_line_too_slow_for_the_sound_drops_the_oldest_sound_and_sends_no_picture
-    play('start=100', 'link', 'sound=64', 'rate=2000', 'run=20000', 'say=end')
+    play('start=100', 'link', 'sound=32', 'rate=2000', 'run=20000', 'say=end')
     assert_empty of(PICTURE)
     numbers = of(SOUND).map(&:number)
     assert_equal numbers.sort.uniq, numbers
@@ -159,7 +160,7 @@ class LiveTest < Test::Unit::TestCase
   def test_a_picture_cut_by_a_stop_is_reset
     play('start=100', 'link', 'jpeg=12000', 'rate=8000', 'run=1000', 'stop', 'run=900', 'say=off')
     assert_equal ['stream=7,code=1,current=1'], told('reset')
-    assert_equal 1, told('done').grep(/^stream=5,status=2,streams=1,begun=1$/).size
+    assert_equal 1, told('done').grep(/^stream=5,status=2,streams=1,begun=1,why=$/).size
     assert_equal %w[1 0], @said['off'].values_at('closed', 'left')
   end
 
@@ -168,8 +169,48 @@ class LiveTest < Test::Unit::TestCase
     assert_equal %w[0 1], [@said['soon']['closed'], @said['late']['closed']]
   end
 
+  def test_a_microphone_that_is_taken_ends_the_sound_with_the_reason_and_not_the_picture
+    { 1 => ['the microphone is in use', 'busy'], 2 => ['the microphone did not start', 'broken'] }.each do |reason, (why, state)|
+      play('start=100', 'link', 'run=300', "refuse=#{reason}", 'sound=32', 'run=1000', 'say=end')
+      assert_equal ["stream=1,status=0,streams=0,begun=#{told('done').first[/begun=(\d+)/, 1]},why=#{why}"], told('done')
+      assert_empty of(SOUND)
+      assert_operator of(PICTURE).size, :>=, 5
+      assert_equal state, @said['end']['sound']
+    end
+  end
+
+  def logic
+    StackchanLiveLogic.new.tap do |live|
+      live.open(40)
+      live.linked(1)
+      live.hear_setup
+      [SOUND, PICTURE].each { |kind| live.answer(kind, true) }
+      3.times { live.turn(475); live.sent }
+    end
+  end
+
+  def test_a_sound_waits_for_room_for_all_of_it_and_is_never_cut
+    live = logic
+    live.fill(PICTURE, live.slot(PICTURE), 0, 1000)
+    live.fill(SOUND, live.slot(SOUND), 20, 320)
+    assert_equal [0, 0], [live.turn(299), live.turn(1)]
+    assert live.waiting?
+    assert_equal [SOUND, 300], [live.turn(300), live.count]
+    live.sent
+    assert_equal [PICTURE, 299], [live.turn(299), live.count]
+  end
+
+  def test_a_sound_larger_than_a_packet_is_not_kept
+    live = logic
+    assert live.fill(SOUND, live.slot(SOUND), 20, 496)
+    assert_equal 0, live.turn(475)
+    assert_match(/failed:1,/, live.report)
+    live.fill(SOUND, live.slot(SOUND), 20, 495)
+    assert_equal [SOUND, 475], [live.turn(475), live.count]
+  end
+
   def test_a_viewer_can_leave_one_track
-    play('start=100', 'link', 'sound=64', 'jpeg=8000', 'run=1000', 'tell=4,5', 'run=300', 'say=left', 'run=2000', 'say=end')
+    play('start=100', 'link', 'sound=32', 'jpeg=8000', 'run=1000', 'tell=4,5', 'run=300', 'say=left', 'run=2000', 'say=end')
     assert_operator of(PICTURE).size, :>, 0
     assert_equal @said['left']['pictures'], @said['end']['pictures']
     assert_operator of(SOUND).last.time, :>, 3000
