@@ -414,7 +414,8 @@ go through it, so a build from nothing reuses them.
 
 `bin/picorake check:sheet` compares this tree with the commit that last passed on the
 robot (or `BASE=`) and prints the check sheet: the desk checks to run, what the machine
-checks on the robot, what a person looks at and hears, and what is left out and why.
+checks on the robot, what a person looks at and hears (one page of six items at most), what no person looks at and is therefore
+not called a pass, and what is left out and why.
 The stages, who judges each, every item and which file belongs to which function are in
 [`check/definition.yml`](check/definition.yml) and nowhere else. The `/stackchan-check`
 skill goes through the sheet.

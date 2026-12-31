@@ -74,7 +74,7 @@ module DeviceCheck
     def human_rows
       wanted("human").each_with_index.map do |key, i|
         h = @report["human"][key].to_h
-        "| #{i + 1}. #{key} | #{ANSWERS[h['answer']] || '未実施'} | #{line_of(h['said'])} | #{line_of(h['seen'])} |\n"
+        "| #{i + 1}. #{@definition['human'].fetch(key)['name']}（#{key}） | #{ANSWERS[h['answer']] || '未実施'} | #{line_of(h['said'])} | #{line_of(h['seen'])} |\n"
       end
     end
 
@@ -101,6 +101,7 @@ module DeviceCheck
       out << rows("参考値", %w[値 項目 今回 前回 目安], reference_rows, "なし") if @report["auto"]
       out << rows("未実施", %w[項目 理由], not_run.map { |name, why| "| #{name} | #{why} |\n" }, "なし") if sheet
       out << rows("受け入れ検査（人間の返事）", %w[項目 返事 だめだった事 機械が読んだ値], human_rows, "なし") if sheet
+      out << DeviceCheck.not_by_person(@definition, wanted("not_by_person").to_a)
       out << table("実機の自動検査", steps) if steps.any?
       out << table("iPhoneの準備", @report["iphone"]["prepare"]["steps"]) if @report["iphone"]
       out << table("deploy", @report["deploy"]["steps"]) if @report["deploy"]

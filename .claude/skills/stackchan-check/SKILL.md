@@ -23,8 +23,9 @@ effort: medium
       ```
    3. 終了codeと、logの`[check] verdict:`の行をそのまま報告させる。logの末尾は失敗した時だけ読む。
 5. **自動検査**: 静かな部屋で`bin/picorake check:auto`を1回流す。人は要らない。人が話しかけたり触ったりすると失敗する。
+   途中でMacが2回、`say`の声（Kyoko）でrobotに話しかける。先にMacの音量を会話くらいに上げ、robotをMacの近くに置き、音の出る先をMacのspeakerにする。
    検査票にiPhoneの項目があれば、続けて`check:iphone`を流す。先に`references/apple-device.md`を読む。
-6. **受け入れ検査**: 検査票の「受け入れ検査の手順」を1枚ずつ人間に渡す。人間の準備ができたら、tmuxのsession `stackchan-check`で`bin/picorake check:human`を流す（pipeを通すと質問が見えない。記録は`tmux pipe-pane`）。
+6. **受け入れ検査**: 検査票の「受け入れ検査の手順」（1枚、6項目まで）を人間に渡す。「今回は人が見ない事」は、頼まれない限り人間に見させず、合格とも言わない。人間の準備ができたら、tmuxのsession `stackchan-check`で`bin/picorake check:human`を流す（pipeを通すと質問が見えない。記録は`tmux pipe-pane`）。
    - 人間が端末の前にいない時は、Claudeが質問を伝え、人間の返事をそのまま打ち込む。カメラ、録音、機械が読んだ値から、Claudeが代わりに答えない。
    - 急がせない。やり直したい時は`r`。途中で止めても、答えた所まで残り、次は続きから始まる。
    - 手順に「始める前に流す命令」があれば、先に流す。
