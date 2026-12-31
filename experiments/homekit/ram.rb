@@ -8,5 +8,5 @@ steps.each_with_index do |(name, from), i|
   next puts format("%-45s -", name) if heaps.empty?
   puts format("%-45s free=%d least=%d largest=%d", name, heaps.last[0], heaps.map { |h| h[1] }.min, heaps.last[2])
 end
-puts File.binread("#{build}/qemu.log").scan(/\[WIFI\].*/)
+puts File.binread("#{build}/qemu.log").scan(/\[WIFI\].*/) if File.exist?("#{build}/qemu.log")
 puts "stack left: " + log.scan(/\[STACK\] (.+)=(\d+)/).to_h.map { |task, left| "#{task}=#{left}" }.join(" ")
