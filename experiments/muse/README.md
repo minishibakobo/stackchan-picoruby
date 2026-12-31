@@ -69,25 +69,11 @@ keeping fewer Wi-Fi buffers, all with options of ESP-IDF.
 
 Stack left, SDK + Ruby, DualKey overlay: `muse_ruby` 4864, `bench` 9052, `main` 6016, `esp_timer` 2232, `stdin_reader` 908.
 
-### Estimated, not measured
-
-QEMU has no radio. `esp_wifi_init()` runs for real and its RAM is in the figures; the rest is not.
-
-- Wi-Fi on the air: 8 receive and 8 send buffers of about 1.6 KB come and go, up to 26 KB, and a few KB for WPA.
-- Bluetooth while pairing: the SDK's board files say about 70 KB for the controller on an S3. Under QEMU it took at least
-  33 KB of heap before QEMU could go no further, and 22 KB more are static and already in the figures. The NimBLE host's
-  share is unknown. Both end before a session starts, so they stand against "free after boot".
-- The other way: the test entry's Ethernet and UART hold about 25 KB that a real board has free.
-
-So the DualKey should keep about 40 KB free in a session with all Wi-Fi buffers in use. Only the board can tell.
-
 ## What QEMU could not do
 
 ESP-IDF 6.0.3's QEMU 9.2.2 (20260417) hangs in the RMT driver (LED), in the PHY's calibration (`esp_wifi_start()`) and in the
 Bluetooth controller, crashes when octal PSRAM starts, and its SHA engine cannot read PSRAM. `components/muse_bench` wraps the
 first three, `overlays/sdkconfig.qemu*` avoid the rest. The SDK's own project, unmodified, builds and boots up to the LED.
-
-Not checked anywhere: Wi-Fi, Bluetooth pairing, Meta's server and its Noise handshake, the LEDs and keys, OTA, real speed.
 
 ## PicoRuby on ESP-IDF 6.0.3
 
@@ -112,13 +98,48 @@ From [M5Stack's page](https://docs.m5stack.com/en/chain/Chain_DualKey), [M5Unifi
 for GPIO40, [a community configuration](https://github.com/MunhozThiago/duetkey). That it has no PSRAM follows from "FN8" and
 from the SDK's text on the Cardputer with the same chip.
 
-### Next, on the board, by hand from a Mac
+### Flash, from a Mac
 
-1. Read the chip and flash identity with esptool (8 MB, no PSRAM), and save the whole factory flash to a file.
-2. `./build.sh ruby dualkey`, then flash and monitor `build/ruby-dualkey` as the SDK's `esp32/README.md` says.
-3. Before any pairing: the log has no "no VM", and KEY1 and the LED do what the SDK says.
-4. Pair with the Muse app. It needs an SDK token, which only the owner of the account can get, and which stays out of this repo.
-5. Ask Muse for `dualkey.key2` and `dualkey.count`. The `link.heartbeat` lines of the log show the free RAM: `int=free/largest min=least`.
+```sh
+./check-dualkey.sh                # builds the product and its QEMU twin, and passes the image if check.rb does
+ruby board.rb flash --erase-all   # without --erase-all it keeps the pairing, the Wi-Fi and the token
+ruby board.rb boot                # restarts the board and judges its log
+ruby board.rb keep-token          # SDK token: from the clipboard to the Keychain (muse-gadget-sdk-token)
+ruby board.rb give-token          # and from there to the board's NVS, over its console
+ruby board.rb session             # follows the log through pairing and one call of each command
+```
+
+Each exits with 0 only if all it checks holds. `flash` writes only to the one USB board that is an ESP32-S3 with 8 MB of
+flash in the chip, no PSRAM, and secure boot and flash encryption off. Other boards with the same chip look the same to it.
+Logs go to `build/board`. They hold the Wi-Fi's name and the board's addresses.
+
+The token comes from [gadgets.muse.ai](https://gadgets.muse.ai/settings/sdk-tokens). NVS is not encrypted.
+
+### Pair
+
+In the Muse app, turn on Allow community devices under Settings > Devices > Developer mode, then add the `MuseGadget-` device
+under Settings > Devices. The LED breathes orange while it waits, and blue when it wants KEY1 pressed, within 60 seconds.
+Give it a 2.4 GHz network. Green is connected. Holding KEY1 for 5 seconds starts the setup again.
+
+### Checked on the board
+
+- Boot: once, without a crash, with the VM up and both commands of `app/app.rb` registered.
+- Pairing with the Muse app on an iPhone, KEY1 as its button, Wi-Fi, and the LED green at the end.
+- Muse called `dualkey.count` with `by` 2 and then 3, and got `{"count":2}` and `{"count":5}`.
+- Muse called `dualkey.key2` with the key up, and got `{"pressed":false}`.
+
+Internal RAM, from the SDK's `HEAP` and `link.heartbeat` lines:
+
+| when | free | largest block | least so far |
+|---|---|---|---|
+| waiting to be paired | 122 KB | 82 KB | 113 KB |
+| joined Wi-Fi, Bluetooth still on | 114 KB | 70 KB | 109 KB |
+| in a session with Muse, Bluetooth off | 78 KB | 19 KB | 64 KB |
+
+`raw=down` in those lines is as it should be: without PSRAM the SDK's home-network tunnel is not built.
+
+Not checked: `dualkey.key2` with the key down, a session longer than a minute, reconnecting after Wi-Fi or power is lost,
+OTA, and the second LED.
 
 ## License
 
