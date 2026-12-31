@@ -127,6 +127,7 @@ Give it a 2.4 GHz network. Green is connected. Holding KEY1 for 5 seconds starts
 - Pairing with the Muse app on an iPhone, KEY1 as its button, Wi-Fi, and the LED green at the end.
 - Muse called `dualkey.count` with `by` 2 and then 3, and got `{"count":2}` and `{"count":5}`.
 - Muse called `dualkey.key2` with the key up, and got `{"pressed":false}`.
+- The session stayed up for more than three minutes, with the same free RAM and no restart.
 
 Internal RAM, from the SDK's `HEAP` and `link.heartbeat` lines:
 
@@ -138,8 +139,7 @@ Internal RAM, from the SDK's `HEAP` and `link.heartbeat` lines:
 
 `raw=down` in those lines is as it should be: without PSRAM the SDK's home-network tunnel is not built.
 
-Not checked: `dualkey.key2` with the key down, a session longer than a minute, reconnecting after Wi-Fi or power is lost,
-OTA, and the second LED.
+Not checked: Muse's answer from `dualkey.key2` with the key down, and reconnecting after Wi-Fi or power is lost.
 
 ## License
 
