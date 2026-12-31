@@ -117,7 +117,7 @@ class AppTest < Picotest::Test
       @wiring.ticker.tick(now += 1000)
       StackchanVoice.state = StackchanVoice::DONE
     end
-    assert_equal ["なでてくれて、ありがとう。", "エヘヘ、うれしいな。", "もっと、なでてほしいな。"], StackchanVoice.said
+    assert_equal ["なでてくれて、ありがとう。", "えへへ、うれしいな。", "もっと、なでてほしいな。"], StackchanVoice.said
   end
 
   def test_a_touch_while_the_robot_speaks_is_still_shown

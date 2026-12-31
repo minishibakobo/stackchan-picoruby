@@ -1,6 +1,6 @@
 require "#{ENV.fetch('C_MRBGEM_DIR')}/lib/c_mrbgem"
 
-yomi = CMrbgem::Build.fetch('https://github.com/minishibakobo/picoruby-yomi', '0ec1d9cea9d59eccabefae8a2474cb3cecac6594')
+yomi = CMrbgem::Build.fetch('https://github.com/minishibakobo/picoruby-yomi', 'a350c04a480c2811d5625e7d4a1893319b521ef9')
 mio = CMrbgem::Build.fetch('https://github.com/minishibakobo/rubymiotts', '1a90f926edd37e9fdcf6dae421806ec6593eb4a4')
 
 dictionary = File.join(CMrbgem::Build.dir('stackchan_voice'), 'yomi_dictionary.c')
