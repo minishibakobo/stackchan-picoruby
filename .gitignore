@@ -3,6 +3,7 @@
 *~
 /tmp/
 /build/
+/firmware/home/managed_components/
 pc/*/tmp/
 .claude/settings.local.json
 CLAUDE.local.md

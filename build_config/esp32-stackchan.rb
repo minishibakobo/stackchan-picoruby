@@ -68,6 +68,11 @@ MRuby::CrossBuild.new('esp32-picoruby') do |conf|
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-board', __dir__)
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-sound', __dir__)
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-camera', __dir__)
+  if ENV['HOME_GEMS']
+    conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-home', __dir__)
+    conf.gem gemdir: "#{ENV['HOME_GEMS']}/picoruby-homekit"
+    conf.gem gemdir: "#{ENV['HOME_GEMS']}/picoruby-muse"
+  end
   conf.gem core: 'picoruby-mbedtls'
   conf.gem core: 'picoruby-socket'
   conf.gem core: 'picoruby-network'

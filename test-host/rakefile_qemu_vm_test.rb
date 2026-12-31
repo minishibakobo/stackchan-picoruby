@@ -7,7 +7,7 @@ class RakefileQemuVmTest < Test::Unit::TestCase
 
   def test_qemu_build_passes_the_picorb_vm_constant_not_a_literal
     device = File.read(DEVICE)
-    assert_match(/idf\.py -B build-qemu \S+ -DPICORB_VM=#\{PICORB_VM\} build\}/, device)
+    assert_match(/idf\.py -C #\{QEMU_PROJECT_DIR\} -B #\{QEMU_BUILD_DIR\} \S+ -DPICORB_VM=#\{PICORB_VM\} build\}/, device)
   end
 
   def test_real_build_target_is_derived_from_the_same_r2p2_vm_task_constant
@@ -71,7 +71,7 @@ class RakefileQemuVmTest < Test::Unit::TestCase
 
   def test_qemu_build_keeps_its_sdkconfig_in_build_qemu_not_the_project
     device = File.read(DEVICE)
-    idf_lines = device.lines.grep(/idf\.py -B build-qemu/)
+    idf_lines = device.lines.grep(/idf\.py .*-B #\{QEMU_BUILD_DIR\}/)
     assert_equal 2, idf_lines.size
     idf_lines.each { |l| assert_includes l, '-DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig' }
     refute_match(/\bSDKCONFIG=build-qemu/, device)

@@ -73,6 +73,16 @@ module StackChan
         @robot.remote_handlers[name] = handler
       end
 
+      def home_switch(name, &handler)
+        require_block(:home_switch, handler)
+        @robot.home_switches << [name, handler]
+      end
+
+      def home_command(name, description, params = {}, &handler)
+        require_block(:home_command, handler)
+        @robot.home_commands << [name, description, params, handler]
+      end
+
       def every(ms, &handler)
         require_block(:every, handler)
         unless ms.is_a?(Integer) && ms > 0

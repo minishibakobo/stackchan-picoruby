@@ -20,7 +20,7 @@ module StackChan
     end
 
     attr_reader :faces, :face_index, :boot_handlers, :touch_handlers, :tap_handlers, :motion_handlers,
-                :frame_handlers, :remote_handlers, :periodic, :ear_settings
+                :frame_handlers, :remote_handlers, :periodic, :ear_settings, :home_switches, :home_commands
     attr_accessor :release_after, :speaker_volume_db
 
     def initialize
@@ -34,6 +34,8 @@ module StackChan
       @frame_handlers  = {}
       @remote_handlers = {}
       @periodic        = []
+      @home_switches   = []
+      @home_commands   = []
       @release_after   = nil
       @speaker_volume_db = nil
     end
@@ -73,7 +75,11 @@ module StackChan
     end
 
     def run
-      serve(Boot, Peripheral)
+      serve(Boot, at_home? ? Home : Peripheral)
+    end
+
+    def at_home?
+      Object.const_defined?(:StackchanHome) && StackchanHome.home?
     end
 
     def serve(boot, peripheral_class)
@@ -81,7 +87,7 @@ module StackChan
       devices = boot.run
       devices[:speaker].volume_db = @speaker_volume_db if @speaker_volume_db && devices[:speaker]
       sleep_ms 3000
-      puts "[application] BLE peripheral starting (infinite advertise)"
+      puts at_home? ? "[application] home mode starting" : "[application] BLE peripheral starting (infinite advertise)"
       peripheral = peripheral_class.new(
         self,
         display: devices[:display], led: devices[:led], head: devices[:head],

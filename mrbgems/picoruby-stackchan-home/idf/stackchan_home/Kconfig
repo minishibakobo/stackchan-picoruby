@@ -1,0 +1,20 @@
+menu "StackChan home mode"
+
+    config STACKCHAN_HOME_MALLOC_INTERNAL
+        int "Home mode: the largest malloc() that stays in internal RAM (bytes)"
+        depends on SPIRAM_USE_MALLOC
+        range 0 131072
+        default 16384
+        help
+            Set at the start of home mode only, in place of
+            SPIRAM_MALLOC_ALWAYSINTERNAL. A larger malloc() goes to PSRAM.
+            What asks for internal or DMA RAM by name is not affected.
+
+    config STACKCHAN_HOME_BSS_IN_PSRAM
+        bool "Buffers of the BLE host, of the speech and of the Muse Gadget SDK in PSRAM"
+        depends on SPIRAM_ALLOW_BSS_SEG_EXTERNAL_MEMORY
+        default n
+        help
+            Applies to both modes: static RAM has one place in a firmware.
+
+endmenu

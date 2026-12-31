@@ -1,0 +1,16 @@
+[mapping:stackchan_ble_host]
+archive: libpicoruby-esp32.a
+entries:
+    if STACKCHAN_HOME_BSS_IN_PSRAM = y:
+        ble (extram_bss)
+        nimble_owner (extram_bss)
+    else:
+        * (default)
+
+[mapping:stackchan_muse_sdk]
+archive: libmain.a
+entries:
+    if STACKCHAN_HOME_BSS_IN_PSRAM = y:
+        * (extram_bss)
+    else:
+        * (default)

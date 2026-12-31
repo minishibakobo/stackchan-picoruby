@@ -1,0 +1,89 @@
+module StackChan
+  class Robot
+    class Home
+      NAME = "StackChan"
+
+      class Button
+        def initialize(panel)
+          @panel = panel
+        end
+
+        def poll
+          tap = @panel.poll
+          StackchanHome.press if tap
+          tap
+        end
+      end
+
+      attr_reader :robot_handle
+
+      def initialize(robot, display:, led:, head: nil, touch: nil, speaker: nil, screen: nil, camera: nil, mic: nil)
+        @robot = robot
+        wiring = robot.wire(display: display, led: led, head: head, touch: touch, speaker: speaker, screen: screen && Button.new(screen))
+        @robot_handle = wiring.handle
+        @ticker = wiring.ticker
+        @accessory = nil
+        offer_commands
+      end
+
+      def run
+        Muse._ready
+        while true
+          tick(Machine.board_millis)
+          sleep_ms LinkLoop::TICK_MS
+        end
+      end
+
+      def tick(now_ms)
+        open_accessory if @accessory.nil? && StackchanHome.online?
+        @accessory.process if @accessory
+        Muse.process
+        @ticker.tick(now_ms)
+      rescue HomeKit::Error => e
+        @accessory = false
+        puts "[application] HomeKit: #{e.message}"
+      end
+
+      private
+
+      def offer_commands
+        i = 0
+        while i < @robot.home_commands.size
+          offer(*@robot.home_commands[i])
+          i += 1
+        end
+      end
+
+      def offer(name, description, params, handler)
+        Muse.command(name, description, required: params) do |given|
+          result = handler.call(@robot_handle, given || {})
+          result.is_a?(Hash) ? result : { "done" => result ? true : false }
+        end
+      end
+
+      def open_accessory
+        code = StackchanHome.setup_code
+        raise HomeKit::Error, "no setup code" unless code
+        @accessory = HomeKit::Accessory.new(NAME, *switches, setup_code: code).start
+        @robot_handle.text("HomeKit #{code}")
+        puts "[application] HomeKit started"
+      end
+
+      def switches
+        made = []
+        i = 0
+        while i < @robot.home_switches.size
+          made << switch(*@robot.home_switches[i])
+          i += 1
+        end
+        made
+      end
+
+      def switch(name, handler)
+        HomeKit::Switch.new(name)
+                       .on { handler.call(@robot_handle, true) }
+                       .off { handler.call(@robot_handle, false) }
+      end
+    end
+  end
+end

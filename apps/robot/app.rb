@@ -37,4 +37,10 @@ StackChan.robot do |bot|
   bot.hear aec: 1, barge: 1
 
   bot.release_after 15_000
+
+  bot.home_switch("おはよう") { |r, on| r.face(on ? :joy : :neutral); r.say(on ? "おはよう。" : "またね。") }
+  bot.home_switch("iPhoneモード") { |_r, on| sleep_ms 500; StackchanHome.restart_as_phone if on }
+  bot.home_command("stackchan.say", "Say a short Japanese sentence aloud.", { text: "string" }) { |r, given| r.say(given["text"].to_s) }
+  bot.home_command("stackchan.face", "Change the face: neutral, smile, joy, surprised, sad or angry.", { name: "string" }) { |r, given| r.face(given["name"].to_s.to_sym) }
+  bot.remote(:home_mode) { StackchanHome.restart_as_home }
 end.run

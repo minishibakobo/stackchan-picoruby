@@ -27,7 +27,9 @@ ESP_IDF_EXPORT = ENV['ESP_IDF_EXPORT'] || File.expand_path('~/esp/esp-idf-v5.5.4
 ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
              File.expand_path('~/.espressif/python_env/idf5.5_py3.12_env/bin/python')
 
-BOARD_SDKCONFIGS = %w[cores3 nimble camera memory].map { |name| File.expand_path("build_config/#{name}.sdkconfig", ROOT) }
+HOME_MODE = ENV['HOME_MODE'] == '1'
+HOME_WORK = File.expand_path('build/home', ROOT)
+BOARD_SDKCONFIGS = %w[cores3 nimble camera memory].push(*('home' if HOME_MODE)).map { |name| File.expand_path("build_config/#{name}.sdkconfig", ROOT) }
 SDKCONFIG_DEFAULTS_CORES3 = ["sdkconfig.defaults", "sdkconfigs/usb_console", *BOARD_SDKCONFIGS].join(";")
 PICORUBY_BUILD_DIR = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/build/esp32-picoruby"
 R2P2_VM_BY_TASK = { 'picoruby' => 'mruby' }.freeze
@@ -135,12 +137,34 @@ def deploy_application_and_wait(label)
 end
 
 ESP32_BUILD_CONFIG = File.expand_path("build_config/esp32-stackchan.rb", ROOT)
-ESP32_COMPONENT_DIRS = %w[board camera sound].map { |part| File.expand_path("mrbgems/picoruby-stackchan-#{part}/idf", ROOT) }.join(";")
+ESP32_COMPONENT_DIRS = %w[board camera sound].push(*('home' if HOME_MODE)).map { |part| File.expand_path("mrbgems/picoruby-stackchan-#{part}/idf", ROOT) }.join(";")
 
 def r2p2_build_env
   require_relative "../lib/aot_kernels"
   aot = AotKernels.env(ROOT).map { |k, v| %Q{#{k}="#{v}"} }.join(" ")
+  aot += " " + home_build_env.map { |k, v| %Q{#{k}="#{v}"} }.join(" ") if HOME_MODE
   %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" R2P2_EXTRA_COMPONENT_DIRS="#{ESP32_COMPONENT_DIRS}" PICORB_VM="#{PICORB_VM}" #{aot}}
+end
+
+def home_build_env
+  { "R2P2" => R2P2_ROOT, "HOME_GEMS" => HOME_WORK, "HOMEKIT_SDK" => "#{HOME_WORK}/esp-homekit-sdk", "MUSE_SDK" => "#{HOME_WORK}/muse-gadget-sdk",
+    "MUSE_CJSON_DIR" => File.expand_path("firmware/home/managed_components/espressif__cjson/cJSON", ROOT) }
+end
+
+task "home:setup" do
+  sh File.expand_path("tools/home/setup.sh", ROOT) if HOME_MODE
+end
+
+HOME_BENCH_DIR = "#{HOME_WORK}/firmware-bench"
+
+task "home:bench_build", ["qemu:setup", "aot:esp32", "home:setup"] do
+  abort "[home] needs HOME_MODE=1" unless HOME_MODE
+  ENV["HOME_BENCH"] = "1"
+  ENV["STACKCHAN_ROOT"] = ROOT
+  clean_picoruby_build! unless ENV["KEEP_VM"]
+  rm_f "#{HOME_BENCH_DIR}/sdkconfig"
+  defaults = [QEMU_SDKCONFIG_DEFAULTS, "#{ROOT}/bench/home/bench.sdkconfig", *ENV["EXTRA_SDKCONFIG"]].join(";")
+  in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{defaults}" idf.py -C #{QEMU_PROJECT_DIR} -B #{HOME_BENCH_DIR} -DSDKCONFIG=#{HOME_BENCH_DIR}/sdkconfig -DIDF_TARGET=esp32s3 -DPICORB_VM=#{PICORB_VM} build}
 end
 
 task "aot:setup" do
@@ -166,9 +190,10 @@ end
 
 QEMU_ROOT = File.expand_path("build/qemu", ROOT)
 QEMU_RUN_DIR = File.join(QEMU_ROOT, "run")
-QEMU_BUILD_DIR = "#{R2P2_ROOT}/build-qemu"
+QEMU_PROJECT_DIR = HOME_MODE ? File.expand_path('firmware/home', ROOT) : R2P2_ROOT
+QEMU_BUILD_DIR = HOME_MODE ? "#{HOME_WORK}/firmware-qemu" : "#{R2P2_ROOT}/build-qemu"
 QEMU_CONSOLE_FRAGMENT = File.expand_path("build_config/qemu_console.sdkconfig", ROOT)
-QEMU_SDKCONFIG_DEFAULTS = QemuGate.sdkconfig_defaults(SDKCONFIG_DEFAULTS_CORES3, QEMU_CONSOLE_FRAGMENT)
+QEMU_SDKCONFIG_DEFAULTS = QemuGate.sdkconfig_defaults(SDKCONFIG_DEFAULTS_CORES3, QEMU_CONSOLE_FRAGMENT).sub(/\Asdkconfig\.defaults/, "#{R2P2_ROOT}/sdkconfig.defaults")
 QEMU_MISSING_LIB_PACKAGE_CMD = {
   'linux'  => 'sudo apt-get install libsdl2-2.0-0 libslirp0',
   'darwin' => 'brew install libgcrypt glib pixman sdl2 libslirp',
@@ -316,6 +341,7 @@ def qemu_gate_then_clean!(app: 'apps/robot/app.rb')
 end
 
 def build_then_flash!(port)
+  abort "[home] HOME_MODE=1 builds for QEMU only; no task writes that firmware to the robot" if HOME_MODE
   in_r2p2 r2p2_build_cmd("native:#{R2P2_VM_TASK}:build")
   header = "#{R2P2_ROOT}/build/config/sdkconfig.h"
   unless File.exist?(header) && QemuGate.flash_console_ok?(File.read(header))
@@ -342,7 +368,13 @@ end
 
 def firmware_digest
   trees = [R2P2_ROOT, PICORUBY_ROOT, *Dir[File.join(PICORUBY_ROOT, 'build', 'repos', 'esp32-picoruby', '*')]]
-  FirmwareInputs.digest(ROOT, trees: trees, extra: [File.realpath(ESP_IDF_EXPORT), File.read(QEMU_CONSOLE_FRAGMENT), ENV['USE_WIFI'], ENV['PICORB_DEBUG']])
+  FirmwareInputs.digest(ROOT, trees: trees, extra: [File.realpath(ESP_IDF_EXPORT), File.read(QEMU_CONSOLE_FRAGMENT), ENV['USE_WIFI'], ENV['PICORB_DEBUG'], *home_inputs])
+end
+
+def home_inputs
+  return [] unless HOME_MODE
+  files = %w[build_config/home.sdkconfig firmware/home mrbgems/picoruby-stackchan-home tools/home].flat_map { |path| FirmwareInputs.files(File.expand_path(path, ROOT)) }
+  files.reject { |file| file.include?("/managed_components/") }.map { |file| [file.delete_prefix(ROOT), Digest::SHA256.file(file).hexdigest] }
 end
 
 def qemu_build_firmware
@@ -354,15 +386,15 @@ def qemu_build_firmware
   rm_rf QEMU_BUILD_DIR if Dir.exist?(QEMU_BUILD_DIR)
   project_sdkconfig = "#{R2P2_ROOT}/sdkconfig"
   before = File.exist?(project_sdkconfig) ? Digest::SHA256.file(project_sdkconfig).hexdigest : nil
-  in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{QEMU_SDKCONFIG_DEFAULTS}" idf.py -B build-qemu -DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig set-target esp32s3}
-  in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{QEMU_SDKCONFIG_DEFAULTS}" idf.py -B build-qemu -DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig -DPICORB_VM=#{PICORB_VM} build}
+  in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{QEMU_SDKCONFIG_DEFAULTS}" idf.py -C #{QEMU_PROJECT_DIR} -B #{QEMU_BUILD_DIR} -DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig set-target esp32s3}
+  in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{QEMU_SDKCONFIG_DEFAULTS}" idf.py -C #{QEMU_PROJECT_DIR} -B #{QEMU_BUILD_DIR} -DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig -DPICORB_VM=#{PICORB_VM} build}
   after = File.exist?(project_sdkconfig) ? Digest::SHA256.file(project_sdkconfig).hexdigest : nil
   abort "[r2p2:qemu_check] the QEMU build changed #{project_sdkconfig}" unless before == after
   abort "[r2p2:qemu_check] #{QEMU_BUILD_DIR}/sdkconfig missing" unless File.exist?("#{QEMU_BUILD_DIR}/sdkconfig")
   File.write(stamp, firmware_digest)
 end
 
-task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
+task "r2p2:qemu_check", ["qemu:setup", "aot:esp32", "home:setup"] do
   in_r2p2 "rake native:setup" unless File.executable?(HOST_MRBC)
   qemu_build_firmware
 
@@ -558,4 +590,4 @@ task "r2p2:ble_control_smoke" do
   puts "[smoke] PASS — face=#{face} LED=#{color} #{mode} (side=#{side}) — visual check please"
 end
 
-run_named_task(["r2p2:", "qemu:", "aot:"]) if __FILE__ == $0
+run_named_task(["r2p2:", "qemu:", "aot:", "home:"]) if __FILE__ == $0
