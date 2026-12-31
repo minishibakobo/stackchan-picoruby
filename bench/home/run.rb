@@ -1,5 +1,3 @@
-# The RAM of home mode under QEMU, step by step: HOME_MODE=1 ruby bench/home/run.rb NAME [mic]
-# Needs the firmware of `home:bench_build`. Wi-Fi's start and Bluetooth do not run there (no_radio.c). Writes build/home/bench/NAME.json.
 require_relative "../../tools/device"
 require_relative "../../build/home/picoruby-homekit/test/hap_controller"
 require "json"
@@ -16,7 +14,7 @@ def storage_image
   rm_rf dir
   mkdir_p "#{dir}/home"
   app = File.join(ROOT, "apps/robot/app.rb")
-  parts = [QemuGate.top_level_requires(app).join("\n"), "BENCH_MIC = #{MIC}", *(DEVICE_GEM_SOURCES + ["#{__dir__}/app.rb", app]).map { |file| File.read(file) }]
+  parts = [QemuGate.top_level_requires(app).join("\n"), "BENCH_MIC = #{MIC}\nBENCH_EAR = #{MIC || ARGV.include?("ear")}", *(DEVICE_GEM_SOURCES + ["#{__dir__}/app.rb", app]).map { |file| File.read(file) }]
   File.write("#{OUT}/#{NAME}.rb", parts.join("\n\n"))
   compile_mrb("#{OUT}/#{NAME}.rb", "#{dir}/home/app.mrb")
   python = Dir["#{HOME_BENCH_DIR}/**/littlefs-python"].find { |path| File.executable?(path) } or abort "no littlefs-python in #{HOME_BENCH_DIR}"
@@ -141,11 +139,22 @@ bench = Bench.new
 bench.wait("a mode in the log") { bench.log.include?("mode: iPhone") }
 sleep 1
 raise "a new flash starts in home mode" if bench.ask("?mode")["home"]
+unless ARGV.include?("new")
+  raise "the setup was not kept" unless bench.ask(ARGV.include?("reset") ? "half" : "done")["done"]
+end
 bench.tell("home")
 bench.wait("home mode") { bench.log.include?("mode: home") }
-bench.wait("the SDK to wait for its setup") { bench.log.include?("waiting for BLE provision") }
+if ARGV.include?("reset")
+  bench.wait("the SDK to erase the last owner's data and restart") { bench.log.include?("restarting (setup)") }
+  bench.wait("home mode after the reset") { bench.log.scan("mode: home").size == 2 }
+  bench.wait("the robot's app after the reset", 240) { bench.log.include?("home mode starting") }
+  puts "PASS #{NAME}: the app and the mode are still there after a reset of the setup"
+  exit
+end
+bench.wait("the SDK") { bench.log.match?(/HEAP (after wifi_scan|boot scan skipped)/) }
 bench.wait("the robot's app") { bench.log.include?("home mode starting") }
 bench.measure("the robot and the SDK are up")
+bench.ask("done") if ARGV.include?("new")
 net = bench.ask("net")
 raise "no network" unless net["net"]
 puts "the Ethernet, which only QEMU has, took #{net["took"]}"
@@ -170,14 +179,16 @@ puts "session: #{session}"
 fits = session["connected"] && session["buffers"] == session["of"]
 bench.measure(fits ? "a session with a TLS server" : "NO SESSION: no memory for TLS")
 others = Array.new(fits ? 3 : 0) do
-  other = HAP::Controller.new("127.0.0.1", bench.hap_port)
-  other.restore(controller.keep)
+  other = controller.clone
   other.connect
   other
 end
 others.each { |other| 5.times { |i| other.write(aid, iid, i.odd?) } }
 bench.measure("four HomeKit sessions") if fits
+bench.measure("the tunnel into the home") if fits && bench.ask("tunnel")["tunnel"]
 File.write("#{OUT}/#{NAME}.json", JSON.pretty_generate(bench.rows))
+low = bench.ask("?low")
+puts "the lowest total of free internal RAM: #{low}" unless low.empty?
 stacks = bench.rows.last["stacks"].sort_by { |_, left| left }
 puts "stack left: #{stacks.map { |task, left| "#{task}=#{left}" }.join(" ")}"
 puts fits ? "PASS #{NAME}" : "DOES NOT FIT #{NAME}"

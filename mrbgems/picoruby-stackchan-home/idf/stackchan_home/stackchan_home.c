@@ -1,6 +1,8 @@
 #include "stackchan_home.h"
 
 #include <button.h>
+#include <config_store.h>
+#include <esp_bt.h>
 #include <esp_heap_caps.h>
 #include <esp_log.h>
 #include <esp_netif.h>
@@ -58,12 +60,12 @@ stackchan_home_restart_as(bool as_home)
 bool
 stackchan_home_online(void)
 {
+  if (!config_setup_complete()) return false;
   esp_netif_ip_info_t ip;
   esp_netif_t *netif = esp_netif_get_default_netif();
   return netif && esp_netif_get_ip_info(netif, &ip) == ESP_OK && ip.ip.addr != 0;
 }
 
-/* HomeKit refuses eight equal digits, 12345678 and 87654321. */
 static void
 make_setup_code(char code[STACKCHAN_HOME_SETUP_CODE_SIZE])
 {
@@ -111,6 +113,9 @@ app_main(void)
   home = err == ESP_OK && read_mode();
   ESP_LOGI(TAG, "mode: %s", home ? "home" : "iPhone");
   if (home) heap_caps_malloc_extmem_enable(CONFIG_STACKCHAN_HOME_MALLOC_INTERNAL);
+#if CONFIG_STACKCHAN_HOME_RELEASE_BT
+  if (home && config_setup_complete()) ESP_ERROR_CHECK_WITHOUT_ABORT(esp_bt_mem_release(ESP_BT_MODE_BLE));
+#endif
   picoruby_esp32();
   if (!home) return;
   button_set_reader(read_press);

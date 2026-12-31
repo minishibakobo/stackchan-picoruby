@@ -84,7 +84,7 @@ module StackChan
 
     def serve(boot, peripheral_class)
       sleep_ms 5000
-      devices = boot.run
+      devices = at_home? ? boot.run(hears: false) : boot.run
       devices[:speaker].volume_db = @speaker_volume_db if @speaker_volume_db && devices[:speaker]
       sleep_ms 3000
       puts at_home? ? "[application] home mode starting" : "[application] BLE peripheral starting (infinite advertise)"

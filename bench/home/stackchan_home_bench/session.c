@@ -1,4 +1,3 @@
-/* What a control session with Muse takes: its task, a TLS connection and the SDK's session buffers, beside the task that opened it. */
 #include "bench.h"
 
 #include <esp_tls.h>
@@ -8,11 +7,9 @@
 #include <muse_stack.h>
 #include <string.h>
 
-/* NOISE_CTRL_STACK of the SDK's noise_control.cpp, and ws_control_task's and vm_auth_refresh_task's of its app.c. */
 #define SESSION_STACK 12288
 #define OPENER_STACK 8192
 
-/* What run_session() of noise_control.cpp allocates with PSRAM, in its order: PSRAM first, as it does. */
 static const size_t BUFFERS[] = { 32 + 64 * 1024, 64 * 1024, 12 * 1024, 12 * 1024, 64 * 1024, 64 * 1024 };
 #define BUFFER_COUNT (sizeof(BUFFERS) / sizeof(BUFFERS[0]))
 

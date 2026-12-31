@@ -15,7 +15,7 @@ module StackChan
       MCLK_PIN      = 0
       LINE_RATE     = 48_000
 
-      def self.run
+      def self.run(hears: true)
         puts ""
         puts "[application] boot"
 
@@ -114,7 +114,7 @@ module StackChan
 
         speaker = nil
         begin
-          raise IOError, "I2S did not open" unless StackchanEar.open(MCLK_PIN)
+          raise IOError, "I2S did not open" unless StackchanEar.open(MCLK_PIN, hears)
           speaker = AW88298.new(i2c: i2c)
           speaker.init_amp(LINE_RATE)
           puts "[boot] speaker init OK (AW88298 @ 0x36 + I2S @ #{LINE_RATE}Hz)"
@@ -123,7 +123,7 @@ module StackChan
         end
 
         { display: display, led: led, head: head, touch: touch, speaker: speaker, screen: screen, camera: i2c,
-          mic: speaker && ES7210.new(i2c) }
+          mic: hears && speaker ? ES7210.new(i2c) : nil }
       end
     end
   end

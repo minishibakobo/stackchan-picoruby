@@ -31,7 +31,7 @@ static i2s_chan_handle_t speaker, microphone;
 static SemaphoreHandle_t opened;
 static int16_t *line_mic, *line_reference;
 static int mclk, isr_core = -1;
-static bool is_open;
+static bool is_open, with_microphone;
 
 static bool
 on_sent(i2s_chan_handle_t handle, i2s_event_data_t *event, void *context)
@@ -65,8 +65,13 @@ open_i2s(void)
   };
   const i2s_event_callbacks_t when_sent = { .on_sent = on_sent };
   const i2s_event_callbacks_t when_received = { .on_recv = on_received };
-  return i2s_new_channel(&channel, &speaker, &microphone) == ESP_OK
-      && i2s_channel_init_std_mode(speaker, &config) == ESP_OK
+  if (i2s_new_channel(&channel, &speaker, with_microphone ? &microphone : NULL) != ESP_OK) return false;
+  if (!with_microphone) {
+    return i2s_channel_init_std_mode(speaker, &config) == ESP_OK
+        && i2s_channel_register_event_callback(speaker, &when_sent, NULL) == ESP_OK
+        && i2s_channel_enable(speaker) == ESP_OK;
+  }
+  return i2s_channel_init_std_mode(speaker, &config) == ESP_OK
       && i2s_channel_init_std_mode(microphone, &config) == ESP_OK
       && i2s_channel_register_event_callback(speaker, &when_sent, NULL) == ESP_OK
       && i2s_channel_register_event_callback(microphone, &when_received, NULL) == ESP_OK
@@ -90,10 +95,10 @@ hear(void)
 }
 
 bool
-stackchan_line_open(int mclk_pin)
+stackchan_line_open(int mclk_pin, bool hears)
 {
   if (uxTaskPriorityGet(NULL) < VM_PRIORITY) vTaskPrioritySet(NULL, VM_PRIORITY);
-  if (is_open) return stackchan_tasks_start_ear(hear);
+  if (is_open) return hears == with_microphone && (!hears || stackchan_tasks_start_ear(hear));
   if (opened != NULL) return false;
   const uint32_t psram = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
   int16_t *rings = heap_caps_calloc(3, STACKCHAN_DUPLEX_RING_BYTES, psram);
@@ -102,10 +107,11 @@ stackchan_line_open(int mclk_pin)
   opened = xSemaphoreCreateBinary();
   if (!rings || !line_mic || !line_reference || !opened) return false;
   mclk = mclk_pin;
+  with_microphone = hears;
   stackchan_duplex_init(&duplex, rings, rings + STACKCHAN_DUPLEX_RING_SAMPLES, rings + 2 * STACKCHAN_DUPLEX_RING_SAMPLES, 0);
   if (!stackchan_voice_port_run(open_line)) return false;
   xSemaphoreTake(opened, portMAX_DELAY);
-  return is_open && stackchan_tasks_start_ear(hear);
+  return is_open && (!hears || stackchan_tasks_start_ear(hear));
 }
 
 static stackchan_resampler_t up;

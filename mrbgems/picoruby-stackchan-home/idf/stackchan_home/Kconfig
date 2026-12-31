@@ -17,4 +17,12 @@ menu "StackChan home mode"
         help
             Applies to both modes: static RAM has one place in a firmware.
 
+    config STACKCHAN_HOME_RELEASE_BT
+        bool "Home mode: give the static RAM of Bluetooth to the heap once the gadget is set up"
+        depends on BT_ENABLED && !HOMEHUB_BLE_COMMANDS && !HOMEHUB_BLE_PERSISTENT && !MUSE_ENABLED
+        default n
+        help
+            The SDK uses BLE for its setup only. A setup reset restarts the
+            robot, which has Bluetooth again.
+
 endmenu

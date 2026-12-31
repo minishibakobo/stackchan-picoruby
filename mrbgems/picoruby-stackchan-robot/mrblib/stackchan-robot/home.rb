@@ -23,6 +23,7 @@ module StackChan
         @robot_handle = wiring.handle
         @ticker = wiring.ticker
         @accessory = nil
+        @refused = false
         offer_commands
       end
 
@@ -35,12 +36,12 @@ module StackChan
       end
 
       def tick(now_ms)
-        open_accessory if @accessory.nil? && StackchanHome.online?
+        open_accessory if !@accessory && !@refused && StackchanHome.online?
         @accessory.process if @accessory
         Muse.process
         @ticker.tick(now_ms)
       rescue HomeKit::Error => e
-        @accessory = false
+        @refused = true
         puts "[application] HomeKit: #{e.message}"
       end
 

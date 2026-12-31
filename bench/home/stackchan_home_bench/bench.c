@@ -1,6 +1,6 @@
-/* UART1 asks and answers: "?ram", "?mode", "?code", "home", "phone", "net" and "!{json}" for a session with a TLS server on the host. */
 #include "bench.h"
 
+#include <config_store.h>
 #include <driver/uart.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -14,7 +14,6 @@
 #define STACK 6144
 #define MAX_TASKS 40
 
-/* In PSRAM, so that the bench itself takes little of what it measures. */
 static EXT_RAM_BSS_ATTR char line[LINE_BYTES];
 static EXT_RAM_BSS_ATTR TaskStatus_t tasks[MAX_TASKS];
 
@@ -43,16 +42,27 @@ say_ram(void)
   say("}}\n");
 }
 
+static bool
+set_up(void)
+{
+  return config_set_str("node_id", "gadget-bench") && config_set_str("ssid", "bench") && config_set_str("password", "not-a-real-one")
+      && config_set_token_pair("bench", "bench", 0) && config_mark_setup_complete();
+}
+
 static void
 on_line(void)
 {
   if (strcmp(line, "?ram") == 0) say_ram();
+  else if (strcmp(line, "?low") == 0) bench_say_low();
+  else if (strcmp(line, "tunnel") == 0) bench_tunnel();
   else if (strcmp(line, "?mode") == 0) say("{\"home\":%s}\n", stackchan_home_is_home() ? "true" : "false");
   else if (strcmp(line, "?code") == 0) {
     char code[STACKCHAN_HOME_SETUP_CODE_SIZE] = "";
     stackchan_home_setup_code(code);
     say("{\"code\":\"%s\"}\n", code);
   }
+  else if (strcmp(line, "done") == 0) say("{\"done\":%s}\n", set_up() ? "true" : "false");
+  else if (strcmp(line, "half") == 0) say("{\"done\":%s}\n", config_mark_setup_complete() ? "true" : "false");
   else if (strcmp(line, "home") == 0) stackchan_home_restart_as(true);
   else if (strcmp(line, "phone") == 0) stackchan_home_restart_as(false);
   else if (strcmp(line, "net") == 0) {
