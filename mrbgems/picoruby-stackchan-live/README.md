@@ -46,3 +46,16 @@ The real encoder of esp32-camera makes 2,700 to 5,300 bytes of 160x120 at qualit
 | 40 KB/s | 10, 0.1 s | 9.8, 0.2 s | 7.4, 0.2 s |
 
 The age leaves out the time to take and encode a picture, which the simulation counts as nothing.
+
+What the firmware for QEMU grew by:
+
+| | Bytes |
+|---|---:|
+| Flash | 20,528 |
+| Internal RAM, fixed | 504 |
+| Internal RAM free after boot in QEMU, where BLE is not started | 1,436 less |
+| PSRAM, fixed | 84 |
+| PSRAM, taken at the first `live_start` and kept | about 106,000 |
+
+Of the last, 57,600 are three pictures and sixteen sounds, 38,400 the picture before encoding, 8,192 the task's
+stack and about 2,000 the parts on their way. What NimBLE takes for an open channel is not in the table.
