@@ -211,8 +211,37 @@ module StackchanLogic
   def self.live_slot(kind) = LIVE.slot(kind)
   #: (Integer) -> Integer
   def self.live_number(kind) = LIVE.number(kind)
-  #: (Integer, Integer, Integer) -> bool
-  def self.live_fill(kind, slot, size) = LIVE.fill(kind, slot, size)
+  #: (Integer) -> Integer
+  def self.live_last_number(kind) = LIVE.last_number(kind)
+  #: (Integer) -> Integer
+  def self.live_streams(kind) = LIVE.streams(kind)
+  #: () -> Integer
+  def self.live_picture_stream = LIVE.picture_stream
+  #: () -> Integer
+  def self.live_cut = LIVE.cut
+  #: () -> Integer
+  def self.live_code = LIVE.code
+  #: () -> void
+  def self.live_hear_setup
+    LIVE.hear_setup
+    nil
+  end
+  #: (Integer, bool) -> void
+  def self.live_answer(kind, agreed)
+    LIVE.answer(kind, agreed)
+    nil
+  end
+  #: (Integer) -> bool
+  def self.live_answered(kind) = LIVE.answered?(kind)
+  #: (Integer) -> void
+  def self.live_fail(code)
+    LIVE.fail(code)
+    nil
+  end
+  #: () -> bool
+  def self.live_late = LIVE.late?
+  #: (Integer, Integer, Integer, Integer) -> bool
+  def self.live_fill(kind, slot, from, upto) = LIVE.fill(kind, slot, from, upto)
   #: () -> bool
   def self.live_waiting = LIVE.waiting?
   #: (Integer) -> Integer
@@ -223,6 +252,8 @@ module StackchanLogic
   def self.live_at = LIVE.at
   #: () -> Integer
   def self.live_count = LIVE.count
+  #: () -> bool
+  def self.live_last = LIVE.last?
   #: () -> void
   def self.live_sent
     LIVE.sent

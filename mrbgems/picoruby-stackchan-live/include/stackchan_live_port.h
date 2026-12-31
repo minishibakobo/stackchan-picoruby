@@ -8,10 +8,12 @@
 extern "C" {
 #endif
 bool stackchan_live_port_open(int psm, void (*wake)(void));
+void stackchan_live_port_watch_door(void);
 void stackchan_live_port_close(void);
 int stackchan_live_port_link(void);
-int stackchan_live_port_room(void);
-bool stackchan_live_port_send(int link, uint8_t kind, const uint8_t *bytes, size_t count);
+bool stackchan_live_port_ready(void);
+bool stackchan_live_port_send(int link, const uint8_t *head, size_t head_count, const uint8_t *bytes, size_t count);
+size_t stackchan_live_port_hear(int link, uint8_t *to);
 void *stackchan_live_port_alloc(size_t bytes);
 #ifdef __cplusplus
 }

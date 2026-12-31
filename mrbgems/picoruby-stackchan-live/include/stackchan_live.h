@@ -4,10 +4,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#define STACKCHAN_LIVE_SOUND   1
+#define STACKCHAN_LIVE_PICTURE 2
+
 #define STACKCHAN_LIVE_PSM           0xD1
-#define STACKCHAN_LIVE_PART_BYTES    480
+#define STACKCHAN_LIVE_SDU_BYTES     480
+#define STACKCHAN_LIVE_HEARD_BYTES   128
 #define STACKCHAN_LIVE_PICTURE_BYTES 16368
-#define STACKCHAN_LIVE_SOUND_BYTES   512
+#define STACKCHAN_LIVE_SOUND_BYTES   440
 
 #ifdef __cplusplus
 extern "C" {

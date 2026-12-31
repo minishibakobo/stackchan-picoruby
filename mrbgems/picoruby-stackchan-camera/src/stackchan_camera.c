@@ -3,7 +3,6 @@
 
 #include "multicore_task.h"
 #include "spinel_mrbgem/stackchan_logic.h"
-#include "live_chunk.h"
 #include "stackchan_desk.h"
 #include "stackchan_live.h"
 
@@ -73,16 +72,16 @@ develop(const stackchan_camera_frame_t *frame, int quality)
 static void
 show_live(const uint8_t *yuv, int64_t from)
 {
-  if (!stackchan_live_wants(LIVE_CHUNK_PICTURE)) return;
+  if (!stackchan_live_wants(STACKCHAN_LIVE_PICTURE)) return;
   if (!half) half = stackchan_camera_port_alloc(STACKCHAN_CAMERA_LIVE_BYTES);
-  uint8_t *picture = half ? stackchan_live_take(LIVE_CHUNK_PICTURE) : NULL;
+  uint8_t *picture = half ? stackchan_live_take(STACKCHAN_LIVE_PICTURE) : NULL;
   if (!picture) return;
   for (int row = 0; row < STACKCHAN_CAMERA_LIVE_HEIGHT; row++) {
     STACKCHAN_ASK((void *)(yuv + row * STACKCHAN_CAMERA_WIDTH * 4), camera_halve());
     STACKCHAN_ASK(half + row * STACKCHAN_CAMERA_LIVE_WIDTH * 2, camera_half_line());
   }
   const size_t size = stackchan_camera_port_encode_live(half, stackchan_live_quality(), picture, STACKCHAN_LIVE_PICTURE_BYTES);
-  stackchan_live_give(LIVE_CHUNK_PICTURE, picture, size, (uint32_t)(from / 1000));
+  stackchan_live_give(STACKCHAN_LIVE_PICTURE, picture, size, (uint32_t)(from / 1000));
 }
 
 static void

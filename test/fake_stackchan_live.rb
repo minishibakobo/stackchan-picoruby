@@ -2,6 +2,7 @@ module StackchanLive
   PSM = 0xD1
 
   def self.reset
+    @number = nil
     @calls = []
     @accepts = true
   end
@@ -11,6 +12,12 @@ module StackchanLive
   end
 
   def self.calls = @calls
+
+  def self.number=(number)
+    @number = number
+  end
+
+  def self.number = @number
 
   def self.start(quality)
     @calls << [:start, quality]

@@ -13,7 +13,8 @@ class StackchanLiveShelf
     @kept = kept
     @slots = slots
     @states = Array.new(slots, FREE)
-    @sizes = Array.new(slots, 0)
+    @froms = Array.new(slots, 0)
+    @ends = Array.new(slots, 0)
     @ages = Array.new(slots, 0)
     @age = 0
     @number = 0
@@ -32,9 +33,10 @@ class StackchanLiveShelf
     free
   end
 
-  def fill(slot, size)
+  def fill(slot, from, upto)
     @states[slot] = WAITING
-    @sizes[slot] = size
+    @froms[slot] = from
+    @ends[slot] = upto
     @ages[slot] = @age
     @age = after(@age)
     @number = after(@number)
@@ -52,11 +54,15 @@ class StackchanLiveShelf
     @sending = oldest
     @states[@sending] = SENDING
     @waiting -= 1
-    @at = 0
+    @at = @froms[@sending]
     true
   end
 
-  def left = @sizes[@sending] - @at
+  def left = @ends[@sending] - @at
+
+  def begun? = @sending != NONE && @at != @froms[@sending]
+
+  def last_number = @made == 0 ? NONE : @number == 0 ? TOP : @number - 1
 
   def advance(bytes)
     @at += bytes
@@ -105,15 +111,33 @@ class StackchanLiveShelf
 end
 
 class StackchanLiveLogic
-  SOUND   = 1
-  PICTURE = 2
+  SOUND       = 1
+  PICTURE     = 2
+  HELLO       = 3
+  ASK_PICTURE = 5
+  RESET       = 6
+  END_SOUND   = 7
+  END_PICTURE = 8
+  GOODBYE     = 9
+  HANG_UP     = 10
+
+  GREETINGS = 3
+
+  ASKED  = 0
+  AGREED = 1
+  OVER   = 2
+
+  FIRST_PICTURE_STREAM = 7
+  STREAMS_APART        = 4
+
+  MOST_WAITS = 100
 
   SOUND_SLOTS    = 16
   SOUNDS_KEPT    = 14
   PICTURE_SLOTS  = 3
   PICTURES_KEPT  = 1
 
-  attr_reader :quality, :count
+  attr_reader :quality, :count, :code, :cut
 
   def initialize
     @sounds = StackchanLiveShelf.new(SOUND_SLOTS, SOUNDS_KEPT)
@@ -129,6 +153,8 @@ class StackchanLiveLogic
     @failed = 0
     @stops = 0
     @taken = Array.new(PICTURE + 1, 0)
+    @answers = Array.new(PICTURE + 1, ASKED)
+    meet(false)
   end
 
   def open(quality)
@@ -140,6 +166,8 @@ class StackchanLiveLogic
     return unless @on
     @wipe = true
     @on = false
+    @ending = @link != 0
+    @waits = 0
     @stops = @stops == StackchanLiveShelf::TOP ? 0 : @stops + 1
   end
 
@@ -155,9 +183,28 @@ class StackchanLiveLogic
     @link = link
     @links += 1 if link != 0
     clear
+    meet(link != 0 && !@on)
   end
 
-  def wants?(kind) = @on && @link != 0 && (kind == SOUND || kind == PICTURE)
+  def hear_setup
+    @setup = true
+  end
+
+  def answer(kind, agreed)
+    return if agreed && @answers[kind] != ASKED
+    @answers[kind] = agreed ? AGREED : OVER
+    return if agreed
+    kind == PICTURE ? drop_pictures : @sounds.clear
+  end
+
+  def answered?(kind) = @answers[kind] != ASKED
+
+  def fail(code)
+    @code = code
+    @ending = true
+  end
+
+  def wants?(kind) = @on && !@ending && @link != 0 && (kind == SOUND || kind == PICTURE) && @setup && @answers[kind] == AGREED
 
   def slot(kind)
     return StackchanLiveShelf::NONE unless wants?(kind)
@@ -166,22 +213,25 @@ class StackchanLiveLogic
   end
 
   def number(kind) = shelf(kind).number
+  def last_number(kind) = shelf(kind).last_number
+  def streams(kind) = kind == PICTURE ? @streams : 0
+  def picture_stream = FIRST_PICTURE_STREAM + STREAMS_APART * (@streams - 1)
 
-  def fill(kind, slot, size)
+  def fill(kind, slot, from, upto)
     return false if !wants?(kind) || @taken[kind] != @stops
-    if size == 0
+    if upto == 0
       @failed += 1
       return true
     end
-    shelf(kind).fill(slot, size)
+    shelf(kind).fill(slot, from, upto)
     true
   end
 
-  def waiting? = @sounds.anything? || @pictures.anything?
+  def waiting? = @link != 0 && (@ending || @greeted < GREETINGS || @sounds.anything? || @pictures.anything?)
 
   def turn(room)
-    @turn = @sounds.next? ? SOUND : @pictures.next? ? PICTURE : 0
-    return 0 if @turn == 0
+    @turn = due
+    return @turn if @turn == 0 || @turn > PICTURE
     left = shelf(@turn).left
     @count = room < left ? room : left
     @turn
@@ -189,23 +239,86 @@ class StackchanLiveLogic
 
   def sending = shelf(@turn).sending
   def at = shelf(@turn).at
+  def last? = shelf(@turn).left == @count
 
   def sent
-    shelf(@turn).advance(@count)
-    @bytes = @bytes > 1_000_000_000 ? @count : @bytes + @count
+    @waits = 0
+    case @turn
+    when SOUND, PICTURE
+      shelf(@turn).advance(@count)
+      @bytes = @bytes > 1_000_000_000 ? @count : @bytes + @count
+    when RESET then @cut = 0
+    when END_SOUND then @answers[SOUND] = OVER
+    when END_PICTURE then @answers[PICTURE] = OVER
+    when GOODBYE then @bye = true
+    else @greeted += 1
+    end
+  end
+
+  def late?
+    return false if !@ending || @link == 0
+    @waits += 1
+    @waits > MOST_WAITS
   end
 
   def report
-    "#{@on ? @link == 0 ? 'waiting' : 'sending' : 'off'},links:#{@links},pictures:#{@pictures.made},sent:#{@pictures.sent}," \
+    "#{state},links:#{@links},pictures:#{@pictures.made},sent:#{@pictures.sent}," \
       "dropped:#{@pictures.dropped},failed:#{@failed},sounds:#{@sounds.made},sounds_sent:#{@sounds.sent},sounds_dropped:#{@sounds.dropped},bytes:#{@bytes}"
   end
 
   private
 
+  def meet(ending)
+    @ending = ending
+    @greeted = 0
+    @setup = false
+    @answers[SOUND] = ASKED
+    @answers[PICTURE] = ASKED
+    @streams = 0
+    @cut = 0
+    @code = 0
+    @bye = false
+    @waits = 0
+  end
+
+  def state
+    return "off" unless @on
+    return "waiting" if @link == 0
+    return "ending" if @ending
+    return "asking" if !@setup || @answers[PICTURE] == ASKED
+    @answers[PICTURE] == AGREED ? "sending" : "refused"
+  end
+
+  def due
+    return 0 if @link == 0
+    return HANG_UP if @bye
+    return GOODBYE if @code != 0 || (@ending && @greeted < GREETINGS)
+    return HELLO + @greeted if @greeted < GREETINGS
+    return RESET if @cut != 0
+    return media unless @ending
+    return END_SOUND if @answers[SOUND] == AGREED
+    return END_PICTURE if @answers[PICTURE] == AGREED
+    GOODBYE
+  end
+
+  def media
+    return SOUND if @sounds.next?
+    fresh = @pictures.sending == StackchanLiveShelf::NONE
+    return 0 unless @pictures.next?
+    @streams += 1 if fresh
+    PICTURE
+  end
+
   def shelf(kind) = kind == SOUND ? @sounds : @pictures
+
+  def drop_pictures
+    @cut = picture_stream if @pictures.begun?
+    @streams -= 1 if @pictures.sending != StackchanLiveShelf::NONE && !@pictures.begun?
+    @pictures.clear
+  end
 
   def clear
     @sounds.clear
-    @pictures.clear
+    drop_pictures
   end
 end

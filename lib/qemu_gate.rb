@@ -122,8 +122,9 @@ module QemuGate
     sections << <<~RUBY
       raise "a picture that stays the same moves" unless StackchanAot.motion("\\x40" * 1200, "\\x40" * 1200, 8) == 0
       puts "camera \#{StackchanCamera.report}"
-      chunks = LiveChunk::Reader.new(8).feed(LiveChunk.pack(LiveChunk::PICTURE, 0x7FFFFFFF, 1, "picture"))
-      raise "a chunk came back as \#{chunks}" unless chunks == [[LiveChunk::PICTURE, 0x7FFFFFFF, 1, "picture"]]
+      packet = SduStreams.stream(7, MOQT.subgroup(2, 0x7FFFFFFF, 1, "picture"), true)
+      objects = MOQT::Subgroup.new(64).feed(SduStreams.unpack(packet)[2])
+      raise "an object came back as \#{objects}" unless objects == [[2, 0x7FFFFFFF, 0, 1, 0, "picture"]]
       puts "live \#{StackchanLive.report}"
       raise "the microphone did not open" unless StackchanEar.open(0) && StackchanEar.start
       puts "ear \#{StackchanEar.report}"

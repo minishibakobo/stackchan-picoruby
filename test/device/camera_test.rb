@@ -336,6 +336,34 @@ class CameraTest < Picotest::Test
     assert_equal [], StackchanLive.calls
   end
 
+  def subtitles = @display.calls.select { |name, _| name == :draw_text }.map { |_, args| args[2] }
+
+  def test_the_number_to_enter_is_on_the_screen_until_it_is_answered_and_nowhere_else
+    @remote.live_start
+    ticks(200)
+    assert_equal [], subtitles
+    StackchanLive.number = 1234
+    ticks(100)
+    assert_equal ["PIN 001234"], subtitles
+    ticks(1100)
+    assert_equal ["PIN 001234"] * 2, subtitles
+    assert_equal false, @remote.live.join.include?("1234")
+    StackchanLive.number = nil
+    ticks(2000)
+    assert_equal ["PIN 001234", "PIN 001234", ""], subtitles
+  end
+
+  def test_the_number_leaves_the_screen_when_the_camera_is_stopped
+    @remote.live_start
+    StackchanLive.number = 999_999
+    ticks(100)
+    @remote.live_stop
+    StackchanLive.number = nil
+    StackchanCamera.state = :off
+    ticks(100)
+    assert_equal ["PIN 999999", ""], subtitles
+  end
+
   def test_live_that_cannot_start_leaves_the_camera_off
     [0, 101, "40"].each { |quality| assert_equal false, @remote.live_start(30, quality) }
     assert_equal false, @remote.live_start(0)

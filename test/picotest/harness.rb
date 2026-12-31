@@ -89,11 +89,13 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
     cruby: lambda {},
     load_files: lambda { [*DRB_MRBLIB, *DRB_BLE_MRBLIB] },
   }
-  SUITES["live-chunk"] = {
-    dir: File.join(REPO_ROOT, "mrbgems", "picoruby-live-chunk", "test"),
-    cruby: lambda {},
-    load_files: lambda { [] },
-  }
+  %w[moqt sdu-streams].each do |gem|
+    SUITES[gem] = {
+      dir: File.join(REPO_ROOT, "mrbgems", "picoruby-#{gem}", "test"),
+      cruby: lambda {},
+      load_files: lambda { [] },
+    }
+  end
   DEVICE_GEMS.each do |gem|
     mrblib = Dir[File.join(gem, "mrblib", "*.rb")].sort
     SUITES[File.basename(gem).sub("picoruby-", "")] = {

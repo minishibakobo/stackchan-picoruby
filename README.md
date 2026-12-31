@@ -105,9 +105,11 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      stream, the echo canceller), picoruby-stackchan-camera
                      (the camera task) and picoruby-stackchan-board (the task
                      stack left, letting the BLE central go), the four part
-                     of the firmware, picoruby-live-chunk (sound and pictures as
-                     chunks of a stream) and picoruby-stackchan-live (the camera
-                     over an L2CAP channel; an experiment no robot has run),
+                     of the firmware, picoruby-moqt (a small part of MOQT as
+                     bytes), picoruby-sdu-streams (streams and datagrams over
+                     one channel of packets) and picoruby-stackchan-live (the
+                     camera over an L2CAP channel; an experiment no robot has
+                     run),
                      picoruby-stackchan-feeling (a small model that picks a face
                      for a sentence, in the iPhone app's VM),
                      picoruby-drb-ble (dRuby over BLE),

@@ -21,6 +21,7 @@ MRuby::Build.new("host-picotest") do |conf|
   conf.gem core: 'picoruby-bin-picoruby'
   conf.gem core: 'picoruby-picotest'
   conf.gem gemdir: File.expand_path('../mrbgems/picoruby-stackchan-feeling', __dir__)
-  conf.gem gemdir: File.expand_path('../mrbgems/picoruby-live-chunk', __dir__)
+  conf.gem gemdir: File.expand_path('../mrbgems/picoruby-moqt', __dir__)
+  conf.gem gemdir: File.expand_path('../mrbgems/picoruby-sdu-streams', __dir__)
 
 end

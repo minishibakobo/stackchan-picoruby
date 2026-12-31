@@ -325,7 +325,7 @@ features:
     not_by_person: [photo, follow]
     files:
       - mrbgems/picoruby-stackchan-camera/**/*
-      - mrbgems/picoruby-{stackchan-live,live-chunk}/**/*
+      - mrbgems/picoruby-{stackchan-live,moqt,sdu-streams}/**/*
       - mrbgems/picoruby-stackchan_logic/kernel/live.rb
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/camera.rb
       - mrbgems/picoruby-stackchan_logic/kernel/camera.rb

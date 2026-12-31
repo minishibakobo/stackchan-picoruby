@@ -32,7 +32,8 @@ signature_paths:
   - mrbgems/picoruby-stackchan-controller/sig
   - mrbgems/picoruby-stackchan-feeling/sig
   - mrbgems/picoruby-stackchan_logic/sig
-  - mrbgems/picoruby-live-chunk/sig
+  - mrbgems/picoruby-moqt/sig
+  - mrbgems/picoruby-sdu-streams/sig
 
   - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-ble/sig
   - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-gpio/sig

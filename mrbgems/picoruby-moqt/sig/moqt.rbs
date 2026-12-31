@@ -1,0 +1,32 @@
+module MOQT
+  SETUP: Integer
+  PUBLISH: Integer
+  PUBLISH_DONE: Integer
+  REQUEST_OK: Integer
+  REQUEST_ERROR: Integer
+  ASCENDING: Integer
+  DESCENDING: Integer
+
+  class Error < StandardError
+  end
+
+  def self.setup: (String implementation) -> String
+  def self.publish: (Integer request, Array[String] space, String name, Integer track, Integer timescale, Integer priority, Integer order, ?Integer largest_group) -> String
+  def self.publish_done: (Integer status, Integer streams, String reason) -> String
+  def self.request_ok: () -> String
+  def self.request_error: (Integer code, Integer retry_interval, String reason) -> String
+  def self.datagram: (Integer track, Integer group, Integer timestamp, String body) -> String
+  def self.subgroup: (Integer track, Integer group, Integer timestamp, String body) -> String
+  def self.read_datagram: (String bytes) -> [Integer, Integer, Integer, Integer?, Integer, String]
+
+  class Control
+    def initialize: (?Integer longest) -> void
+    def feed: (String bytes) -> Array[Array[untyped]]
+  end
+
+  class Subgroup
+    def initialize: (?Integer longest) -> void
+    def feed: (String bytes) -> Array[[Integer, Integer, Integer, Integer?, Integer, String]]
+    def finish: () -> nil
+  end
+end

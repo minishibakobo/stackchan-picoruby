@@ -17,6 +17,13 @@ live_stop(mrb_state *mrb, mrb_value self)
 }
 
 static mrb_value
+live_number(mrb_state *mrb, mrb_value self)
+{
+  const int number = live_door_number();
+  return number == LIVE_DOOR_NO_NUMBER ? mrb_nil_value() : mrb_int_value(mrb, number);
+}
+
+static mrb_value
 live_report(mrb_state *mrb, mrb_value self)
 {
   return mrb_str_new_cstr(mrb, stackchan_live_report());
@@ -29,6 +36,7 @@ mrb_picoruby_stackchan_live_gem_init(mrb_state *mrb)
   mrb_define_const(mrb, m, "PSM", mrb_fixnum_value(STACKCHAN_LIVE_PSM));
   mrb_define_module_function(mrb, m, "start", live_start, MRB_ARGS_REQ(1));
   mrb_define_module_function(mrb, m, "stop", live_stop, MRB_ARGS_NONE());
+  mrb_define_module_function(mrb, m, "number", live_number, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, m, "report", live_report, MRB_ARGS_NONE());
 }
 

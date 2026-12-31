@@ -18,6 +18,7 @@ module StackChan
       HEAD_SETTLE_MS  = 800
       LIVE_MS         = 100
       LIVE_QUALITY    = 40
+      NUMBER_MS       = 1000
 
       def initialize(i2c, badge:, dispatcher:, handlers: [])
         @i2c        = i2c
@@ -32,6 +33,8 @@ module StackChan
         @quality    = nil
         @seen       = nil
         @live       = false
+        @number     = nil
+        @number_at  = 0
         @look_at    = 0
         @head_moves = 0
       end
@@ -101,6 +104,7 @@ module StackChan
       end
 
       def tick(now_ms)
+        show_number(now_ms) if @live || @number
         return unless @running
         state = StackchanCamera.state
         if @stopping
@@ -116,6 +120,14 @@ module StackChan
       end
 
       private
+
+      def show_number(now_ms)
+        number = StackchanLive.number
+        return if number == @number && (number.nil? || now_ms < @number_at)
+        @number = number
+        @number_at = now_ms + NUMBER_MS
+        @dispatcher.draw_subtitle(number ? "PIN #{(1_000_000 + number).to_s[1, 6]}" : "")
+      end
 
       def power_on
         port1(SENSOR_IN_RESET)

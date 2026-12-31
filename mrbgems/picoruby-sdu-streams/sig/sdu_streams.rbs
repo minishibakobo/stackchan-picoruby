@@ -1,0 +1,15 @@
+module SduStreams
+  DATAGRAM: Integer
+  STREAM: Integer
+  LAST: Integer
+  RESET: Integer
+  STOP: Integer
+  CLOSE: Integer
+
+  def self.datagram: (String bytes) -> String
+  def self.stream: (Integer stream, String bytes, ?bool last) -> String
+  def self.reset: (Integer stream, Integer code) -> String
+  def self.stop: (Integer stream, Integer code) -> String
+  def self.close: (Integer code) -> String
+  def self.unpack: (String packet) -> [Integer, Integer, (String | Integer)]?
+end
