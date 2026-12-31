@@ -41,7 +41,7 @@ module Board
     raise "#{candidates.size} candidate boards, want 1" unless candidates.size == 1
     port = candidates.first
     raise "#{port} is in use" if in_use?(port)
-    output, ok = esptool(port, "flash_id")
+    output, ok = esptool(port, "--after", "no_reset", "flash_id")
     raise "esptool could not read #{port}" unless ok
     wrong = misfits(output)
     raise "#{port} is not the DualKey: #{wrong.join(", ")}" unless wrong.empty?
