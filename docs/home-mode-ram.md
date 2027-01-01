@@ -2,9 +2,11 @@
 
 1つのfirmwareに「iPhoneモード」(今のBLE)と「家モード」(Wi-FiでHomeKitとMuse)を入れ、内蔵RAMに収まるかを測った。robotとMacは使っていない。
 
+> この文書の値は、声がmio-hyo、読みがpicoruby-yomiに替わる前に測った。替わった後の値は`docs/home-mode-voice.md`にあり、flashは約4.5 MB、内蔵RAMの最小の空きは約23 KB増えた。
+
 ## 見立て
 
-**QEMUの測定では収まる。** 家モードの最小の空きは83,896 byteで、acceptanceの下限40,000 byteより約44 KB多い。組み込んだ直後は、MuseへのTLS接続が内蔵RAMの不足で失敗していた。
+**QEMUの測定では収まる。** 家モードの最小の空きは83,896 byteで、測った時のacceptanceの下限40,000 byteより約44 KB多い。今の検査の定義(`check/definition.yml`)では、この値は参考で、合否を決めない。組み込んだ直後は、MuseへのTLS接続が内蔵RAMの不足で失敗していた。
 
 QEMUで動かないもの(Wi-Fiの電波、BLE、実物の画面)を加えても、見積もりでは下限を守れる。ただし確かめるにはrobotが要る。
 
@@ -19,7 +21,7 @@ QEMUで動かないもの(Wi-Fiの電波、BLE、実物の画面)を加えても
 
 ## 減った量
 
-単位はbyte。「最小」は`heap_caps_get_minimum_free_size()`で、acceptanceの`internal_least`と同じ物。TLS接続1本とHomeKit接続4本を保ったまま測った。各行は、上の行に1つだけ足した値。
+単位はbyte。「最小」は`heap_caps_get_minimum_free_size()`で、検査の`internal_least`と同じ物。TLS接続1本とHomeKit接続4本を保ったまま測った。各行は、上の行に1つだけ足した値。
 
 | | 変更 | 空き 前→後 | 最小 前→後 | PSRAMの増分 | 失うもの | 採否 |
 |---|---|---|---|---|---|---|
@@ -88,7 +90,7 @@ Muse SDKは、設定の時と解除の時に、自分の知らないdata領域�
 - USB console向けの設定でのbuildと、robotへの書き込み。`HOME_MODE=1`の書き込みは、確かめるまで止めてある。
 - PSRAMに置いた物の速さ。とくにiPhoneモードのBLE。
 - p2の後、1 KBを超えるmallocをDMAに渡すdriverが無いこと。Wi-Fiは手当てしたが、ほかは実機で見るしかない。
-- flashの空きは約4%(9 MBの区画に対して9,047,328 byte)。機能を足すと先にここが詰まる。
+- flashの空きは、測った時は約4%だった。今は51%ある。
 
 ### 計測の仕掛け(`bench/home/`)
 
