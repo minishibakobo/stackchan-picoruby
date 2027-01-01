@@ -32,7 +32,6 @@ module DeviceCheck
     LONG_TEXT = "ぼくはスタックチャンだよ。いまから、すこし長いお話をするね。とちゅうで話しかけてくれたら、ちゃんと止まって聞くからね。"
     CORNERS = { "左上" => [0..60, 0..60], "右上" => [259..319, 0..60],
                 "右下" => [259..319, 179..239], "左下" => [0..60, 179..239] }.freeze
-    TAP_FORGOTTEN_S = 5
     SHOW_S = 2
     WATCH_S = 60
     LINK_TRIES = 3
@@ -72,7 +71,7 @@ module DeviceCheck
     def boot_log = File.join(@root, "build", "check", "boot.log")
     def darwin_dir = File.join(@root, "vendor", "R2P2-darwin")
     def darwin_picoruby = File.join(darwin_dir, "vendor", "picoruby")
-    def darwin_repos_dir = File.join(darwin_dir, "build", "repos", "host")
+    def darwin_repos_dir = File.join(@root, "vendor")
 
     def deploy_plan
       [["pin trees", -> { pin_trees }],
@@ -99,15 +98,13 @@ module DeviceCheck
         "face" => -> { faces },
         "led" => -> { cli!("led", "both", "green", "solid") },
         "screen" => -> { screen },
-        "camera" => -> { camera },
+        "camera" => -> { two_photos },
         "watch" => -> { watch },
         "silence" => -> { silence },
         "timings" => -> { measure },
-        "chat" => -> { chat },
         "release and reconnect" => -> { release_and_reconnect },
         "tell" => -> { tell_and_time },
         "play" => -> { play },
-        "look" => -> { look },
         "microphone" => -> { microphone },
         "probe cut short" => -> { probe_cut_short },
         "voice over the microphone" => -> { voice_over_microphone },
@@ -128,7 +125,7 @@ module DeviceCheck
     def human_plan
       { "servo" => -> { show_servo },
         "voice" => -> { tell; counts("voice").to_s },
-        "talk" => -> { cli!("face", "neutral"); by_hand("始めて良い。会話が終わって静かになったら"); "last_action=#{status['last_action']}" },
+        "talk" => -> { on_the_app },
         "power_on" => -> { by_hand("電源を入れ直して顔が出たら", linked: false); linked? ? "つながった" : raise(Stop, "robotにつながらない") },
         "faces" => -> { show(FACES.map { |face| ["face", face] }) },
         "led" => -> { show([%w[led left red solid], %w[led right blue solid], %w[led both green blink], %w[led both green off]]) },
@@ -139,7 +136,7 @@ module DeviceCheck
         "follow" => -> { follow },
         "head" => -> { by_hand("始めて良い。3か所なでて、声が終わったら", linked: false); "人が見る" },
         "corners" => -> { corners },
-        "old_tap" => -> { old_tap },
+        "old_tap" => -> { on_the_app },
         "iphone_talk" => -> { on_the_app },
         "iphone_camera" => -> { on_the_app },
         "iphone_face" => -> { on_the_app },
@@ -383,15 +380,6 @@ module DeviceCheck
         @ops.notice("#{name}: #{said}")
         "#{name}=#{said}"
       end.join(" ")
-    end
-
-    def old_tap
-      let_go!
-      by_hand("画面を1回タップしたら", linked: false)
-      @ops.sleep(TAP_FORGOTTEN_S)
-      cli!("face", "joy")
-      @ops.sleep(SHOW_S)
-      "microphone=#{counts('hear')['state']}"
     end
 
     def on_the_app
@@ -711,15 +699,6 @@ module DeviceCheck
       @ops.cli(@root, "watch", "off")
     end
 
-    def chat
-      _, out, _, code = @ops.cli(@root, "chat", "こんにちは", "--no-speak")
-      reply = out.to_s[/^reply=(.*)$/, 1].to_s.strip
-      if code != 0 || reply.empty? || reply == "(none)" || reply.start_with?("stub返答:")
-        raise Stop, "chat exit #{code}; want a reply from the real model:\n#{out}"
-      end
-      "reply=#{reply}"
-    end
-
     def voice_over_microphone
       with_ear do
         before = counts("hear")
@@ -867,19 +846,12 @@ module DeviceCheck
       "nothing heard in a quiet room"
     end
 
-    def look
+    def two_photos
       connects = status["connects"]
-      replies = ["look first", "look again"].map do |name|
-        ok, out, seconds = @ops.cli(@root, "look")
-        raise Stop, "#{name}: stackchan look failed:\n#{out}" unless ok
-        reply = out[/^reply=(.*)$/, 1].to_s.strip
-        raise Stop, "#{name} has no reply: #{reply.inspect}" if reply.empty? || reply == "(none)"
-        (@report["auto"]["timings"][name] ||= []) << seconds
-        reply
-      end
+      said = Array.new(2) { camera }
       after = status["connects"]
       raise Stop, "the link was lost while the photos were read: connects #{connects} -> #{after}" unless connects == after
-      "reply=#{replies.first}"
+      said.join("; ")
     end
 
     def camera
@@ -918,7 +890,7 @@ module DeviceCheck
       @rounds.times { (t["servo"] ||= []) << timed!("servo", "--yaw-left", "30", "--pitch-up", "10", "--time", "300") }
       @rounds.times { |i| (t["face"] ||= []) << timed!("face", FACES[i % FACES.size]) }
       @rounds.times { (t["led"] ||= []) << timed!("led", "both", "red", "solid") }
-      @rounds.times { (t["text"] ||= []) << timed!("remote", "text", SUBTITLE) }
+      @rounds.times { (t["text"] ||= []) << timed!("remote", "command", "text=#{SUBTITLE}") }
       "#{t.size} series"
     end
 

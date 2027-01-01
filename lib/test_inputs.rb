@@ -54,6 +54,7 @@ class TestInputs
     "host qemu_gate_test.rb" => ["lib/qemu_gate.rb", "build_config/qemu_console.sdkconfig", ROBOT_APP, "mrbgems/**/mrbgem.rake", DEVICE_GEMS],
     "host r2p2_ref_test.rb" => %w[check/lock.yml],
     "host rakefile_qemu_vm_test.rb" => ["tools/*.rb", "check/{sheet.rb,definition.yml}", *DEVICE_TOOLS, DEVICE_GEMS],
+    "host robot_mcp_test.rb" => ["lib/robot_mcp.rb", "tools/pc.rb", *MAC],
     "host spoken_test.rb" => ["test-host/fixtures/spoken.c", SOUND],
     "host stackchan_wrapper_test.rb" => %w[pc/stackchan-pico/bin/stackchan],
     "host stream_test.rb" => [*LOGIC, "test-host/fixtures/stream_player.c", SOUND, CONTROLLER],
@@ -62,7 +63,6 @@ class TestInputs
     "device face_golden_test.rb" => %w[spec/golden/*],
     "pc ios_app_test.rb" => %w[apps/ios/app.rb],
     "pc watchos_app_test.rb" => %w[apps/watchos/app.rb],
-    "mac mac_mind_test.rb" => %w[pc/stackchan-pico/app/boot_see.rb],
   }.freeze
   STARTS = "/the-check-starts-here"
   FLAGS = File::FNM_PATHNAME | File::FNM_DOTMATCH | File::FNM_EXTGLOB

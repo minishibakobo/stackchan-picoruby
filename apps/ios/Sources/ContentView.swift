@@ -142,6 +142,10 @@ struct ContentView: View {
         VMExecutor.shared.start(bootSource: src) { result in
             DispatchQueue.main.async {
                 self.output = result
+                Recogniser.shared.start { line in
+                    self.record(line)
+                    self.output = line
+                }
                 VMExecutor.shared.callNow("actions", "list") { listing in
                     self.actions = AppAction.parse(listing)
                 }
@@ -226,25 +230,7 @@ struct ContentView: View {
         VMExecutor.shared.call(method, arg) { result in
             self.record("done \(method) \(result.split(separator: "\n").joined(separator: " | "))")
             self.output = result.isEmpty ? "(no output)" : result
-            Task {
-                await self.answerWhatWasHeard(result)
-                _ = self.inFlight.remove(method)
-            }
-        }
-    }
-
-    private func answerWhatWasHeard(_ result: String) async {
-        guard let line = result.split(separator: "\n").first(where: { $0.hasPrefix("heard=") }) else { return }
-        let sound = URL(fileURLWithPath: String(line.dropFirst("heard=".count)))
-        defer { try? FileManager.default.removeItem(at: sound) }
-        do {
-            let words = try await Transcriber.text(of: sound)
-            record("heard \(words)")
-            text = words
-            if words.isEmpty { output = "no words in what was said" } else { send("chat", words) }
-        } catch {
-            output = "error: \(error.localizedDescription)"
-            record(output)
+            _ = self.inFlight.remove(method)
         }
     }
 

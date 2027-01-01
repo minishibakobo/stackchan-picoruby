@@ -21,41 +21,37 @@ module StackChan
       SAY_FIELD = "相手への返事。日本語で1〜2文"
       FACES     = %w[neutral smile joy surprised sad angry]
 
+      SIGHT_TEXT_LIMIT = 80
+
       CORRECT_INSTRUCTIONS = "あなたはカメラの文字認識（OCR）の読み取り結果を直す係です。" \
                              "読み間違いや欠けた文字を推測して自然な日本語に直し、直した文だけを1行で返してください。" \
                              "説明や前置き、かぎかっこは付けないでください。"
 
-      def initialize(timeout_ms: 60_000, correct_timeout_ms: 5_000, session: nil, body: false)
+      def initialize(timeout_ms: 60_000, correct_timeout_ms: 5_000, session: nil, body: false, dictation: nil)
         @timeout_ms         = timeout_ms
         @correct_timeout_ms = correct_timeout_ms
         @session            = session
         @body               = body
         @last_choice        = nil
         @feeling            = nil
+        @dictation          = dictation
       end
 
       attr_reader :last_choice
+
+      def transcribe(blocks)
+        @dictation.words(blocks)
+      end
 
       def feel_with(feeling)
         @feeling = feeling
         @session = nil
       end
 
-      SIGHT_TEXT_LIMIT = 80
-
-      def self.sight(path)
-        faces = Vision.detect_faces(path).size
-        text = Vision.recognize_text(path).split("\n").join(" ")
-        parts = []
-        parts << "人の顔が#{faces}つ見える" if faces > 0
-        parts << "「#{text[0, SIGHT_TEXT_LIMIT]}」という文字が見える" unless text.empty?
-        parts.empty? ? nil : parts.join("。")
-      end
-
       def see(jpeg)
         path = "#{ENV['TMPDIR'] || '/tmp'}/stackchan-sight-#{Machine.board_millis}.jpg"
         File.open(path, "wb") { |f| f.write(jpeg) }
-        Mind.sight(path)
+        sight(path)
       rescue Vision::Error, ArgumentError => e
         $stderr.write("[mind] see error: #{e.class}: #{e.message}\n")
         nil
@@ -87,6 +83,15 @@ module StackChan
       end
 
       private
+
+      def sight(path)
+        faces = Vision.detect_faces(path).size
+        text = Vision.recognize_text(path).split("\n").join(" ")
+        parts = []
+        parts << "人の顔が#{faces}つ見える" if faces > 0
+        parts << "「#{text[0, SIGHT_TEXT_LIMIT]}」という文字が見える" unless text.empty?
+        parts.empty? ? nil : parts.join("。")
+      end
 
       def felt(say, feeling)
         return nil if say.nil? || say.empty?

@@ -328,9 +328,14 @@ namespace :pc do
        File.expand_path("apps/ios/Sources/Transcriber.swift", __dir__)
   end
 
-  desc "(re)start the daemon under launchd. STUB=1 / BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_LOGDIR= / NS="
+  desc "(re)start the daemon under launchd. BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_LOGDIR= / NS="
   task :up do
     tool "pc", "pc:up"
+  end
+
+  desc "MCP server over stdio for the running daemon: drive the robot, read its state, measurements and log (.mcp.json starts it)"
+  task :mcp do
+    exec(*tool_argv("pc", "pc:mcp"))
   end
 
   desc "stop the daemon and remove its launchd definition"

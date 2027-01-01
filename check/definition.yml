@@ -53,15 +53,13 @@ auto:
   "face": {group: quiet, checks: "6つの表情の命令に答える"}
   "led": {group: quiet, checks: "LEDの命令に答える"}
   "screen": {group: quiet, checks: "画面のタッチを読めていて、読み損ねが無い"}
-  "camera": {group: quiet, checks: "写真が最後まで揃ったJPEGで届く"}
+  "camera": {group: quiet, checks: "続けて撮った2枚の写真が、最後まで揃ったJPEGで届く。その間、接続が切れない"}
   "watch": {group: quiet, needs: ["camera"], checks: "動きを見るカメラが動き続け、止めると止まる"}
   "silence": {group: quiet, checks: "静かな部屋で、何も聞き取らない"}
   "timings": {group: quiet, needs: ["servo detail"], checks: "命令の往復時間を記録する"}
-  "chat": {group: quiet, checks: "本物のAIの返事が返る（声は出さない）"}
   "release and reconnect": {group: quiet, checks: "使わない時にrobotがMacを放し、次の命令で1回でつながる"}
   "tell": {group: sound, checks: "robotが文を最後まで話す"}
   "play": {group: sound, checks: "送った曲が遅れず最後まで鳴る"}
-  "look": {group: sound, needs: ["camera", "tell"], checks: "写真を2回撮って話す間、接続が切れない"}
   "microphone": {group: sound, noise: true, checks: "robotが自分の鳴らした雑音を自分のマイクで聞く"}
   "probe cut short": {group: sound, noise: true, needs: ["microphone"], checks: "雑音の途中でマイクを閉じても壊れない"}
   "voice over the microphone": {group: sound, needs: ["tell"], checks: "マイクを開けたまま3回話し、自分の声を人の声と間違えない"}
@@ -87,7 +85,8 @@ human:
     good: 1文が最後まで途切れず、割れずに聞こえる。口が声に合わせて動き、字幕が欠けない。
     sound: 声が1回
   talk:
-    do: 画面を1回タップし、右上に青い丸が出たら「今日はいい天気ですね」と話しかける。返事を聞いたら黙る。
+    prepare: bin/picorake ios:device:all
+    do: iPhoneのappでConnectを押す。robotの画面を1回タップし、右上に青い丸が出たら「今日はいい天気ですね」と話しかける。返事を聞いたら黙る。
     good: タップで顔とLEDが変わり、話しかけた事に合う返事を声でする。
     sound: 返事の声が1回
   power_on:
@@ -127,12 +126,13 @@ human:
     good: なでるたびに顔とLEDが変わり、喜んで話す。
     sound: 声が3回
   corners:
-    do: 端末が言う順に、画面の四隅を1回ずつ押す。押すたびにEnterを押す。話しかけない。
+    do: 端末が言う順に、画面の四隅を1回ずつ押す。押すたびにEnterを押す。
     good: 四隅とも、端末に「合っている」と出る。
     sound: 鳴らない
   old_tap:
-    do: 端末が言ったら画面を1回タップしてEnterを押し、画面を見る。話しかけない。
-    good: 後から会話が始まらない（画面の右上に青い丸が出ない）。
+    prepare: bin/picorake ios:device:all
+    do: iPhoneのappを閉じたまま、robotの画面を1回タップする。10まで数えてからappを開いてConnectを押し、画面を見る。話しかけない。
+    good: 会話が始まらない（画面の右上に青い丸が出ない）。
     sound: 鳴らない
   iphone_talk:
     do: iPhoneのappでConnectを押し、文を書いてSpeak、Chat、Listenの順に押す。Listenでは話しかける。
@@ -152,7 +152,7 @@ human:
     sound: 曲が1回
   watch_app:
     prepare: bin/picorake watchos:device:all
-    do: Apple Watchのappを開き、自動モードを始めて、しばらく見てから止める。
+    do: Apple Watchのappを開き、「デモをはじめる」を押してしばらく見る。音量−を1回押し、「デモをとめる」を押す。
     good: 顔、LED、首が順に動き、止めると止まる。
     sound: 鳴らない
 
@@ -278,10 +278,11 @@ features:
       - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/{hearing,adpcm}.rb
       - mrbgems/picoruby-stackchan-controller/sig/{hearing,adpcm}.rbs
       - pc/transcribe/**/*
+      - apps/ios/Sources/Transcriber.swift
   camera:
     name: カメラ
     near: [link]
-    auto: ["camera", "watch", "look"]
+    auto: ["camera", "watch"]
     human: [photo, follow]
     files:
       - mrbgems/picoruby-stackchan-camera/**/*
@@ -308,17 +309,17 @@ features:
   talk:
     name: AIとの会話
     near: [ear, voice]
-    auto: ["chat", "look", "silence"]
+    auto: ["silence", "iPhone look"]
     human: [talk]
     files:
       - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/mind.rb
       - mrbgems/picoruby-stackchan-controller/sig/mind.rbs
-      - pc/stackchan-pico/app/{mac_mind,boot_see}.rb
+      - apps/ios/Sources/{Recogniser,Transcriber}.swift
       - lock/darwin/repos/**/*
   mac:
     name: Macの常駐と命令
     near: [link, servo, voice]
-    auto: ["pc:up", "torque on", "servo detail", "face", "led", "tell", "play", "chat", "camera", "watch", "release and reconnect"]
+    auto: ["pc:up", "torque on", "servo detail", "face", "led", "tell", "play", "camera", "watch", "silence", "release and reconnect"]
     human: []
     files:
       - apps/mac/app.rb
@@ -326,7 +327,7 @@ features:
       - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb
       - mrbgems/picoruby-stackchan-controller/sig/cli.rbs
       - build_config/darwin-stackchan-pc.rb
-      - lib/{pc_lifecycle,launch_agent}.rb
+      - lib/{pc_lifecycle,launch_agent,robot_mcp}.rb
       - tools/pc.rb
   iphone:
     name: iPhoneのapp
@@ -357,6 +358,13 @@ features:
 
 # いくつかの機能が一緒に使う物。変わったら、featuresに並ぶ機能の全部を「変えた機能」とする。
 shared:
+  - features: [talk, mac, iphone]
+    files:
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/dictation.rb
+      - mrbgems/picoruby-stackchan-controller/sig/dictation.rbs
+  - features: [stream, mac]
+    files:
+      - pc/stackchan-pico/app/mac_sound.rb
   - features: [boot, link, servo, face, led, voice, stream, ear, camera, head_touch, tap]
     files:
       - apps/robot/app.rb

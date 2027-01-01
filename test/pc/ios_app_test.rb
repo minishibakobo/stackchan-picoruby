@@ -1,4 +1,19 @@
 class IosAppTest < Picotest::Test
+  class Recogniser
+    def initialize(dir, words)
+      @seen = seen = []
+      Task.new(name: "swift") do
+        until (sound = Dir.children(dir).find { |name| name.start_with?("heard-") && name.end_with?(".wav") })
+          Task.pass
+        end
+        seen << File.open("#{dir}/#{sound}", "rb") { |f| f.read }.bytesize
+        File.open("#{dir}/#{sound.sub('.wav', '.txt')}", "w") { |f| f.write(words) }
+      end
+    end
+
+    attr_reader :seen
+  end
+
   PATH = "#{ENV['TMPDIR']}/_ios_app_test_app.rb"
   DETAIL = "<YR_actual:0,PU_actual:0>"
 
@@ -280,13 +295,36 @@ class IosAppTest < Picotest::Test
     assert_equal 10_000, IosApp.hold_ms
   end
 
-  def test_listen_leaves_what_was_said_in_a_file_for_the_recogniser
+  def someone_speaks
     @radio.ear.hears(([0, 0, 0, 1].pack("C4") + "\0" * 128) * 20 + ([0, 0, 0, 0].pack("C4") + "\0" * 128) * 22)
-    out = @daemon.act(:listen, "")[:out]
-    assert_true out.start_with?("heard=/")
-    path = out.byteslice(6, out.bytesize)
-    assert_equal 44 + 42 * 512, File.open(path, "rb") { |f| f.read }.bytesize
-    File.delete(path)
+  end
+
+  def test_listen_hands_the_sound_to_the_recogniser_and_answers_its_words
+    FoundationModel::Session.choice = { "say" => "やっほー", "face" => "smile" }
+    someone_speaks
+    recogniser = Recogniser.new(ENV["TMPDIR"], "元気？")
+    assert_equal ["heard=元気？", "reply=やっほー"], @daemon.act(:listen, "")[:out]
+    assert_equal [44 + 42 * 512], recogniser.seen
+    assert_equal ["やっほー"], StackchanVoice.said
+  end
+
+  def test_a_tap_starts_a_conversation_but_not_while_a_mode_runs
+    FoundationModel::Session.choice = { "say" => "やっほー", "face" => "smile" }
+    IosApp.tap_handlers[0].call(@daemon.session, 160, 100)
+    someone_speaks
+    Recogniser.new(ENV["TMPDIR"], "元気？")
+    settle
+    assert_equal ["やっほー"], StackchanVoice.said
+    assert_equal "talk", @daemon.session.state[:last_action]
+    @daemon.act("auto_start", "")
+    @daemon.session.state[:last_action] = nil
+    IosApp.tap_handlers[0].call(@daemon.session, 160, 100)
+    settle
+    assert_nil @daemon.session.state[:last_action]
+  end
+
+  def test_talk_ends_when_nobody_speaks
+    assert_equal "OK talk=0", @daemon.act(:talk, "")[:out]
   end
 
   def test_listen_without_a_word_says_so
@@ -300,7 +338,7 @@ assert_equal ["connect\tconnect", "status\tstatus", "neutral\tneutral", "smile\t
               "led_green\tLED green", "led_blue\tLED blue", "led_yellow\tLED yellow", "led_cyan\tLED cyan",
               "led_magenta\tLED magenta", "led_white\tLED white", "led_off\tLED off", "left\tLeft",
               "center\tCenter", "right\tRight", "up\tUp", "subtitle\tSubtitle", "selftest\tSelftest",
-              "amp_volume_down\tAmp volume −", "amp_volume_up\tAmp volume +", "play\tPlay", "stop\tStop", "tell\tSpeak", "chat\tChat", "look\tLook", "feeling\tFeeling", "watch\tWatch", "listen\tListen", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
+              "amp_volume_down\tAmp volume −", "amp_volume_up\tAmp volume +", "play\tPlay", "stop\tStop", "tell\tSpeak", "chat\tChat", "look\tLook", "feeling\tFeeling", "watch\tWatch", "listen\tListen", "talk\tTalk", "auto_start\tAuto start", "auto_step\tAuto step", "auto_stop\tAuto stop",
               "react_start\tReact start", "react_step\tReact step", "react_stop\tReact stop"], @lines
   end
 

@@ -91,6 +91,15 @@ class ConversationTest < Picotest::Test
     end
   end
 
+  TalkApp = StackChan.controller do |c|
+    c.action(:listen) { |s, _a| "heard=#{s.listen || '(nothing)'}" }
+    c.action(:talk) { |s, _a| "OK talk=#{s.converse}" }
+    c.action(:tell) { |s, a| s.tell(a.text) ? "OK tell" : "NG tell" }
+    c.action(:face) { |s, a| s.face(a[0].to_sym) }
+    c.on_tap { |s, _x, _y| s.converse }
+  end
+
+
   def block(flags) = [0, 0, 0, flags].pack("C4") + "\0" * 128
   def utterance = block(1) * 20 + block(0) * 22
 
@@ -100,7 +109,7 @@ class ConversationTest < Picotest::Test
     @voice = EarVoice.new
     @logs = []
     central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: @radio, log_fn: ->(_line) {})
-    @daemon = App.wire(central: central, voice: @voice, clock: -> { FakeClock.now }, log: ->(line) { @logs << line },
+    @daemon = TalkApp.wire(central: central, voice: @voice, clock: -> { FakeClock.now }, log: ->(line) { @logs << line },
                        out: ->(_line) {})
     @ear = @radio.ear
   end

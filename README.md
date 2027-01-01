@@ -36,7 +36,9 @@ reads its touch panel, hears through its microphone, takes pictures,
 advertises its dRuby service, and waits for commands.
 
 The controllers — the macOS daemon and the iPhone and Apple Watch apps — are
-the orchestrators. They send commands (face, LED, servo position, audio)
+the orchestrators, each with its own job: the iPhone app is the one people use (talk, camera, React,
+music), the Mac is for debugging and for the checks, with an MCP server, and the Watch is a small
+remote control for a demo nobody attends. They send commands (face, LED, servo position, audio)
 and read the reply lines (an ACK or ERR line plus a detail line).
 
 Every command, reply, head touch and audio clip travels as dRuby over BLE on the
@@ -110,9 +112,8 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      the app by tools/device.rb before compiling app.mrb.
 apps/mac/app.rb      The Mac's behaviour: one `StackChan.controller do |c|
                      ... end` naming the CLI's actions (face, led, servo,
-                     torque, selftest, tell, play, stop, chat, photo, look, watch,
-                     listen, talk), the link hold time, and the tap and reply
-                     handlers.
+                     torque, selftest, tell, play, stop, photo, watch, listen)
+                     and the link hold time.
 apps/ios/            The iPhone app: app.rb (one `StackChan.controller`) plus
                      the Swift shell and XcodeGen project.yml.
 apps/watchos/        The Apple Watch app, laid out the same way.
@@ -124,9 +125,8 @@ build_config/        picoruby build configs: the firmware
                      mutation:run, the Mac VM and the iOS / watchOS VMs.
 
 pc/stackchan-pico/         Launchd and process glue for the macOS side: the
-                           `stackchan` wrapper, the boot files, the Mac's mind
-                           (chat replies, a sound file's samples, what was heard as
-                           text), the fake BLE radio and the app bundle's plist. See
+                           `stackchan` wrapper, the boot files, the Mac's sound
+                           (a sound file's samples, what was heard as text), the fake BLE radio and the app bundle's plist. See
                            pc/stackchan-pico/README.md.
 pc/transcribe/             The Japanese speech recogniser that the daemon runs as a
                            command (Swift).
@@ -241,7 +241,6 @@ shell runs under the terminal app's grant instead.
 
 | Env | Meaning |
 |---|---|
-| `STUB=1` | the daemon answers `stub返答:<prompt>`, without Foundation Models |
 | `BLE_FAKE=1` | the daemon uses `pc/stackchan-pico/app/fake_ble.rb` instead of the radio |
 | `ALLOW_BUSY=1` | accept a daemon whose robot is held by another controller or unreachable |
 | `PREFIX=` | advertised name prefix to look for (default `StackChan`) |
@@ -268,7 +267,10 @@ makes the VM and the Xcode project, and Xcode MCP (`.mcp.json`) builds, starts
 the app with `-StackchanBatch "actions"` and reads its console.
 Device builds are signed and need a valid Apple Development certificate.
 
-Both apps have an automatic mode: the app calls `auto_start` once, `auto_step`
+The Watch app is the demo's remote control: one button starts it and stops it, two set the volume.
+It connects by itself.
+
+Both apps have this automatic mode: the app calls `auto_start` once, `auto_step`
 about every 1.5 seconds, and `auto_stop` at the end. Each step sets the LEDs and
 the face from fixed cycles and moves the head to the next pose; the head moves
 again only after 3 seconds of rest. On the iPhone every fifth step asks Apple
@@ -308,7 +310,9 @@ button stays greyed until its action is done and its reply has been spoken,
 and Speak, which has the robot speak the text field, stays greyed while any action is under way.
 
 `Listen` hears one utterance through the robot's microphone, turns it into words on
-the iPhone (Speech framework) and answers it as Chat does. `Look` takes a photo with
+the iPhone (Speech framework) and answers it as Chat does. `Talk`, or a tap on the robot's
+screen while no mode runs, does so again and again until nobody speaks for 20 seconds, and
+the robot falls silent when someone speaks over it. `Look` takes a photo with
 the robot's camera, reads faces and text from it (picoruby-vision) and has the robot
 talk about them. `Watch` keeps the robot's camera on for a minute, and the robot
 turns towards what moves.
@@ -444,24 +448,17 @@ stackchan <verb>  (pc/stackchan-pico/bin/stackchan)
    │ picoruby-drb TCP :8787
    ▼
 daemon  ── BLE central, dRuby over BLE ──▶ StackChan
-        ├─ Apple Foundation Models (chat reply), Vision (what a photo shows)
         ├─ 8 kHz WAV → quieter samples (a sound file)
         └─ build/pc/transcribe, a command (what was heard → text)
 ```
 
 The daemon is one launchd job on the Mac VM. It serves the action table of
 `apps/mac/app.rb` through the controller gem
-(`mrbgems/picoruby-stackchan-controller`), owns the BLE link, and holds the Mac's
-mind (`pc/stackchan-pico/app/mac_mind.rb`), the class the iPhone app uses with two
-methods more: `respond(prompt, ctx)` asks one `FoundationModel::Session`
-(picoruby-foundation-model, the persona as its instructions) and returns the reply or
-nil after 60 s; `see(jpeg)` describes the faces and the text of a photo with
-picoruby-vision or returns nil; `music(path, at, count)` returns a part of a WAV
-file, made quieter; `transcribe(blocks)` turns what the robot heard into Japanese
-text with `build/pc/transcribe` (Speech framework, built by
-`bin/picorake pc:transcriber`). A reply and a transcription are waited for in
-`sleep_ms`, so the link and the other verbs go on meanwhile; `see` holds the
-VM until Vision answers.
+(`mrbgems/picoruby-stackchan-controller`) and owns the BLE link. It holds no conversation and no
+model: a tap on the robot starts nothing here. `pc/stackchan-pico/app/mac_sound.rb` returns the parts of
+a WAV file, made quieter, and turns what the robot heard into Japanese text with
+`build/pc/transcribe` (Speech framework, built by `bin/picorake pc:transcriber`). A transcription
+is waited for in `sleep_ms`, so the link and the other verbs go on meanwhile.
 
 `stackchan` only attaches to the running daemon. Its verbs are the actions
 declared in `apps/mac/app.rb` plus the built-ins `connect`, `status`,
@@ -479,16 +476,22 @@ pc/stackchan-pico/bin/stackchan torque on                # off lets you move the
 pc/stackchan-pico/bin/stackchan tell "ぼくスタックチャンだよ"  # the robot speaks + shows a subtitle on the LCD (first 19 chars)
 pc/stackchan-pico/bin/stackchan play song.mp3            # streams a sound file
 pc/stackchan-pico/bin/stackchan stop                     # ends it, from another terminal
-pc/stackchan-pico/bin/stackchan chat "おはよう"          # Apple Foundation Model reply + face + subtitle
 pc/stackchan-pico/bin/stackchan listen                   # one utterance through the robot's microphone, as text
-pc/stackchan-pico/bin/stackchan talk                     # a conversation, until nobody speaks for 20 s
 pc/stackchan-pico/bin/stackchan photo desk.jpg 80        # a 320x240 JPEG from the robot's camera (quality 80)
-pc/stackchan-pico/bin/stackchan look                     # takes a photo and has the robot talk about it
 pc/stackchan-pico/bin/stackchan watch 120                # the robot turns towards what moves for 120 s; `watch off` ends it
 pc/stackchan-pico/bin/stackchan amp_volume -6            # robot amp volume in dB (0 to -96); down / up move 3 dB
 pc/stackchan-pico/bin/stackchan touch listen --count 1 --timeout 30   # prints `touch zone=0 (back)` or `tap x=160 y=100` per touch
 pc/stackchan-pico/bin/stackchan calibrate --align-only   # torque off → operator aligns forward → torque on
 ```
+
+### MCP server
+
+`bin/picorake pc:mcp` is an MCP server over stdio (the official Ruby SDK, the RubyGem `mcp`) that
+talks to the running daemon; `.mcp.json` starts it. Its tools drive the robot (`face`, `led`, `head`,
+`torque`, `say`, `play`, `stop`, `volume`, `watch`), bring back what it senses (`photo` as a picture,
+`listen` as text, `touches`, `selftest`) and read its state (`status`, `readings`, `log`). Every answer ends with
+the time it took. No tool writes firmware, changes a setting of the microphone or passes a name of
+the caller's on to the robot. The list is `RobotMcp::TOOLS` in `lib/robot_mcp.rb`.
 
 `status` prints one line of `key=value` pairs: `link` (`released`, `held`,
 `quiet` or `busy`), `connects`, `releases`, `last_connect_ms`, `hold_ms`,
@@ -515,7 +518,7 @@ The link is held only while it is in use:
   received; an action before that uses the link as it is. The darwin central
   cannot close a GAP connection, so this release is how a link ends.
 - A disconnect sets the link back to `released`, and an action that handed
-  the link back while it waited (a chat reply) stops with
+  the link back while it waited (on the iPhone, a chat reply) stops with
   `LinkChanged` rather than continuing on a new link.
 - `busy`: the connect found nothing — another central (a second Mac process,
   the iOS app) holds the robot, which does not advertise meanwhile, or it is
@@ -611,7 +614,7 @@ sound. `stackchan stop` and the iPhone's Stop throw away what the ring holds.
 `stackchan remote stream` answers the counts of the last stream.
 
 **Made by the robot.** `stackchan tell TEXT`, the iPhone's Speak, every reply (Chat,
-Look, Auto, React, `talk`) and `r.say` in the robot app send or hold only the text. The robot reads it with kana-c-mini and synthesizes it with Koyori-TTS
+Look, Auto, React, Talk) and `r.say` in the robot app send or hold only the text. The robot reads it with kana-c-mini and synthesizes it with Koyori-TTS
 Nano at 24 kHz. A word the dictionary lacks and a
 character without a sound (an emoji) are left out and the rest is spoken. `stackchan remote voice`
 answers what the last text took.
@@ -734,8 +737,8 @@ and build_configs each time.
 | [minishibakobo/picoruby-ili9342](https://github.com/minishibakobo/picoruby-ili9342) | LCD driver, drawing primitives in C | `build_config/esp32-stackchan.rb` |
 | [minishibakobo/picoruby-py32-io-expander](https://github.com/minishibakobo/picoruby-py32-io-expander) | PY32 I/O expander driver | same build_config |
 | [minishibakobo/picoruby-scservo](https://github.com/minishibakobo/picoruby-scservo) | Servo driver | same build_config |
-| [minishibakobo/picoruby-foundation-model](https://github.com/minishibakobo/picoruby-foundation-model) | Apple Foundation Models for the Mac's and the iPhone app's chat replies | `build_config/darwin-stackchan-pc.rb`, sha in `check/lock.yml`; `bin/picorake vendor:foundation_model:setup` for iOS |
-| [minishibakobo/picoruby-vision](https://github.com/minishibakobo/picoruby-vision) | Apple Vision faces and text, from the iPhone's front camera and from the robot's photos | `build_config/darwin-stackchan-pc.rb`, sha in `check/lock.yml`; `bin/picorake vendor:vision:setup` for iOS |
+| [minishibakobo/picoruby-foundation-model](https://github.com/minishibakobo/picoruby-foundation-model) | Apple Foundation Models for the iPhone app's replies | `Rakefile` (`FOUNDATION_MODEL_REF`), sha in `check/lock.yml`; `bin/picorake vendor:foundation_model:setup` |
+| [minishibakobo/picoruby-vision](https://github.com/minishibakobo/picoruby-vision) | Apple Vision faces and text, from the iPhone's front camera and from the robot's photos | `Rakefile` (`VISION_REF`), sha in `check/lock.yml`; `bin/picorake vendor:vision:setup` |
 | [minishibakobo/spinel-mrbgem](https://github.com/minishibakobo/spinel-mrbgem) | Compiles the AOT kernels and picoruby-stackchan_logic into gems | `aot/spinel-mrbgem.pin` (`bin/picorake aot:setup`) |
 | [matz/spinel](https://github.com/matz/spinel) | Ruby-to-C compiler behind the AOT kernels | spinel-mrbgem's `spinel.pin` |
 | [minishibakobo/picoruby-multicore](https://github.com/minishibakobo/picoruby-multicore) | The ear task on core 0, the voice and camera tasks on core 1, and the lock between them | `aot/multicore.pin`, sha in `check/lock.yml` |

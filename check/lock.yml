@@ -36,6 +36,6 @@ firmware:
 darwin:
   R2P2-darwin: ebf976e844dee7bac3135e20e0c1678b3937bb3b             # main
   picoruby: bfec6a5d31270affe686abc2bfb436bec7cad793                # stackchan-picoruby, vendor/R2P2-darwin/vendor/picoruby
-  repos:                                                            # vendor/R2P2-darwin/build/repos/host/<name>
+  repos:                                                            # vendor/<name>, for the iPhone app
     picoruby-foundation-model: ea415100f84dfc926b13b054bcbf4b827c93fd7d   # main
     picoruby-vision: 44d478d94d0005bdce71a34835bebd67a93ee0dd             # main

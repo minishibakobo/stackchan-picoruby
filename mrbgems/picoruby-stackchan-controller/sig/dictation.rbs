@@ -1,0 +1,16 @@
+module StackChan
+  class Controller
+    class Dictation
+      POLL_MS: Integer
+      LIMIT_MS: Integer
+
+      @dir: String
+      @limit_ms: Integer
+      @recognise: (^(String sound, String words) -> void)?
+      @asked: Integer
+
+      def initialize: (dir: String, ?limit_ms: Integer) ?{ (String sound, String words) -> void } -> void
+      def words: (String blocks) -> String
+    end
+  end
+end

@@ -23,13 +23,14 @@ module StackChan
       @body: bool
       @last_choice: Hash[String, String]?
       @feeling: _Feeling?
+      @dictation: Dictation
 
       attr_reader last_choice: Hash[String, String]?
 
       def self.situation: (untyped ctx) -> String
-      def self.sight: (String path) -> String?
 
-      def initialize: (?timeout_ms: Integer, ?correct_timeout_ms: Integer, ?session: _Session?, ?body: bool) -> void
+      def initialize: (?timeout_ms: Integer, ?correct_timeout_ms: Integer, ?session: _Session?, ?body: bool, ?dictation: Dictation?) -> void
+      def transcribe: (String blocks) -> String
       def feel_with: (_Feeling? feeling) -> void
       def see: (String jpeg) -> String?
       def correct: (String text) -> String?
@@ -38,6 +39,7 @@ module StackChan
       private
 
       def felt: (String? say, _Feeling feeling) -> String?
+      def sight: (String path) -> String?
       def session: () -> _Session
     end
   end

@@ -18,31 +18,6 @@ class WatchosAppTest < Picotest::Test
     { status: :ok, out: out, message: nil }
   end
 
-  def test_face_without_a_name_toggles_joy_and_smile
-    assert_equal ok("OK face=joy"), @daemon.act("face", "")
-    assert_equal ok("OK face=smile"), @daemon.act("face", "")
-    assert_equal ok("OK face=joy"), @daemon.act("face", "")
-    assert_equal [{ "F" => 2 }, { "F" => 1 }, { "F" => 2 }], @radio.rx_frames
-  end
-
-  def test_face_with_a_name_shows_it_and_the_toggle_goes_on_from_it
-    assert_equal ok("OK face=smile"), @daemon.act("face", "smile")
-    assert_equal ok("OK face=joy"), @daemon.act("face", "")
-    assert_equal [{ "F" => 1 }, { "F" => 2 }], @radio.rx_frames
-  end
-
-  def test_led_show_blinks_six_colours_then_goes_dark
-    assert_equal ok("OK led_show"), @daemon.act("led_show", "")
-    assert_equal [{ "L" => 1, "R" => 255, "G" => 0, "B" => 0, "S" => "B", "M" => "b" }, { "L" => 1, "R" => 0, "G" => 255, "B" => 0, "S" => "B", "M" => "b" }, { "L" => 1, "R" => 0, "G" => 0, "B" => 255, "S" => "B", "M" => "b" },
-                  { "L" => 1, "R" => 255, "G" => 255, "B" => 0, "S" => "B", "M" => "b" }, { "L" => 1, "R" => 0, "G" => 255, "B" => 255, "S" => "B", "M" => "b" }, { "L" => 1, "R" => 255, "G" => 0, "B" => 255, "S" => "B", "M" => "b" },
-                  { "L" => 1, "R" => 0, "G" => 0, "B" => 0, "S" => "B", "M" => "o" }], @radio.rx_frames
-  end
-
-  def test_head_sweep_goes_left_right_up_and_back
-    assert_equal ok("OK head_sweep"), @daemon.act("head_sweep", "")
-    assert_equal [{ "YL" => 60, "T" => 500 }, { "YR" => 60, "T" => 500 }, { "PU" => 40, "T" => 500 }, { "YL" => 0, "PU" => 0, "T" => 400 }], @radio.rx_frames
-  end
-
   def test_no_button_answers_an_error_to_a_bare_tap
     WatchosApp.__send__(:actions, "")
     names = @lines.map { |l| l.split("\t")[0] } - %w[connect status]
@@ -102,8 +77,7 @@ class WatchosAppTest < Picotest::Test
 
   def test_actions_from_the_bridge_list_every_button
     WatchosApp.__send__(:actions, "")
-    assert_equal ["connect\tconnect", "status\tstatus", "face\t顔をかえる", "led_show\tLEDを光らせる",
-                  "head_sweep\tぐるっと", "amp_volume_down\tアンプ音量−", "amp_volume_up\tアンプ音量＋",
+    assert_equal ["connect\tconnect", "status\tstatus", "amp_volume_down\t音量−", "amp_volume_up\t音量＋",
                   "auto_start\t自動スタート", "auto_step\t自動ステップ",
                   "auto_stop\t自動ストップ"], @lines
   end

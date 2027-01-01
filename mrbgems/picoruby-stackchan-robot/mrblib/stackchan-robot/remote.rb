@@ -1,8 +1,7 @@
 module StackChan
   class Robot
     class Remote
-      BUILT_INS = [:command, :servo, :led, :face, :text, :torque, :read_pos, :stack_free,
-                   :selftest, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop,
+      BUILT_INS = [:command, :stack_free, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop,
                    :stream, :sounding, :servo_health, :amp_volume, :memory, :say, :voice, :screen,
                    :camera_start, :camera_stop, :camera_shoot, :camera_size, :camera_part, :camera,
                    :hear_open, :hear_read, :hear_stop, :hear_set, :hear_probe, :hear_record, :hear_tape, :hear, :pace]
@@ -52,24 +51,6 @@ module StackChan
         @dispatcher.handle_to(pairs, lines)
         lines
       end
-      alias servo command
-      alias led command
-
-      def face(id)
-        command({ "F" => id })
-      end
-
-      def text(s)
-        command({ "text" => s })
-      end
-
-      def torque(on)
-        command({ "torque" => (on == true || on.to_s == "on") ? "on" : "off" })
-      end
-
-      def read_pos
-        command({ "read" => "pos" })
-      end
 
       def stack_free
         free = Object.const_defined?(:StackchanBoard) ? StackchanBoard.stack_free : "unknown"
@@ -98,10 +79,6 @@ module StackChan
         lines = Lines.new
         lines.write("<memory:#{pairs.join(',')}>\n")
         lines
-      end
-
-      def selftest
-        command({ "selftest" => "run" })
       end
 
       def push_touch(touch, now_ms)
@@ -223,14 +200,14 @@ module StackChan
       def say(s, loudness = nil)
         voice = @voice
         return false if voice.nil? || !voice.say(s, loudness)
-        text(s)
+        command({ "text" => s })
         true
       end
 
       def stream_open(shown = nil)
         voice = @voice
         return false if voice.nil? || !voice.open_stream
-        text(shown) if shown
+        command({ "text" => shown }) if shown
         true
       end
 
