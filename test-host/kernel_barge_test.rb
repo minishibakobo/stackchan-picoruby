@@ -96,8 +96,8 @@ class KernelBargeTest < Test::Unit::TestCase
 
   def test_only_the_last_fourteen_votes_are_kept
     made = barge
-    40.times { |i| made.feed(i.even?, 0, true) }
-    assert_equal 0b10101010101010, get(made, :votes)
+    41.times { |i| made.feed(i.even?, 0, true) }
+    assert_equal 0b01010101010101, get(made, :votes)
   end
 
   def test_the_end_of_the_sound_forgets_the_votes
@@ -109,9 +109,10 @@ class KernelBargeTest < Test::Unit::TestCase
     used = StackchanBarge.new
     used.over_noise = 500
     used.feed(used.hear(3000, 0), 0, false)
-    40.times { used.feed(used.hear(3000, 50), 0, true) }
-    used.reset
+    40.times { used.feed(used.hear(30_000, 50), 0, true) }
     fresh = StackchanBarge.new
+    %i[leaking settling noise votes ducked speech].each { |name| assert_not_equal get(fresh, name), get(used, name), name.to_s }
+    used.reset
     %i[leaking settling noise echo votes ducked speech].each { |name| assert_equal get(fresh, name), get(used, name), name.to_s }
     assert_equal 500, used.over_noise
   end

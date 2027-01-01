@@ -379,6 +379,17 @@ class KernelEarTest < Test::Unit::TestCase
     end
   end
 
+  def test_a_second_probe_knows_nothing_of_the_first
+    loud = [0] * 500 + noise(12_300)
+    quiet = noise(12_800, 100)
+    assert_equal [37, 99], probed(([0] * 37 + loud).first(12_800), loud, [10, 37])
+    @ear.probe_end
+    assert_equal [10, 99], probed(([0] * 10 + quiet).first(12_800), quiet, [10, 37])
+    @ear.probe_end
+    assert_equal [77, 0], probed([0] * 12_800, quiet, [10, 37])
+    assert_equal 0, @ear.instance_variable_get(:@best_lag)
+  end
+
   def test_one_click_is_enough_for_the_probe
     [[3, 3, 90], [100, 200, 99], [-100, 200, 99], [30_000, 30_000, 99]].each do |heard, played, score|
       @ear = StackchanEarLogic.new
