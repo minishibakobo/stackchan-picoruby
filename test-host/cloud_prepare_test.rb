@@ -1,7 +1,6 @@
 require 'test/unit'
 require 'fileutils'
 require 'open3'
-require 'rbconfig'
 require 'tmpdir'
 
 module PicorakeEntry
@@ -33,9 +32,13 @@ module PicorakeEntry
     out.strip
   end
 
+  def flock?
+    system('which', 'flock', out: File::NULL, err: File::NULL)
+  end
+
   def start(args, env = {})
     out, writer = IO.pipe
-    pid = Process.spawn({ 'STACKCHAN_PREPARING' => nil, 'PATH' => @path || ENV['PATH'] }.merge(env), File.join(@root, 'bin/picorake'), *args, out: writer, err: File::NULL)
+    pid = Process.spawn({ 'STACKCHAN_PREPARING' => nil }.merge(env), File.join(@root, 'bin/picorake'), *args, out: writer, err: File::NULL)
     writer.close
     [pid, out]
   end
@@ -65,6 +68,98 @@ class PicorakeLocaleTest < Test::Unit::TestCase
   end
 end
 
+class PicorakeBuildTest < Test::Unit::TestCase
+  include PicorakeEntry
+
+  BUILD = <<~'SH'
+    #!/bin/sh
+    root=$(cd "$(dirname "$0")/.." && pwd)
+    echo start >> "$root/log"
+    mkdir -p "$root/build/picorake/picorake/bin"
+    printf '#!/bin/sh\necho built\n' > "$root/build/picorake/picorake/bin/picorake"
+    chmod +x "$root/build/picorake/picorake/bin/picorake"
+    sleep "${BUILD_SECONDS:-1}"
+    echo end >> "$root/log"
+  SH
+
+  def setup
+    super
+    @log = File.join(@root, 'log')
+    Dir.mkdir(File.join(@root, 'tools'))
+    File.write(File.join(@root, 'tools/picoruby_build.sh'), BUILD)
+    File.chmod(0o755, File.join(@root, 'tools/picoruby_build.sh'))
+  end
+
+  def log
+    File.exist?(@log) ? File.read(@log).split : []
+  end
+
+  def commit(tree)
+    git('-C', tree, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'next')
+  end
+
+  def assert_builds_once(env = {})
+    assert_equal ["built\n"] * 4, Array.new(4) { start(%w[test], env) }.map { |one| finish(one) }
+    assert_equal %w[start end], log
+  end
+
+  def test_first_runs_at_once_build_once
+    FileUtils.rm_rf(File.join(@root, 'build'))
+    assert_builds_once
+  end
+
+  def test_runs_at_once_after_the_tree_moved_build_once
+    commit(File.join(@root, TREE))
+    assert_builds_once
+  end
+
+  def test_a_run_with_nothing_to_build_takes_no_lock
+    omit 'with the flock command a run looks whether the hook of a cloud session moves the trees' if flock?
+    File.open(File.join(@root, 'build/picorake.lock'), 'w') do |lock|
+      lock.flock(File::LOCK_EX)
+      assert_equal "ran\n", finish(start(%w[test]))
+    end
+  end
+
+  def test_a_build_waits_for_the_one_before_it
+    commit(File.join(@root, TREE))
+    File.open(File.join(@root, 'build/picorake.lock'), 'w') do |lock|
+      lock.flock(File::LOCK_EX)
+      one = start(%w[test])
+      assert_nil IO.select([one.last], nil, nil, 0.5)
+      assert_empty log
+      lock.flock(File::LOCK_UN)
+      assert_equal "built\n", finish(one)
+    end
+  end
+
+  def test_a_build_cut_short_starts_again
+    FileUtils.rm_rf(File.join(@root, 'build'))
+    pid = Process.spawn({ 'BUILD_SECONDS' => '60' }, File.join(@root, 'bin/picorake'), 'test', out: File::NULL, err: File::NULL, pgroup: true)
+    sleep 0.05 until File.exist?(File.join(@root, 'build/picorake/picorake/bin/picorake')) && log == %w[start]
+    Process.kill(:KILL, -pid)
+    Process.wait(pid)
+    assert_equal "built\n", finish(start(%w[test]))
+    assert_equal %w[start start end], log
+  end
+
+  def test_a_fetch_cut_short_starts_again
+    source = File.join(@root, 'source')
+    git('init', '-q', '-b', 'main', source)
+    FileUtils.mv(File.join(@root, TREE), File.join(@root, 'picoruby'))
+    FileUtils.rm_rf([File.join(@root, 'vendor'), File.join(@root, 'build')])
+    FileUtils.mkdir_p(File.join(@root, 'vendor'))
+    allowed = { 'GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'protocol.file.allow', 'GIT_CONFIG_VALUE_0' => 'always' }
+    assert system(allowed, 'git', '-C', source, 'submodule', '--quiet', 'add', File.join(@root, 'picoruby'), TREE.delete_prefix('vendor/R2P2-ESP32/'))
+    commit(source)
+    env = { 'R2P2_ESP32_REPO' => source, 'R2P2_ESP32_REF' => 'main' }
+    assert_equal '', finish(start(%w[test], env.merge('GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'protocol.file.allow', 'GIT_CONFIG_VALUE_0' => 'never')))
+    assert_empty log
+    assert_builds_once env.merge(allowed)
+    assert_equal git('-C', File.join(@root, 'picoruby'), 'rev-parse', 'HEAD'), git('-C', File.join(@root, TREE), 'rev-parse', 'HEAD')
+  end
+end
+
 class CloudPrepareTest < Test::Unit::TestCase
   include PicorakeEntry
 
@@ -72,28 +167,14 @@ class CloudPrepareTest < Test::Unit::TestCase
   BUILDS = [%w[test], %w[SUITE=pc picotest:run], %w[picotest:build], %w[r2p2:qemu_check], %w[aot:esp32], %w[qemu:setup], %w[rigor:check test], %w[a_new_task], []]
 
   def setup
+    omit 'only the hook of a cloud session holds build/prepare.lock, and it needs the flock command, which this machine has not' unless flock?
     super
-    stand_in_for_flock unless system('which', 'flock', out: File::NULL, err: File::NULL)
     @lock = File.open(File.join(@root, 'build/prepare.lock'), 'w')
   end
 
   def teardown
     @lock&.close
     super
-  end
-
-  def stand_in_for_flock
-    dir = File.join(@root, 'tools')
-    Dir.mkdir(dir)
-    File.write(File.join(dir, 'flock'), "#!#{RbConfig.ruby} --disable=gems,rubyopt\n" + <<~'RUBY')
-      *options, fd = ARGV
-      abort "flock: #{ARGV.join(' ')} is not stood in for" unless options.all? { |o| o.match?(/\A-[sn]+\z/) } && fd.to_s.match?(/\A\d+\z/)
-      how = options.join.include?('s') ? File::LOCK_SH : File::LOCK_EX
-      how |= File::LOCK_NB if options.join.include?('n')
-      exit File.for_fd(fd.to_i, autoclose: false).flock(how) == 0
-    RUBY
-    File.chmod(0o755, File.join(dir, 'flock'))
-    @path = "#{dir}:#{ENV['PATH']}"
   end
 
   def test_a_command_that_builds_nothing_runs_beside_the_hook
@@ -119,7 +200,7 @@ class CloudPrepareTest < Test::Unit::TestCase
     File.write(File.join(@root, 'build/picorake/picorake/bin/picorake'), "#!/bin/sh\necho ran\nread _\n")
     keyboard, typist = IO.pipe
     out, writer = IO.pipe
-    pid = Process.spawn({ 'PATH' => @path || ENV['PATH'] }, File.join(@root, 'bin/picorake'), 'test', in: keyboard, out: writer)
+    pid = Process.spawn(File.join(@root, 'bin/picorake'), 'test', in: keyboard, out: writer)
     assert_equal "ran\n", out.gets
     @lock.reopen(@lock.path, 'a')
     assert_equal false, @lock.flock(File::LOCK_EX | File::LOCK_NB)
@@ -128,12 +209,12 @@ class CloudPrepareTest < Test::Unit::TestCase
     assert_equal 0, @lock.flock(File::LOCK_EX | File::LOCK_NB)
   end
 
-  def test_every_command_waits_while_the_trees_move
-    FREE.first(3).each do |args|
+  def test_every_command_waits_while_the_hook_moves_the_trees
+    FREE.each do |args|
       File.open(File.join(@root, 'build/picorake.lock'), 'w') do |trees|
         trees.flock(File::LOCK_EX)
         one = start(args)
-        assert_nil IO.select([one.last], nil, nil, 0.3)
+        assert_nil IO.select([one.last], nil, nil, 0.3), args.inspect
         trees.flock(File::LOCK_UN)
         assert_equal "ran\n", finish(one)
       end
