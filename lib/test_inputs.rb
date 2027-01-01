@@ -6,7 +6,7 @@ require_relative "firmware_inputs"
 
 class TestInputs
   RUNNER = %w[Gemfile Gemfile.lock .ruby-version Rakefile bin/picorake lib/build_paths.rb lib/firmware_inputs.rb lib/job_pool.rb lib/test_inputs.rb
-              tools/tasks.rb tools/test.rb test/picotest/harness.rb].freeze
+              tools/tasks.rb tools/test.rb test/picotest/harness.rb test/picotest/suites.rb].freeze
   BROAD = {
     "rigor" => %w[{check,apps,lib,mrbgems,pc,test,test-host}/**/*.rb mrbgems/*/sig/*.rbs .rigor.dist.yml rigor.baseline.json tools/rigor.rb],
     "host source_rules_test.rb" => %w[**/*],
@@ -26,6 +26,7 @@ class TestInputs
     "qemu_check" => [*FIRMWARE, *DEVICE_TOOLS, ROBOT_APP, DEVICE_GEMS, "mrbgems/*/mrbgem.rake", "build_config/qemu_console.sdkconfig", "tools/picoruby_build.sh"],
     "theorems" => ["theorems/**/*", "tools/theorems.rb", "mrbgems/picoruby-stackchan_logic/kernel/*.rb", CONTROLLER,
                    "mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/*.rb", "apps/*/app.rb"],
+    "host c_mutants_test.rb" => %w[lib/c_mutants.rb],
     "host check_ops_test.rb" => %w[check/ops.rb check/stop.rb lib/device_lock.rb],
     "host check_runner_test.rb" => [*FIRMWARE, ROBOT_APP, "check/*.rb", "check/definition.yml", "lib/{flash_identity,device_lock}.rb"],
     "host aot_kernels_test.rb" => %w[lib/aot_kernels.rb],

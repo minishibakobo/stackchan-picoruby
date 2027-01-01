@@ -164,8 +164,9 @@ namespace :mutation do
        "MRUBY_BUILD_DIR=#{MUTATION_BUILD}", "rake", "-C", PICORUBY_ROOT
   end
 
-  desc "Change one place of a gem's source at a time and list the changes no test of the gem notices. GEM=si12t JOBS=4 TIMEOUT=10. Run it in a container"
+  desc "Change one place of a gem's source at a time and list the changes no test notices. GEM=si12t SOURCE= JOBS=4 TIMEOUT=10. Run it in a container (tools/mutation_box.sh)"
   task :run do
+    next run("bundle", "exec", "ruby", File.expand_path("tools/mutation_host.rb", __dir__)) if %w[stackchan-camera stackchan-feeling stackchan_logic].include?(ENV["GEM"])
     prism = `bundle show prism`.strip
     run "env", "REPO=#{__dir__}", "PRISM_LIB=#{prism}/lib", File.join(MUTATION_BUILD, "host-mutation", "bin", "picorake"),
         "-f", File.expand_path("tools/mutation.rake", __dir__), "run"
