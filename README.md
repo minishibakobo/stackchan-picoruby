@@ -620,16 +620,16 @@ sound. `stackchan stop` and the iPhone's Stop throw away what the ring holds.
 `stackchan remote stream` answers the counts of the last stream.
 
 **Made by the robot.** `stackchan tell TEXT`, the iPhone's Speak, every reply (Chat,
-Look, Auto, React, Talk) and `r.say` in the robot app send or hold only the text. The robot reads it with kana-c-mini and synthesizes it with the voice
-mio-hyo of rubymiotts at 16 kHz. The reading carries no accent, so the voice speaks flat. A word the dictionary lacks and a
-character without a sound (an emoji) are left out and the rest is spoken. `stackchan remote voice`
+Look, Auto, React, Talk) and `r.say` in the robot app send or hold only the text. The robot reads it with picoruby-yomi, one
+sentence at a time, as katakana with the pitch accent, and synthesizes that with the voice mio-hyo of rubymiotts at 16 kHz. A word the
+dictionary lacks is read character by character; a character without a sound (an emoji) is left out. `stackchan remote voice`
 answers what the last text took.
 
 The voice is [mio-hyo](https://github.com/minishibakobo/rubymiotts), a synthetic voice under the Apache
 License 2.0. A firmware given to others carries with it rubymiotts' `LICENSE` and
-[`NOTICE`](https://github.com/minishibakobo/rubymiotts/blob/main/NOTICE), the MIT licence of
-kana-c-mini, and the notices of its dictionary, which are under "Terms" in c-mrbgem's
-[`examples/kana`](https://github.com/minishibakobo/c-mrbgem/blob/main/examples/kana/README.md#terms).
+[`NOTICE`](https://github.com/minishibakobo/rubymiotts/blob/main/NOTICE), and picoruby-yomi's
+`LICENSE` (MIT), [`NOTICE`](https://github.com/minishibakobo/picoruby-yomi/blob/main/NOTICE), `LICENSES/Open-JTalk.txt` and
+[`dic/NOTICE`](https://github.com/minishibakobo/picoruby-yomi/blob/main/dic/NOTICE), the notices of its dictionary (BSD).
 What is known of the recordings behind the voice is in rubymiotts'
 [`voices/SOURCES.md`](https://github.com/minishibakobo/rubymiotts/blob/main/voices/SOURCES.md).
 This repository holds none of them; the build fetches them.
@@ -753,7 +753,7 @@ and build_configs each time.
 | [minishibakobo/picoruby-multicore](https://github.com/minishibakobo/picoruby-multicore) | The ear task on core 0, the voice and camera tasks on core 1, and the lock between them | `aot/multicore.pin`, sha in `check/lock.yml` |
 | [minishibakobo/picoruby-msgpack](https://github.com/minishibakobo/picoruby-msgpack) | picoruby-multicore's dependency | picoruby-multicore's `mrbgem.rake`, sha in `check/lock.yml` |
 | [minishibakobo/c-mrbgem](https://github.com/minishibakobo/c-mrbgem) | Wraps the two C libraries of the robot's voice as a gem | `aot/c-mrbgem.pin`, sha in `check/lock.yml` |
-| [kyoro/kana-c-mini](https://github.com/kyoro/kana-c-mini) | Japanese text to kana, for the robot's voice | `mrbgems/picoruby-stackchan-sound/engine/mrbgem.rake` |
+| [minishibakobo/picoruby-yomi](https://github.com/minishibakobo/picoruby-yomi) | Japanese text to kana with the pitch accent, for the robot's voice | `mrbgems/picoruby-stackchan-sound/engine/mrbgem.rake` |
 | [minishibakobo/rubymiotts](https://github.com/minishibakobo/rubymiotts) | Kana to speech, for the robot's voice (mio-hyo) | same mrbgem.rake |
 | [espressif/esp-sr](https://github.com/espressif/esp-sr), [dl_fft](https://components.espressif.com/components/espressif/dl_fft) | The echo canceller of the microphone; for Espressif chips only | sha256 of each file in `mrbgems/picoruby-stackchan-sound/aec/mrbgem.rake` |
 | [espressif/esp32-camera](https://github.com/espressif/esp32-camera) | Camera driver and JPEG encoder | `mrbgems/picoruby-stackchan-camera/idf/stackchan_camera/idf_component.yml`, component hash in `check/lock.yml` |
