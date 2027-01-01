@@ -1,6 +1,8 @@
 #include <mruby.h>
 #include <mruby/string.h>
 
+void stackchan_call_define(mrb_state *mrb);
+
 static mrb_value
 home_p(mrb_state *mrb, mrb_value self)
 {
@@ -49,6 +51,7 @@ mrb_picoruby_stackchan_home_gem_init(mrb_state *mrb)
   mrb_define_module_function(mrb, m, "online?", online_p, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, m, "setup_code", setup_code, MRB_ARGS_NONE());
   mrb_define_module_function(mrb, m, "press", press, MRB_ARGS_NONE());
+  stackchan_call_define(mrb);
 }
 
 void

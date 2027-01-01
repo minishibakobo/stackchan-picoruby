@@ -26,6 +26,7 @@ typedef struct {
 static frames_t *frames;
 static stackchan_resampler_t mic_down, reference_down, half_down;
 static bool aec_open;
+static stackchan_ear_listener_t listener;
 static int aec_us, aec_us_max, chunk_us, chunk_us_max;
 
 static int
@@ -80,6 +81,12 @@ stackchan_ear_chunk(const int16_t *mic, const int16_t *reference)
   stackchan_resample(&reference_down, reference, STACKCHAN_EAR_LINE_FRAMES, frames->reference);
   STACKCHAN_ASK(frames, ear_before());
   cancel_echo(turn & AEC);
+  const stackchan_ear_listener_t call = __atomic_load_n(&listener, __ATOMIC_ACQUIRE);
+  if (call) {
+    call(frames->voice, FRAMES);
+    chunk_us = took(from, &chunk_us_max);
+    return;
+  }
   stackchan_resample(&half_down, frames->voice, FRAMES, frames->half);
   const bool sounding = stackchan_ear_port_sounding();
   bool doubtful = false;
@@ -104,6 +111,12 @@ stackchan_ear_stop(void)
 {
   bool stopped;
   STACKCHAN_ASK(NULL, ear_stop(&stopped));
+}
+
+void
+stackchan_ear_send_to(stackchan_ear_listener_t to)
+{
+  __atomic_store_n(&listener, to, __ATOMIC_RELEASE);
 }
 
 bool

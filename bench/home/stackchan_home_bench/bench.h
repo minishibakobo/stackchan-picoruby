@@ -11,6 +11,8 @@ void say(const char *format, ...) __attribute__((format(printf, 1, 2)));
 bool bench_network_up(int *took);
 void bench_session(const cJSON *request);
 void bench_say_low(void);
+void bench_call(bool wanted);
+void bench_say_call(void);
 void bench_tunnel(void);
 
 #endif

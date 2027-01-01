@@ -2,6 +2,7 @@
 
 #include <esp_tls.h>
 #include <freertos/FreeRTOS.h>
+#include <freertos/idf_additions.h>
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 #include <muse_stack.h>
@@ -16,6 +17,7 @@ static const size_t BUFFERS[] = { 32 + 64 * 1024, 64 * 1024, 12 * 1024, 12 * 102
 static const cJSON *asked;
 static SemaphoreHandle_t answered;
 static muse_task_slot_t slot;
+static bool control_is_up, voice_is_up;
 
 static void
 session_task(void *arg)
@@ -47,13 +49,23 @@ session_task(void *arg)
   for (;;) vTaskDelay(portMAX_DELAY);
 }
 
+static bool
+run_session(bool voice)
+{
+  if (voice) return xTaskCreateWithCaps(session_task, "voice_tls", SESSION_STACK, NULL, 5, NULL, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT) == pdPASS;
+  return muse_task_slot_run(&slot, session_task, "noise_ctrl", SESSION_STACK, NULL, 5, NULL, tskNO_AFFINITY) == pdPASS;
+}
+
 void
 bench_session(const cJSON *request)
 {
-  if (answered) return;
+  const bool voice = cJSON_IsTrue(cJSON_GetObjectItem(request, "voice"));
+  bool *up = voice ? &voice_is_up : &control_is_up;
+  if (*up) return;
+  *up = true;
   asked = request;
-  answered = xSemaphoreCreateBinary();
-  if (muse_task_slot_run(&slot, session_task, "noise_ctrl", SESSION_STACK, NULL, 5, NULL, tskNO_AFFINITY) != pdPASS) {
+  if (!answered) answered = xSemaphoreCreateBinary();
+  if (!run_session(voice)) {
     say("{\"connected\":false,\"why\":\"no task\"}\n");
     return;
   }

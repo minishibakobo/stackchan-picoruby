@@ -5,7 +5,7 @@
 #ifdef __cplusplus
 extern "C" {
 #endif
-bool stackchan_line_open(int mclk_pin, bool hears);
+bool stackchan_line_open(int mclk_pin);
 #ifdef __cplusplus
 }
 #endif

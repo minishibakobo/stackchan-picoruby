@@ -28,7 +28,7 @@ module StackchanEar
     @tape = bytes
   end
 
-  def self.open(mclk, _hears = true)
+  def self.open(mclk)
     @opened << mclk
     @accepts
   end

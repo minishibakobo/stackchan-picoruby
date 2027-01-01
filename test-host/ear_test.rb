@@ -66,6 +66,17 @@ class EarTest < Test::Unit::TestCase
     assert_match(/lost:0/, err)
   end
 
+  def test_during_a_call_muse_gets_what_the_microphone_heard_and_nothing_is_kept
+    mic = tone(50, peak: 1000)
+    out, err, status = Open3.capture3({ 'TAPE' => tape, 'CALL' => '1' }, self.class.bin, 'listen', '1', '0', 'aec', '1',
+                                      stdin_data: mic.zip([0] * mic.size).flatten.pack('s<*'), binmode: true)
+    assert status.success?, err
+    heard = out.unpack('s<*')
+    assert_equal 50 * 512, heard.size
+    assert_in_delta 1000 / Math.sqrt(2), rms(heard[2000..]), 25
+    assert_match(/aec_runs:50,/, err)
+  end
+
   def test_every_block_can_be_read_without_the_ones_before_it
     blocks, = listen(tone(50))
     joined = blocks.flat_map { |b| pcm(b) }

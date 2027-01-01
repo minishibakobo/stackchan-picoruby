@@ -80,6 +80,12 @@ probe(void)
   return 0;
 }
 
+static void
+to_muse(const int16_t *samples, size_t count)
+{
+  fwrite(samples, 2, count, stdout);
+}
+
 static int
 listen(int argc, char **argv)
 {
@@ -95,6 +101,7 @@ listen(int argc, char **argv)
   if (stackchan_ear_read(part, sizeof part)) return 5;
   stackchan_ear_start();
   stackchan_ear_record(16000);
+  if (getenv("CALL")) stackchan_ear_send_to(to_muse);
   while (fread(pairs, sizeof pairs, 1, stdin) == 1) {
     for (int i = 0; i < LINE; i++) {
       mic[i] = pairs[2 * i];

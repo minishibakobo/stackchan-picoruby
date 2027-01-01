@@ -12,7 +12,7 @@ QEMUで動かないもの(Wi-Fiの電波、BLE、実物の画面)を加えても
 
 - 起動時にNVSの`stackchan`/`home`を読み、どちらかのモードで動く。切り替えは再起動。同時には動かない。
 - iPhoneモードのappに「家モードへ」の命令、家モードのswitchに「iPhoneモードへ」がある。
-- 家モードではrobotのappがそのまま動き、BLEの代わりにHomeKitのswitchとMuseの命令がrobotを動かす。カメラとマイクは開かない。
+- 家モードではrobotのappがそのまま動き、BLEの代わりにHomeKitのswitchとMuseの命令がrobotを動かす。カメラは開かない。マイクはMuseとの通話の間だけ動かす(`docs/home-mode-voice.md`)。この文書の値は、通話を足す前に、マイクの無い形で測った。
 - `HOME_MODE=1`を付けた時だけ、この組み合わせをbuildする。付けなければ今までと同じfirmwareになる。
 - Muse Gadget SDK、HomeKit SDK、2つのgemは`tools/home/*.pin`のcommitを取ってきて、変更せずに使う。
 - HomeKitの設定コードは最初の起動で乱数から作り、NVSに置いて画面に出す。repoには無い。
@@ -30,7 +30,7 @@ QEMUで動かないもの(Wi-Fiの電波、BLE、実物の画面)を加えても
 | p4 | mDNSのtaskと確保をPSRAMへ | 43,423→48,203 | 31,584→31,620 | 5 KB | なし | 採用 |
 | p5 | BLE host、Muse SDKの静的bufferをPSRAMへ | 48,203→90,539 | 31,620→51,376 | 42 KB | BLEの速さ(未測定)。両方のモードに効く | 採用 |
 | u1 | 設定が済んだ後、Bluetoothの静的RAMを返す | 90,863→92,203 | 51,736→53,096 | なし | 設定をやり直す時は再起動が要る(SDKは元から再起動する) | 採用 |
-| u2 | マイクの受信DMAと耳のtaskを作らない | 92,203→104,811 | 53,096→65,704 | なし | 家モードでrobotの声の聞き取り | 採用 |
+| u2 | マイクの受信DMAと耳のtaskを作らない | 92,203→104,811 | 53,096→65,704 | なし | 家モードでrobotの声の聞き取り | 採用。通話を足した時に戻した |
 | u3 | Museのtunnelを外す | 104,811→104,791 | 65,704→65,684 | なし | Museから家のLANへの接続 | 戻した。使い始めた時の約6 KBしか減らない |
 | b1 | Wi-Fiの高速化コードをflashへ | 104,811→122,147 | 65,704→83,044 | なし | Wi-Fiの速さ(未測定) | 採用 |
 | b2 | Wi-Fiの固定受信bufferを10→6個 | 122,147→128,971 | 83,044→89,864 | なし | 混んだ時の受信 | 採用 |
@@ -49,7 +49,7 @@ QEMUで動かないもの(Wi-Fiの電波、BLE、実物の画面)を加えても
 | | 空き | 最小 | |
 |---|---|---|---|
 | Museのtunnelも使った時 | 118,239 | 83,896 | 測定 |
-| マイクと反響の除去も動かした時 | 107,787 | 67,876 | 測定。家モードで聞き取りを使うなら、この値 |
+| マイクの受信DMAと耳のtaskも置いた時 | 107,787 | 67,876 | 測定。QEMUではI2Sが動かず、反響の除去は入っていない。入れた値は`docs/home-mode-voice.md` |
 | 実際に一番減った瞬間 | 115,659 | | 測定(最後の設定、割り当てを見張るbuild) |
 
 ### 見積もり(QEMUで動かない物)
@@ -93,21 +93,21 @@ Muse SDKは、設定の時と解除の時に、自分の知らないdata領域�
 ### 計測の仕掛け(`bench/home/`)
 
 - QEMUには電波が無いので、`esp_wifi_start()`と`nimble_port_init()`だけを空にした。Wi-FiのRAMの大半を取る`esp_wifi_init()`は本物。
-- `run.rb`の引数: `mic`はマイクと反響の除去を動かす。`ear`は耳のtaskとDMAだけを置く。`new`は設定前の状態で測る。`reset`は、設定の解除の後もappが残るかだけを見る。
+- `run.rb`の引数: `new`は設定前の状態で測る。`reset`は、設定の解除の後もappが残るかだけを見る。
 - `CONFIG_HEAP_USE_HOOKS=y`のbuildでは、一番減った瞬間の空きも出す。
 - Museのsessionは、SDKの`noise_control.cpp`と同じtaskのstackとbufferの大きさで再現した。
 
 ## 人が決める事
 
 1. robotで確かめるか。その時は、この組み合わせのfirmwareを焼くことになる。
-2. 家モードでマイクを使うか。使うと約17 KB減るが、それでも下限は守れる見立て。
+2. 家モードでのマイクの使い方。Museとの通話の間だけ使う試作がある(`docs/home-mode-voice.md`)。
 3. BLEのcontrollerをflashから動かす設定(約20 KB)は試していない。iPhoneモードの動きが変わるため。今は要らない。
 
 ## やり直し方
 
 ```sh
 HOME_MODE=1 KEEP_VM=1 ruby tools/device.rb home:bench_build
-HOME_MODE=1 ruby bench/home/run.rb NAME [mic] [ear] [new|reset]
+HOME_MODE=1 ruby bench/home/run.rb NAME [new|reset]
 HOME_MODE=1 bin/picorake r2p2:qemu_check
 ```
 

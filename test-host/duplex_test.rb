@@ -9,7 +9,7 @@ class DuplexTest < Test::Unit::TestCase
   BLOCK = 240
   DELAY = 37
   DUCKED = 8231
-  KIND = { up2: 0, up6: 1, down3: 2, down2: 3 }.freeze
+  KIND = { up2: 0, up6: 1, down3: 2, down2: 3, up3: 4 }.freeze
 
   class << self
     attr_reader :dir, :bin
@@ -202,6 +202,11 @@ class DuplexTest < Test::Unit::TestCase
   def test_a_tone_from_8k_reaches_16k_at_its_own_loudness_and_alone
     assert_clean_tone(through(tone(440, 8_000), :up6, :down3), 440, 16_000)
     assert_clean_tone(through(tone(3_000, 8_000), :up6, :down3), 3_000, 16_000)
+  end
+
+  def test_a_tone_from_16k_reaches_16k_through_the_line_at_its_own_loudness_and_alone
+    assert_clean_tone(through(tone(440, 16_000), :up3, :down3), 440, 16_000)
+    assert_clean_tone(through(tone(3_000, 16_000), :up3, :down3), 3_000, 16_000)
   end
 
   def test_a_tone_from_16k_reaches_8k_at_its_own_loudness_and_alone

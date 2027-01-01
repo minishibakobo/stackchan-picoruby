@@ -20,7 +20,7 @@ static EXT_RAM_BSS_ATTR TaskStatus_t tasks[MAX_TASKS];
 void
 say(const char *format, ...)
 {
-  char text[200];
+  char text[600];
   va_list args;
   va_start(args, format);
   int size = vsnprintf(text, sizeof(text), format, args);
@@ -54,6 +54,9 @@ on_line(void)
 {
   if (strcmp(line, "?ram") == 0) say_ram();
   else if (strcmp(line, "?low") == 0) bench_say_low();
+  else if (strcmp(line, "?call") == 0) bench_say_call();
+  else if (strcmp(line, "call") == 0) bench_call(true);
+  else if (strcmp(line, "hang up") == 0) bench_call(false);
   else if (strcmp(line, "tunnel") == 0) bench_tunnel();
   else if (strcmp(line, "?mode") == 0) say("{\"home\":%s}\n", stackchan_home_is_home() ? "true" : "false");
   else if (strcmp(line, "?code") == 0) {

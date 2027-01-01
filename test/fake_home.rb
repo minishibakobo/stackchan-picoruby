@@ -21,6 +21,33 @@ module StackchanHome
   reset
 end
 
+module StackchanCall
+  class << self
+    attr_accessor :ready, :on, :accepts
+    attr_reader :starts, :hang_ups
+
+    def reset
+      @ready = false
+      @on = false
+      @accepts = true
+      @starts = 0
+      @hang_ups = 0
+    end
+
+    def ready? = @ready
+    def on? = @on
+    def hang_up = @hang_ups += 1
+
+    def start
+      return false unless @accepts
+      @starts += 1
+      @on = true
+    end
+  end
+
+  reset
+end
+
 module HomeKit
   class Error < StandardError; end
 

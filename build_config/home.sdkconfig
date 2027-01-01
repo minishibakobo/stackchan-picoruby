@@ -29,6 +29,10 @@ CONFIG_HOMEHUB_OTA_ENABLED=n
 CONFIG_MUSE_DEVICE_MODEL_ID="picoruby-stackchan"
 CONFIG_MUSE_DEVICE_MODEL_NAME="StackChan (PicoRuby)"
 CONFIG_GADGET_SDK_TOKEN_WARN=n
+# Calls with Muse. The SDK wants the name of a voice board it knows; firmware/home/CMakeLists.txt leaves its driver out.
+CONFIG_HOMEHUB_VOICE=y
+CONFIG_HOMEHUB_VOICE_BOARD_RESPEAKER_XVF3800=y
+CONFIG_MUSE_REALTIME_VOICE=y
 # Home mode's internal RAM: docs/home-mode-ram.md has what each of these gives back.
 CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC=y
 CONFIG_STACKCHAN_HOME_MALLOC_INTERNAL=1024

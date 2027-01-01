@@ -5,7 +5,6 @@ require "openssl"
 require "socket"
 
 NAME = ARGV.fetch(0)
-MIC = ARGV.include?("mic")
 OUT = "#{HOME_WORK}/bench"
 CRASH = Regexp.union(*QemuGate::FAIL_PATTERNS.reject { |pattern| pattern.source.include?("Rebooting") }, /stack overflow/, /Stack canary/)
 
@@ -14,7 +13,7 @@ def storage_image
   rm_rf dir
   mkdir_p "#{dir}/home"
   app = File.join(ROOT, "apps/robot/app.rb")
-  parts = [QemuGate.top_level_requires(app).join("\n"), "BENCH_MIC = #{MIC}\nBENCH_EAR = #{MIC || ARGV.include?("ear")}", *(DEVICE_GEM_SOURCES + ["#{__dir__}/app.rb", app]).map { |file| File.read(file) }]
+  parts = [QemuGate.top_level_requires(app).join("\n"), *(DEVICE_GEM_SOURCES + ["#{__dir__}/app.rb", app]).map { |file| File.read(file) }]
   File.write("#{OUT}/#{NAME}.rb", parts.join("\n\n"))
   compile_mrb("#{OUT}/#{NAME}.rb", "#{dir}/home/app.mrb")
   python = Dir["#{HOME_BENCH_DIR}/**/littlefs-python"].find { |path| File.executable?(path) } or abort "no littlefs-python in #{HOME_BENCH_DIR}"
@@ -78,7 +77,7 @@ class Bench
 
   def ask(line, seconds = 30)
     tell(line)
-    raise "no answer to #{line[0, 20]} in #{seconds} s" unless @uart.wait_readable(seconds)
+    raise "no answer to #{line[0, 20]} in #{seconds} s: #{log[CRASH]}" unless @uart.wait_readable(seconds)
     JSON.parse(@uart.gets)
   end
 
@@ -186,6 +185,20 @@ end
 others.each { |other| 5.times { |i| other.write(aid, iid, i.odd?) } }
 bench.measure("four HomeKit sessions") if fits
 bench.measure("the tunnel into the home") if fits && bench.ask("tunnel")["tunnel"]
+if fits
+  session = bench.ask("!#{JSON.generate(ca: server.ca, port: server.port, voice: true)}", 90)
+  puts "voice session: #{session}"
+  raise "the voice session did not connect" unless session["connected"] && session["buffers"] == session["of"]
+  bench.measure("the voice session's own TLS")
+  puts "before the call: #{bench.ask("?call")}"
+  raise "no call" unless bench.ask("call")["on"]
+  sleep 8
+  bench.measure("a call")
+  puts "call: #{bench.ask("?call")}"
+  raise "the call did not end" if bench.ask("hang up")["on"]
+  bench.measure("after the call")
+  puts "call: #{bench.ask("?call")}"
+end
 File.write("#{OUT}/#{NAME}.json", JSON.pretty_generate(bench.rows))
 low = bench.ask("?low")
 puts "the lowest total of free internal RAM: #{low}" unless low.empty?

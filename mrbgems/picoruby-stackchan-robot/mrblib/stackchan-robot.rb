@@ -54,7 +54,7 @@ module StackChan
       end
     end
 
-    def wire(display:, led:, head: nil, touch: nil, speaker: nil, screen: nil, camera: nil, mic: nil, stdout: $stdout)
+    def wire(display:, led:, head: nil, touch: nil, speaker: nil, screen: nil, camera: nil, mic: nil, voice: nil, stdout: $stdout)
       screen &&= Screen.new(screen, @tap_handlers)
       dispatcher = Dispatcher.new(
         display: display, led: led, stdout: stdout, head: head, speaker: speaker,
@@ -62,16 +62,19 @@ module StackChan
       )
       camera &&= Camera.new(camera, dispatcher: dispatcher, handlers: @motion_handlers,
                             badge: Badge.new(display: display, led: led, x: 308, colour: 0xF800, lamp: 11, rgb: [40, 0, 0]))
-      ear = mic && Ear.new(mic, settings: @ear_settings,
-                           badge: Badge.new(display: display, led: led, x: 290, colour: 0x001F, lamp: 0, rgb: [0, 0, 40]))
+      ear = mic && ear(mic, display: display, led: led)
       remote = Remote.new(dispatcher, remote_handlers: @remote_handlers, speaker: speaker, head: head,
-                          voice: speaker && Voice.new, screen: screen, camera: camera, ear: ear)
+                          voice: voice || (speaker && Voice.new), screen: screen, camera: camera, ear: ear)
       dispatcher.robot_handle.remote = remote
       ticker = Ticker.new(
         display: display, led: led, touch: touch, dispatcher: dispatcher, remote: remote,
         screen: screen, camera: camera, ear: ear, touch_handlers: @touch_handlers, periodic: @periodic
       )
       Wiring.new(dispatcher, ticker, remote)
+    end
+
+    def ear(mic, display:, led:)
+      Ear.new(mic, settings: @ear_settings, badge: Badge.new(display: display, led: led, x: 290, colour: 0x001F, lamp: 0, rgb: [0, 0, 40]))
     end
 
     def run
@@ -84,7 +87,7 @@ module StackChan
 
     def serve(boot, peripheral_class)
       sleep_ms 5000
-      devices = at_home? ? boot.run(hears: false) : boot.run
+      devices = boot.run
       devices[:speaker].volume_db = @speaker_volume_db if @speaker_volume_db && devices[:speaker]
       sleep_ms 3000
       puts at_home? ? "[application] home mode starting" : "[application] BLE peripheral starting (infinite advertise)"

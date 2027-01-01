@@ -4,14 +4,21 @@ module StackChan
       NAME = "StackChan"
 
       class Button
-        def initialize(panel)
+        def initialize(panel, call)
           @panel = panel
+          @call = call
         end
 
         def poll
           tap = @panel.poll
-          StackchanHome.press if tap
+          press if tap
           tap
+        end
+
+        private
+
+        def press
+          @call && @call.ready? ? @call.toggle : StackchanHome.press
         end
       end
 
@@ -19,7 +26,9 @@ module StackChan
 
       def initialize(robot, display:, led:, head: nil, touch: nil, speaker: nil, screen: nil, camera: nil, mic: nil)
         @robot = robot
-        wiring = robot.wire(display: display, led: led, head: head, touch: touch, speaker: speaker, screen: screen && Button.new(screen))
+        @call = mic && VoiceCall.new(robot.ear(mic, display: display, led: led))
+        wiring = robot.wire(display: display, led: led, head: head, touch: touch, speaker: speaker, voice: @call,
+                            screen: screen && Button.new(screen, @call))
         @robot_handle = wiring.handle
         @ticker = wiring.ticker
         @accessory = nil
@@ -39,6 +48,7 @@ module StackChan
         open_accessory if !@accessory && !@refused && StackchanHome.online?
         @accessory.process if @accessory
         Muse.process
+        @call.tick if @call
         @ticker.tick(now_ms)
       rescue HomeKit::Error => e
         @refused = true

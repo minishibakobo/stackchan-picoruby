@@ -17,6 +17,17 @@ include($ENV{MUSE_SDK}/esp32/cmake/validate_config.cmake)
 idf_component_get_property(muse_sdk main COMPONENT_LIB)
 target_compile_definitions(${muse_sdk} PRIVATE app_main=muse_app_main)
 
+# The SDK has the calls, and sources for the voice boards it knows. This robot has its own microphone and speaker: stackchan_muse_voice.c.
+get_target_property(sdk_sources ${muse_sdk} SOURCES)
+foreach(board voice.c voice_player.c voice_board_xvf3800.c xvf3800.c)
+  set(before ${sdk_sources})
+  list(FILTER sdk_sources EXCLUDE REGEX "(^|/)${board}$")
+  if(before STREQUAL sdk_sources)
+    message(FATAL_ERROR "the Muse Gadget SDK has no ${board}")
+  endif()
+endforeach()
+set_target_properties(${muse_sdk} PROPERTIES SOURCES "${sdk_sources}")
+
 # Each setup and each reset of the gadget erases every data partition and NVS entry that the SDK does not know. The robot's app and mode stay.
 file(READ $ENV{MUSE_SDK}/esp32/components/muse/muse_owner_keys.h owner_keys)
 foreach(kept "MUSE_KEEP_PARTITIONS \"storage\"," "MUSE_KEEP_KEYS {\"stackchan\", \"home\"},")

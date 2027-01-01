@@ -9,6 +9,8 @@
 #define STACKCHAN_EAR_BLOCK_SAMPLES 256
 #define STACKCHAN_EAR_LONGEST_DELAY 1023
 
+typedef void (*stackchan_ear_listener_t)(const int16_t *samples, size_t count);
+
 #ifdef __cplusplus
 extern "C" {
 #endif
@@ -16,6 +18,7 @@ bool stackchan_ear_start(void);
 void stackchan_ear_stop(void);
 bool stackchan_ear_listening(void);
 void stackchan_ear_chunk(const int16_t *mic, const int16_t *reference);
+void stackchan_ear_send_to(stackchan_ear_listener_t listener);
 size_t stackchan_ear_read(uint8_t *out, size_t room);
 bool stackchan_ear_set(const char *name, int value);
 bool stackchan_ear_record(int samples);

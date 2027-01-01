@@ -50,6 +50,16 @@ static const int16_t down3_taps[96] = {
   -91, -9, 64, 71, 19, -38, -52, -22, 19, 36, 20, -8,
   -23, -16, 2, 13, 11, 1, -6, -6, -2, 3, 3, 1,
 };
+static const int16_t up3_taps[96] = {
+  3, -6, 3, 6, -24, 57, -114, 192, -303, 444, -621, 840,
+  -1119, 1494, -2124, 3942, 14742, -1278, 225, 147, -303, 360, -360, 324,
+  -273, 213, -156, 108, -69, 39, -18, 9, 9, -18, 33, -48,
+  60, -66, 57, -27, -36, 150, -324, 594, -1014, 1725, -3252, 10350,
+  10350, -3252, 1725, -1014, 594, -324, 150, -36, -27, 57, -66, 60,
+  -48, 33, -18, 9, 9, -18, 39, -69, 108, -156, 213, -273,
+  324, -360, 360, -303, 147, 225, -1278, 14748, 3942, -2124, 1494, -1119,
+  840, -621, 444, -303, 192, -114, 57, -24, 6, 3, -6, 3,
+};
 static const int16_t down2_taps[64] = {
   3, 2, -7, -6, 12, 15, -16, -29, 17, 49, -11, -75,
   -5, 106, 37, -137, -88, 162, 164, -174, -269, 162, 409, -109,
@@ -342,6 +352,11 @@ stackchan_resample_init(stackchan_resampler_t *resampler, stackchan_resample_kin
     resampler->taps = down2_taps;
     resampler->count = sizeof down2_taps / sizeof *down2_taps;
     resampler->down = 2;
+    break;
+  case STACKCHAN_RESAMPLE_16K_TO_48K:
+    resampler->taps = up3_taps;
+    resampler->count = sizeof up3_taps / sizeof *up3_taps / 3;
+    resampler->up = 3;
     break;
   }
 }

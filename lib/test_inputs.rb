@@ -32,6 +32,7 @@ class TestInputs
     "host apple_app_env_test.rb" => %w[tools/picoruby_build.sh],
     "host barge_test.rb" => %w[mrbgems/picoruby-stackchan_logic/kernel/*.rb],
     "host board_settings_test.rb" => %w[build_config/partitions.csv build_config/cores3.sdkconfig mrbgems/picoruby-stackchan-board/**/*],
+    "host call_test.rb" => ["test-host/fixtures/call_line.c", "mrbgems/picoruby-stackchan-home/**/*", SOUND],
     "host camera_test.rb" => [*LOGIC, "test-host/fixtures/camera_player.c", "mrbgems/picoruby-stackchan-camera/**/*"],
     "host cloud_prepare_test.rb" => [],
     "host daemon_exit_test.rb" => MAC,
