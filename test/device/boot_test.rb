@@ -41,23 +41,24 @@ class I2C
 end
 
 class SPI
-  def self.new(**options)
+  def initialize(**options)
     BOOT_LOG << [:spi, options]
-    :spi
   end
 end
 
 class GPIO
-  OUT = :out
+  OUT = 2
 
-  def self.new(pin, direction)
-    "gpio #{pin} #{direction}"
+  def initialize(pin, flags)
+    @wired = [pin, flags]
   end
+
+  attr_reader :wired
 end
 
 module ILI9342
-  def self.new(**options)
-    BOOT_LOG << [:display, options]
+  def self.new(spi:, dc_pin:, cs_pin:, rst_pin:, bl_pin:, **options)
+    BOOT_LOG << [:display, spi.class, [dc_pin, cs_pin, rst_pin, bl_pin].map { |pin| pin.wired }, options]
     FakeDisplay.new
   end
 end
@@ -131,8 +132,8 @@ class BootTest < Picotest::Test
 
   DISPLAY = [
     [:spi, { unit: :ESP32_SPI3_HOST, frequency: 40_000_000, sck_pin: 36, copi_pin: 37, mode: 2 }],
-    [:display, { spi: :spi, dc_pin: "gpio 35 out", cs_pin: "gpio 3 out", rst_pin: "gpio 1 out", bl_pin: "gpio 2 out",
-                 width: 320, height: 240, rotation: :landscape }],
+    [:display, SPI, [[35, 2], [3, 2], [1, 2], [2, 2]],
+     { width: 320, height: 240, rotation: :landscape }],
   ]
 
   LEDS_ON = [
@@ -246,9 +247,9 @@ class BootTest < Picotest::Test
     begin
       boot
     rescue => e
-      raised = e
+      raised = [e.class, e.message]
     end
-    assert_equal [IOError, "the leds did not answer"], [raised.class, raised.message]
+    assert_equal [IOError, "the leds did not answer"], raised
     assert_equal 0, PY32IOExpander.led_failures
     assert_false said.include?("[boot] step:led-init-ok")
   end

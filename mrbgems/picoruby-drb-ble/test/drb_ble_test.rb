@@ -162,13 +162,13 @@ class DRbBleTest < Picotest::Test
   end
 
   def test_exception_in_front_becomes_remote_error
-    err = nil
+    said = nil
     begin
       @remote.boom
     rescue => e
-      err = e
+      said = e.message
     end
-    assert_equal "ArgumentError: bad", err.message
+    assert_equal "ArgumentError: bad", said
   end
 
   def test_reset_drops_partial_request

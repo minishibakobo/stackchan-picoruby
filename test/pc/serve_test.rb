@@ -77,8 +77,8 @@ class ServeTest < Picotest::Test
   def test_a_daemon_of_its_own_listens_on_8787_and_logs_to_stderr
     alone = daemon
     assert_equal ["127.0.0.1", 8787], [alone.status[:host], alone.status[:port]]
-    said = stderr_during { alone.remote(nil) }
-    assert_true said[0].start_with?("[stackchand] remote  NoMethodError: ")
+    said = stderr_during { alone.__send__(:log, "here") }
+    assert_equal "[stackchand] here", said[0].chomp
     assert_equal 1, said[1]
   end
 
