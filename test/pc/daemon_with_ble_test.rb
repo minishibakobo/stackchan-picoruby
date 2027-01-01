@@ -20,6 +20,9 @@ class DaemonWithBleTest < Picotest::Test
       false
     end
 
+    def robot_version = "1.2.3"
+    def robot_commit = "abc1234"
+
     def drain
       @log << [:drain]
     end
@@ -150,5 +153,6 @@ class DaemonWithBleTest < Picotest::Test
     assert_equal "held", status[:link]
     assert_true status[:ble_connected]
     assert_equal 1, status[:connects]
+    assert_equal [StackChan::VERSION, "1.2.3", "abc1234"], [status[:version], status[:robot_version], status[:robot_commit]]
   end
 end

@@ -4,7 +4,7 @@
 #include "multicore_task.h"
 #include "../../mrbgems/picoruby-stackchan_logic/include/stackchan_desk.h"
 #include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_stream.h"
-#include "../../mrbgems/picoruby-stackchan-sound/engine/overlay/src/stackchan_voice_port.h"
+#include "../../mrbgems/picoruby-stackchan-sound/engine/stackchan_voice_port.h"
 
 static uint8_t input[1 << 20];
 static int size, sent, chunk, every, finish, stop_at, cut_at, blocks, finishes;

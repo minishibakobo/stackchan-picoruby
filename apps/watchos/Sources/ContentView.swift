@@ -9,7 +9,7 @@ struct AppAction: Identifiable {
     static func parse(_ listing: String) -> [AppAction] {
         listing.split(separator: "\n").compactMap { line in
             let parts = line.split(separator: "\t", maxSplits: 1).map(String.init)
-            guard parts.count == 2, parts[0] != "connect", !parts[0].hasPrefix("auto_") else { return nil }
+            guard parts.count == 2, parts[0] != "connect", parts[0] != "status", !parts[0].hasPrefix("auto_") else { return nil }
             return AppAction(name: parts[0], label: parts[1])
         }
     }
@@ -23,12 +23,12 @@ final class AutoSessionDelegate: NSObject, WKExtendedRuntimeSessionDelegate {
                                 error: Error?) {
         let text: String
         switch reason {
-        case .expired: text = "自動モード終了: 時間切れ"
-        case .resignedFrontmost: text = "自動モード終了: 前面を離れた"
-        case .suppressedBySystem: text = "自動モード終了: システムが停止"
-        case .sessionInProgress: text = "自動モード終了: 別のセッションが実行中"
-        case .error: text = "自動モード終了: \(error?.localizedDescription ?? "エラー")"
-        default: text = "自動モード終了"
+        case .expired: text = "デモ終了: 時間切れ"
+        case .resignedFrontmost: text = "デモ終了: 前面を離れた"
+        case .suppressedBySystem: text = "デモ終了: システムが停止"
+        case .sessionInProgress: text = "デモ終了: 別のセッションが実行中"
+        case .error: text = "デモ終了: \(error?.localizedDescription ?? "エラー")"
+        default: text = "デモ終了"
         }
         DispatchQueue.main.async { self.onEnd?(extendedRuntimeSession, text) }
     }
@@ -36,13 +36,12 @@ final class AutoSessionDelegate: NSObject, WKExtendedRuntimeSessionDelegate {
     func extendedRuntimeSessionDidStart(_ extendedRuntimeSession: WKExtendedRuntimeSession) {}
 
     func extendedRuntimeSessionWillExpire(_ extendedRuntimeSession: WKExtendedRuntimeSession) {
-        DispatchQueue.main.async { self.onEnd?(extendedRuntimeSession, "自動モード終了: 時間切れ") }
+        DispatchQueue.main.async { self.onEnd?(extendedRuntimeSession, "デモ終了: 時間切れ") }
     }
 }
 
 struct ContentView: View {
     @State private var status: String = "Starting VM…"
-    @State private var busy: Bool = false
     @State private var actions: [AppAction] = []
     @State private var auto: Bool = false
     @State private var autoTask: Task<Void, Never>?
@@ -52,22 +51,13 @@ struct ContentView: View {
 
     var body: some View {
         List {
-            Button(action: connect) {
-                HStack {
-                    Text("🔗").font(.title2)
-                    Text("つなぐ")
-                }
-            }
-            .disabled(busy || auto)
-
             Button(action: toggleAuto) {
-                Text(auto ? "自動モード ON" : "自動モード")
+                Text(auto ? "デモをとめる" : "デモをはじめる")
             }
             .tint(auto ? .orange : nil)
 
             ForEach(actions) { action in
                 Button(action.label) { send(action.name) }
-                    .disabled(busy || auto)
             }
 
             Text(status)
@@ -98,22 +88,13 @@ struct ContentView: View {
         output.split(separator: "\n", omittingEmptySubsequences: true).last.map(String.init) ?? "no reply"
     }
 
-    private func connect() {
-        busy = true
-        status = "Scanning…"
-        VMExecutor.shared.call("connect", "") { result in
-            let connected = result.contains("Connected; dRuby pair bound")
-            self.status = connected ? "connected" : self.lastLine(result)
-            self.busy = false
-        }
-    }
-
     private func send(_ name: String) {
         status = "\(name)…"
         VMExecutor.shared.call(name, "") { result in
             self.status = self.lastLine(result)
         }
     }
+
     private func callVM(_ name: String) async -> String {
         await withCheckedContinuation { continuation in
             VMExecutor.shared.call(name, "") { continuation.resume(returning: $0) }
@@ -133,7 +114,7 @@ struct ContentView: View {
         session = newSession
         stopReason = nil
         auto = true
-        status = "自動モード"
+        status = "デモ中"
         newSession.start()
         autoTask = Task { await autoLoop() }
     }
@@ -156,7 +137,7 @@ struct ContentView: View {
             try? await Task.sleep(for: .seconds(failed ? 3 : 1.5))
         }
         _ = await callVM("auto_stop")
-        status = stopReason ?? "自動モード終了"
+        status = stopReason ?? "デモ終了"
         auto = false
     }
 }

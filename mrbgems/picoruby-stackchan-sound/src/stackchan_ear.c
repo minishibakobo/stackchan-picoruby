@@ -5,7 +5,7 @@
 #include "stackchan_desk.h"
 
 #include "../aec/include/stackchan_aec.h"
-#include "../engine/overlay/src/stackchan_voice_port.h"
+#include "../engine/stackchan_voice_port.h"
 #include "../include/stackchan_duplex.h"
 #include "../include/stackchan_ear.h"
 #include "../include/stackchan_ear_port.h"

@@ -13,7 +13,7 @@ def storage_image
   rm_rf dir
   mkdir_p "#{dir}/home"
   app = File.join(ROOT, "apps/robot/app.rb")
-  parts = [QemuGate.top_level_requires(app).join("\n"), *(DEVICE_GEM_SOURCES + ["#{__dir__}/app.rb", app]).map { |file| File.read(file) }]
+  parts = [QemuGate.top_level_requires(app).join("\n"), version_source(app), *(DEVICE_GEM_SOURCES + ["#{__dir__}/app.rb", app]).map { |file| File.read(file) }]
   File.write("#{OUT}/#{NAME}.rb", parts.join("\n\n"))
   compile_mrb("#{OUT}/#{NAME}.rb", "#{dir}/home/app.mrb")
   python = Dir["#{HOME_BENCH_DIR}/**/littlefs-python"].find { |path| File.executable?(path) } or abort "no littlefs-python in #{HOME_BENCH_DIR}"

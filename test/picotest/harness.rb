@@ -28,7 +28,7 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
   PC_STUBS_RB         = File.join(REPO_ROOT, "test", "pc", "stubs.rb")
   PC_FAKE_RADIO_RB    = File.join(REPO_ROOT, "test", "pc", "fake_radio.rb")
   PC_PASSING_RADIO_RB = File.join(REPO_ROOT, "test", "pc", "passing_radio.rb")
-  MAC_MIND_RB         = File.join(REPO_ROOT, "pc", "stackchan-pico", "app", "mac_mind.rb")
+  MAC_SOUND_RB        = File.join(REPO_ROOT, "pc", "stackchan-pico", "app", "mac_sound.rb")
   PC_FAKE_BLE_RB      = File.join(REPO_ROOT, "pc", "stackchan-pico", "app", "fake_ble.rb")
   AOT_KERNELS = Dir[File.join(REPO_ROOT, "aot", "kernels", "*.rb")].sort
   DRB_MRBLIB = %w[drb.rb drb_message.rb drb_object.rb].map { |f| File.join(PICORUBY_ROOT, "mrbgems", "picoruby-drb", "mrblib", f) }
@@ -82,7 +82,7 @@ ROBOT_MRBLIB = Dir[File.join(REPO_ROOT, "mrbgems", "picoruby-stackchan-robot", "
   SUITES["mac"] = {
     dir: File.join(REPO_ROOT, "test", "mac"),
     cruby: lambda {},
-    load_files: lambda { [*%w[mind adpcm hearing].map { |f| File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "#{f}.rb") }, MAC_MIND_RB] },
+    load_files: lambda { [*%w[adpcm hearing dictation].map { |f| File.join(CONTROLLER_GEM_DIR, "mrblib", "stackchan-controller", "#{f}.rb") }, MAC_SOUND_RB] },
   }
   SUITES["drb-ble"] = {
     dir: File.join(REPO_ROOT, "mrbgems", "picoruby-drb-ble", "test"),

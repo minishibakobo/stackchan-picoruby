@@ -79,6 +79,8 @@ module StackChan
           with_link {}
         rescue Busy => e
           log "busy: #{e.message}"
+        rescue OtherVersion => e
+          log e.message
         end
         DRb.start_service("druby://#{@host}:#{@port}", self)
         @server_task    = answer(DRb.primary_server)
@@ -93,6 +95,9 @@ module StackChan
 
       def status
         @link.status.merge(
+          version:       VERSION,
+          robot_version: @ble.robot_version,
+          robot_commit:  @ble.robot_commit,
           ble_connected: @ble.connected?,
           last_face:     @session.state[:last_face],
           last_action:   @session.state[:last_action],

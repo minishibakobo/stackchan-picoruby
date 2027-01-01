@@ -17,9 +17,9 @@ paths:
 ## picotest Suite注入の仕組み
 
 - **device suite（`test/device/`）**: `test/picotest/harness.rb`がfakes（`test/fake_*.rb`）+stub（`test/picotest/stubs.rb`）+robot gemのmrblib（`peripheral.rb`除く）+scservo source+`apps/robot/app.rb`をhost VMに注入する。appはCRuby側でprismがtop-level `require`を落とし、`RobotApp.robot`に包み、`StackChan::Robot#run`をself返却stubに差し替えて読ませる（`test/device/app_test.rb`がfakeにwireして検証）。`picoruby-drb`はmrblibをsource注入、AOT kernelは`aot/kernels`のRubyを注入。
-- **pc suite（`test/pc/`）**: `mrbgems/picoruby-stackchan-controller`のmrblibと`apps/mac/app.rb`をそのままsource注入。`apps/ios/app.rb`/`apps/watchos/app.rb`は各testが`App`定数名だけ変えて`load`。`test/pc/stubs.rb`（偽の`FoundationModel`を含む。`Mind`とiOS appのAI返答が使う）+`FakeRadio`（切断・拒否模擬）/`FakeRobotRadio`+時計注入で回す。`PICOTEST_VM=`で別VM指定可。
+- **pc suite（`test/pc/`）**: `mrbgems/picoruby-stackchan-controller`のmrblibと`apps/mac/app.rb`をそのままsource注入。`apps/ios/app.rb`/`apps/watchos/app.rb`は各testが`App`定数名だけ変えて`load`。`test/pc/stubs.rb`（偽の`FoundationModel`を含む。`Mind`とiOS appのAI返答が使う。会話や感想の`Session`の動きは、test fileの中の小さい`StackChan.controller`で見る）+`FakeRadio`（切断・拒否模擬）/`FakeRobotRadio`+時計注入で回す。`PICOTEST_VM=`で別VM指定可。
 - **CRuby runnerとhost VMの二重読み込み**: picotest runnerはCRubyでtest fileを`load`して`Picotest::Test`サブクラスを列挙し、classごとにhost VM scriptを生成するため、test fileとstubはCRubyでも読める形を保つ。host VMは実物の`Task`を持ち`DRb`を持たないため、harnessが`picoruby-drb` mrblibをsource注入し、`Task` stubは`unless Object.const_defined?(:Task)`で囲んでhost VM実物を残す。
-- **mac suite（`test/mac/`）**: `Mind`と`pc/stackchan-pico/app/mac_mind.rb`だけをsource注入し、本物の`sleep_ms`と本物のshell commandで動かす（pc suiteの`sleep_ms`は時計を進めるだけの偽物なので、外のcommandの終了を待つcodeはそこで回せない）。picotestは注入sourceを1本のscriptに埋め込むため`__FILE__ == $0`が真になる。
+- **mac suite（`test/mac/`）**: `Dictation`と`pc/stackchan-pico/app/mac_sound.rb`だけをsource注入し、本物の`sleep_ms`と本物のshell commandで動かす（pc suiteの`sleep_ms`は時計を進めるだけの偽物なので、外のcommandの終了を待つcodeはそこで回せない）。picotestは注入sourceを1本のscriptに埋め込むため`__FILE__ == $0`が真になる。
 
 ## どこに書くか
 
@@ -37,7 +37,8 @@ paths:
 - **`bin/picorake test:changed`**: 検査ごとに、読むfileの中身、`vendor/`のtreeとhost VM、Rubyとccの版が、この機械で最後に合格した時と同じなら飛ばす（`lib/test_inputs.rb`、記録は`build/test/passed.json`）。gitの差分は見ないので、commitやbranchの切り替えに左右されない。どの検査が読むか書かれていないfileは、全部の検査が読むものとして扱う。rigorだけは`--incremental`で、変わったfileとそれに依存するfileだけを解析し直す（`docs/rigor.md`）。
 - **検査を足した時、検査が読むfileを増やした時**: `lib/test_inputs.rb`の`READS`へ書き、`bin/picorake test:inputs`（Linux、`strace`が要る）で、実際に読むfileと食い違わないことを確かめる。picotestの注入sourceは`harness.rb`の`load_files`から自動で入る。`READS`に無い`test-host/`のtestは`test_inputs_test.rb`が落とす。
 - **rigor型解析**: `rigor.baseline.json`に無いdiagnosticが1つでもあれば失敗する。`bin/picorake vendor:setup`済みが前提（初回に`vendor/rigor-tool`へgemset展開）。詳細は`docs/rigor.md`。
-- **`theorems/`（Lean）**: acceptanceやtestの1回の実演では確かめられない、どの入力の列・時刻でも成り立つ性質だけを置く。1つの入力で足りることはpicotestに書く。modelを変えずにcodeを変えると`theorems/Conform.lean`が`theorems/cases.rb`（本物のclassの入出力）との違いで落ちるので、modelと証明を合わせて直す。`sorry`と標準以外の公理は`Theorems.lean`がerrorにする。何を証明しているかの一覧は`README.md`「What the theorems say」。
-- **Linux（cloud session・CI）**: suite、rigor、firmware build、QEMU gateはLinuxでも動く。`LC_ALL=C.UTF-8`が無いと、日本語を含むsourceを読むCRuby側のtestが落ちる。必要なpackageは`.github/workflows/firmware.yml`。Swift・launchd・BLE・実機はMacだけ。
+- **`theorems/`（Lean）**: testや実機の検査の1回の実演では確かめられない、どの入力の列・時刻でも成り立つ性質だけを置く。1つの入力で足りることはpicotestに書く。modelを変えずにcodeを変えると`theorems/Conform.lean`が`theorems/cases.rb`（本物のclassの入出力）との違いで落ちるので、modelと証明を合わせて直す。`sorry`と標準以外の公理は`Theorems.lean`がerrorにする。何を証明しているかの一覧は`README.md`「What the theorems say」。
+- **Linux（cloud session・CI）**: suite、rigor、firmware build、QEMU gateはLinuxでも動く。必要なpackageは`.github/workflows/firmware.yml`。Swift・launchd・BLE・実機はMacだけ。
 - **メモリと並行の検査**: 部品に触らないCを変えたら、`cc`という名前で`gcc "$@" -fsanitize=address,undefined -fno-sanitize-recover=all`を呼ぶscriptをPATHの先頭に置き、`test-host/`のそのtestを流す。`-fsanitize=thread`は`duplex`で1件必ず出る（上書きされ得る読みを`claim`で確かめて捨てる作りのため）。
+- **locale**: localeの無いshell（Claudeのshell、GUIのappから起動したMCP server）では、CRubyが日本語を含むfileを読めずに落ちる。`bin/picorake`は、その時だけ`LC_ALL=C.UTF-8`を付ける。`test-host/`のfileを`ruby`で直接流す時は、自分で付ける。
 - **CI**: `deps.yml`はpushごと、`firmware.yml`は週次+手動で、firmwareのbuild、QEMU gate、`bin/picorake test`の全部を流す。`firmware.yml`対象を変えたら`gh workflow run firmware.yml`で起動する。

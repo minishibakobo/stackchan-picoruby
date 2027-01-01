@@ -1,15 +1,9 @@
 class MacAppTest < Picotest::Test
-  class StubVoice
-    def respond(prompt, _state)
-      "stub返答:#{prompt}"[0, 19]
-    end
-  end
-
   def setup
     FakeClock.reset(0)
     @radio = FakeRobotRadio.new
     central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: @radio, log_fn: ->(_line) {})
-    @daemon = App.wire(central: central, voice: StubVoice.new, clock: -> { FakeClock.now }, log: ->(_line) {},
+    @daemon = App.wire(central: central, clock: -> { FakeClock.now }, log: ->(_line) {},
                        out: ->(_line) {})
   end
 
@@ -24,7 +18,7 @@ class MacAppTest < Picotest::Test
 
   def test_remote_servo_right_after_a_servo_action_answers_the_ack_and_the_detail
     act("servo", "--yaw-left", "50", "--pitch-up", "30", "--time", "500")
-    result = @daemon.remote("servo", [{ "YL" => "40", "PU" => "20", "T" => "500" }])
+    result = @daemon.remote("command", [{ "YL" => "40", "PU" => "20", "T" => "500" }])
     assert_equal :ok, result[:status]
     assert_equal ".\n", result[:out][0]
     assert result[:out][1].start_with?("<YL_actual:")
@@ -38,9 +32,22 @@ class MacAppTest < Picotest::Test
   
   def test_a_remote_call_waits_where_the_scheduler_can_switch_tasks
     central = StackChan::Controller::Central.new(name_prefix: "StackChan", radio: PassingRadio.new, log_fn: ->(_line) {})
-    daemon = App.wire(central: central, voice: StubVoice.new, clock: -> { FakeClock.now }, log: ->(_line) {},
+    daemon = App.wire(central: central, clock: -> { FakeClock.now }, log: ->(_line) {},
                       out: ->(_line) {})
     assert_equal({ status: :ok, out: ["<stack_free:unknown>\n"], message: nil }, daemon.remote("stack_free", []))
+  end
+
+  def test_a_robot_of_another_version_answers_every_action_with_the_reason_and_is_tried_again
+    said = "0.9.0"
+    @radio.remote.define_singleton_method(:about) { ["<about:version:#{said},commit:1234567>\n"] }
+    result = act("face", "joy")
+    assert_equal :error, result[:status]
+    assert_true result[:message].include?("robotの版は0.9.0")
+    status = @daemon.status
+    assert_equal ["released", "0.9.0", StackChan::VERSION], [status[:link], status[:robot_version], status[:version]]
+    assert_equal [], @radio.rx_frames
+    said = StackChan::VERSION
+    assert_equal ok("OK face=joy"), act("face", "joy")
   end
 
   def test_face
@@ -87,23 +94,17 @@ class MacAppTest < Picotest::Test
     assert_equal ok("OK stop"), act("stop")
   end
 
-  def test_chat_smiles_then_says_the_reply_with_its_subtitle
-    assert_equal ok("reply=stub返答:こんにちは"), act("chat", "こんにちは")
-    assert_equal [{ "F" => 1 }, { "text" => "stub返答:こんにちは" }], @radio.rx_frames
-  end
-
-  def test_chat_no_speak_only_smiles
-    assert_equal ok("reply=stub返答:こんにちは"), act("chat", "--no-speak", "こんにちは")
-    assert_equal [{ "F" => 1 }], @radio.rx_frames
+  def test_a_tap_starts_nothing_on_the_mac
+    assert_equal [[], [], []], [App.tap_handlers, App.touch_handlers, App.reply_handlers]
+    assert_nil App.voice
   end
 
   def test_the_app_holds_the_link_for_ten_seconds
     assert_equal 10_000, App.hold_ms
   end
 
-  def test_the_app_declares_face_led_servo_torque_selftest_tell_play_stop_chat_photo_look_and_watch
+  def test_the_app_declares_face_led_servo_torque_selftest_tell_play_stop_photo_watch_and_listen
     names = App.actions.map { |pair| pair[0] }
-    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :tell, :play, :stop, :chat, :photo, :look,
-                  :watch, :listen, :talk], names
+    assert_equal [:connect, :status, :face, :led, :servo, :torque, :selftest, :tell, :play, :stop, :photo, :watch, :listen], names
   end
 end

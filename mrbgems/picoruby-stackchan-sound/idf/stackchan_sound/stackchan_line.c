@@ -8,7 +8,7 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 
-#include "../../engine/overlay/src/stackchan_voice_port.h"
+#include "../../engine/stackchan_voice_port.h"
 #include "../../include/stackchan_dma_clock.h"
 #include "../../include/stackchan_duplex.h"
 #include "../../include/stackchan_ear.h"
@@ -112,23 +112,15 @@ static stackchan_resampler_t up;
 static int up_rate;
 static bool cut;
 
-static stackchan_resample_kind_t
-up_kind(int rate)
-{
-  switch (rate) {
-  case 8000: return STACKCHAN_RESAMPLE_8K_TO_48K;
-  case 16000: return STACKCHAN_RESAMPLE_16K_TO_48K;
-  default: return STACKCHAN_RESAMPLE_24K_TO_48K;
-  }
-}
-
 bool
 stackchan_voice_port_write(const int16_t *samples, int count, int rate)
 {
   int16_t louder[PIECE * 6];
   if (!is_open) return false;
   if (rate != up_rate) {
-    stackchan_resample_init(&up, up_kind(rate));
+    stackchan_resample_init(&up, rate == 8000    ? STACKCHAN_RESAMPLE_8K_TO_48K
+                                 : rate == 16000 ? STACKCHAN_RESAMPLE_16K_TO_48K
+                                                 : STACKCHAN_RESAMPLE_24K_TO_48K);
     up_rate = rate;
   }
   while (count > 0) {

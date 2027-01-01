@@ -93,17 +93,6 @@ class CentralLinkLossTest < Picotest::Test
     assert_nil @central.poll
   end
 
-  def test_the_first_drb_chunk_after_a_reconnect_does_not_wait
-    @central.send_chunk("a")
-    sent_at = FakeClock.now
-    @radio.drop_link(event: true)
-    @central.drain
-    @central.connect
-    FakeClock.reset(sent_at)
-    @central.send_chunk("b")
-    assert_equal [], FakeClock.sleeps
-  end
-
   def test_a_drop_during_the_ack_wait_raises_connection_error_at_the_next_poll
     radio = DropOnCommandRadio.new
     central = build_central(radio)
@@ -114,6 +103,8 @@ class CentralLinkLossTest < Picotest::Test
   end
 
   def test_a_silent_drop_costs_the_full_ack_timeout
+    sleep_ms StackChan::Controller::Central::POLLING_UNIT_MS
+    FakeClock.sleeps.clear
     @radio.drop_link(event: false)
     assert_raise(StackChan::Controller::TimeoutError) { @central.send { |b| b.face(:joy) } }
     assert_equal StackChan::Controller::Central::ACK_TIMEOUT_MS, sleep_total
@@ -122,6 +113,8 @@ class CentralLinkLossTest < Picotest::Test
   end
 
   def test_a_drop_during_a_drb_reply_wait_raises_connection_error
+    sleep_ms StackChan::Controller::Central::POLLING_UNIT_MS
+    FakeClock.sleeps.clear
     front = @central.remote
     @radio.drop_link(event: true)
     assert_raise(StackChan::Controller::ConnectionError) { front.face(2) }

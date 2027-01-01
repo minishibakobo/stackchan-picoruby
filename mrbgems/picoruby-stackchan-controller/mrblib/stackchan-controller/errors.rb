@@ -5,6 +5,7 @@ module StackChan
     class DeviceError < Error; end
     class ConnectionError < Error; end
     class Busy < ConnectionError; end
+    class OtherVersion < Error; end
     class LinkChanged < Error; end
   end
 end

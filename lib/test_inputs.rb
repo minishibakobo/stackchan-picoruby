@@ -8,28 +8,29 @@ class TestInputs
   RUNNER = %w[Gemfile Gemfile.lock .ruby-version Rakefile bin/picorake lib/build_paths.rb lib/firmware_inputs.rb lib/job_pool.rb lib/test_inputs.rb
               tools/tasks.rb tools/test.rb test/picotest/harness.rb].freeze
   BROAD = {
-    "rigor" => %w[{acceptance,apps,lib,mrbgems,pc,test,test-host}/**/*.rb mrbgems/*/sig/*.rbs .rigor.dist.yml rigor.baseline.json tools/rigor.rb],
+    "rigor" => %w[{check,apps,lib,mrbgems,pc,test,test-host}/**/*.rb mrbgems/*/sig/*.rbs .rigor.dist.yml rigor.baseline.json tools/rigor.rb],
     "host source_rules_test.rb" => %w[**/*],
+    "host check_sheet_test.rb" => %w[**/*],
   }.freeze
-  ONLY_BROAD = %w[**/*.md LICENSE .mcp.json .rigor.dist.yml rigor.baseline.json tools/rigor.rb mrbgems/*/sig/*.rbs acceptance/results/*
+  ONLY_BROAD = %w[**/*.md LICENSE .mcp.json .rigor.dist.yml rigor.baseline.json tools/rigor.rb mrbgems/*/sig/*.rbs check/results/*
                   test-host/source_rules_test.rb apps/{ios,watchos}/Sources/*.swift apps/{ios,watchos}/project.yml pc/transcribe/*.swift].freeze
   FIRMWARE = FirmwareInputs::PATHS.flat_map { |path| [path, "#{path}/**/*"] }.freeze
   LOGIC = %w[test-host/logic_library.rb lib/aot_kernels.rb tools/aot/setup.sh aot/*.pin mrbgems/picoruby-stackchan_logic/**/*].freeze
   DEVICE_GEMS = "mrbgems/picoruby-{stackchan-led,si12t,ft6336,es7210,aw88298,drb-ble,stackchan-robot}/mrblib/**/*.rb"
-  DEVICE_TOOLS = %w[tools/device.rb lib/{qemu_gate,esp_port,device_lock}.rb lib/deploy/*.rb].freeze
+  DEVICE_TOOLS = %w[tools/device.rb VERSION lib/{qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
   ROBOT_APP = "apps/robot/app.rb"
   SOUND = "mrbgems/picoruby-stackchan-sound/**/*"
   CONTROLLER = "mrbgems/picoruby-stackchan-controller/mrblib/**/*.rb"
-  MAC = ["pc/stackchan-pico/app/*.rb", "apps/mac/app.rb", "mrbgems/picoruby-drb-ble/mrblib/*.rb", CONTROLLER].freeze
+  MAC = ["VERSION", "pc/stackchan-pico/app/*.rb", "apps/mac/app.rb", "mrbgems/picoruby-drb-ble/mrblib/*.rb", CONTROLLER].freeze
   READS = {
     "qemu_check" => [*FIRMWARE, *DEVICE_TOOLS, ROBOT_APP, DEVICE_GEMS, "mrbgems/*/mrbgem.rake", "build_config/qemu_console.sdkconfig", "tools/picoruby_build.sh"],
     "theorems" => ["theorems/**/*", "tools/theorems.rb", "mrbgems/picoruby-stackchan_logic/kernel/*.rb", CONTROLLER,
                    "mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/*.rb", "apps/*/app.rb"],
-    "host acceptance_ops_test.rb" => %w[acceptance/ops.rb lib/device_lock.rb],
-    "host acceptance_test.rb" => [*FIRMWARE, ROBOT_APP, "acceptance/*.rb", "lib/{flash_identity,device_lock}.rb"],
+    "host check_ops_test.rb" => %w[check/ops.rb check/stop.rb lib/device_lock.rb],
+    "host check_runner_test.rb" => [*FIRMWARE, ROBOT_APP, "check/*.rb", "check/definition.yml", "lib/{flash_identity,device_lock}.rb"],
     "host aot_kernels_test.rb" => %w[lib/aot_kernels.rb],
     "host app_requires_test.rb" => ["tools/device.rb", ROBOT_APP],
-    "host apple_app_env_test.rb" => %w[tools/picoruby_build.sh],
+    "host apple_app_env_test.rb" => %w[tools/picoruby_build.sh VERSION],
     "host barge_test.rb" => %w[mrbgems/picoruby-stackchan_logic/kernel/*.rb],
     "host board_settings_test.rb" => %w[build_config/partitions.csv build_config/cores3.sdkconfig mrbgems/picoruby-stackchan-board/**/*],
     "host call_test.rb" => ["test-host/fixtures/call_line.c", "mrbgems/picoruby-stackchan-home/**/*", SOUND],
@@ -52,9 +53,12 @@ class TestInputs
     "host picoruby_build_test.rb" => %w[tools/picoruby_build.sh],
     "host pinned_file_test.rb" => [SOUND],
     "host qemu_gate_test.rb" => ["lib/qemu_gate.rb", "build_config/qemu_console.sdkconfig", ROBOT_APP, "mrbgems/**/mrbgem.rake", DEVICE_GEMS],
-    "host r2p2_ref_test.rb" => %w[acceptance/lock.yml],
-    "host rakefile_qemu_vm_test.rb" => ["tools/*.rb", *DEVICE_TOOLS, DEVICE_GEMS],
-    "host spoken_test.rb" => ["test-host/fixtures/spoken.c", SOUND],
+    "host r2p2_ref_test.rb" => %w[check/lock.yml],
+    "host rakefile_qemu_vm_test.rb" => ["tools/*.rb", "check/{sheet.rb,definition.yml}", *DEVICE_TOOLS, DEVICE_GEMS],
+    "host robot_mcp_test.rb" => ["lib/robot_mcp.rb", "lib/version.rb", "VERSION", "tools/pc.rb", *MAC],
+    "host version_test.rb" => %w[VERSION lib/version.rb pc/stackchan-pico/StackchanPico-Info.plist apps/{ios,watchos}/project.yml],
+    "host release_sync_test.rb" => %w[lib/release_sync.rb lib/version.rb check/{sheet.rb,definition.yml} README.md Rakefile tools/{device,pc}.rb mrbgems/picoruby-stackchan-controller/mrbgem.rake pc/stackchan-pico/app/boot_daemon.rb apps/{ios,watchos}/project.yml],
+    "host voice_test.rb" => ["test-host/fixtures/voice_player.c", "test-host/fixtures/voice/*", SOUND],
     "host stackchan_wrapper_test.rb" => %w[pc/stackchan-pico/bin/stackchan],
     "host stream_test.rb" => [*LOGIC, "test-host/fixtures/stream_player.c", SOUND, CONTROLLER],
     "host test_inputs_test.rb" => [],
@@ -62,7 +66,6 @@ class TestInputs
     "device face_golden_test.rb" => %w[spec/golden/*],
     "pc ios_app_test.rb" => %w[apps/ios/app.rb],
     "pc watchos_app_test.rb" => %w[apps/watchos/app.rb],
-    "mac mac_mind_test.rb" => %w[pc/stackchan-pico/app/boot_see.rb],
   }.freeze
   STARTS = "/the-check-starts-here"
   FLAGS = File::FNM_PATHNAME | File::FNM_DOTMATCH | File::FNM_EXTGLOB

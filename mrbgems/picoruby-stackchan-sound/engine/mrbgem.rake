@@ -1,31 +1,15 @@
 require "#{ENV.fetch('C_MRBGEM_DIR')}/lib/c_mrbgem"
-require "#{ENV.fetch('C_MRBGEM_DIR')}/examples/kana/dictionary"
 
-kana = CMrbgem::Build.fetch('https://github.com/kyoro/kana-c-mini', '8f4153cf2f4f4c6256e4968104e1c68926b32a8f')
-koyori = CMrbgem::Build.fetch('https://github.com/yossy79/Koyori-TTS-Nano', '5c923f01cc77edd9ccd8f4e3f8e8b6beb5d91c88')
+yomi = CMrbgem::Build.fetch('https://github.com/minishibakobo/picoruby-yomi', 'a350c04a480c2811d5625e7d4a1893319b521ef9')
+mio = CMrbgem::Build.fetch('https://github.com/minishibakobo/rubymiotts', '1a90f926edd37e9fdcf6dae421806ec6593eb4a4')
 
-work = CMrbgem::Build.dir('stackchan_voice')
-tree = File.join(work, 'koyori')
-FileUtils.rm_rf(tree)
-%w[src models speakers].each do |part|
-  FileUtils.mkdir_p(tree)
-  FileUtils.cp_r(File.join(koyori, part), tree)
-end
-FileUtils.cp_r(File.join(__dir__, 'overlay', '.'), tree)
-
-model = File.join(tree, 'src', 'a34.h')
-in_static_ram = 'static float H[Max][96],T[Max][96],input[Max][18];'
-source = File.read(model)
-raise "#{model} no longer declares #{in_static_ram}" unless source.include?(in_static_ram)
-File.write(model, source.sub(in_static_ram, 'static float (*H)[96],(*T)[96],(*input)[18];'))
-
-dictionary = File.join(work, 'kana_dictionary.c')
-File.write(dictionary, KanaDictionary.source("#{kana}/dictionaries/kana-228k.krd"))
+dictionary = File.join(CMrbgem::Build.dir('stackchan_voice'), 'yomi_dictionary.c')
+rows = File.binread("#{yomi}/dic/yomi-l.dic").bytes.each_slice(64).map { |row| row.join(',') }
+File.write(dictionary, "#include <stdint.h>\nconst uint8_t yomi_dictionary[] = {\n#{rows.join(",\n")}\n};\nconst uint32_t yomi_dictionary_bytes = sizeof yomi_dictionary;\n")
 
 CMrbgem::Build.gem('stackchan_voice',
-  headers: ["#{tree}/src/stackchan_voice.h"],
-  sources: [*%w[stackchan_voice KoyoriVoice frontend/reading].map { "#{tree}/src/#{_1}.cpp" },
-            *%w[jdict kana_c kana_num].map { "#{kana}/src/#{_1}.c" }, dictionary],
-  includes: ["#{tree}/src", "#{kana}/include"],
-  license: ['MIT', 'Apache-2.0', 'BSD-3-Clause', 'LicenseRef-Koyori-Model-2.0'],
+  headers: ["#{__dir__}/stackchan_voice.h"],
+  sources: ["#{__dir__}/stackchan_voice.c", "#{mio}/src/speak.c", "#{yomi}/src/yomi.c", dictionary],
+  includes: [__dir__, "#{mio}/src", "#{mio}/voices", "#{yomi}/src"],
+  license: ['MIT', 'Apache-2.0', 'BSD-3-Clause'],
   tool: ENV.fetch('SPINEL_MRBGEM_DIR'))

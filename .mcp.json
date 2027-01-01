@@ -1,10 +1,10 @@
 {
   "mcpServers": {
-    "xcode": {
+    "stackchan": {
       "type": "stdio",
-      "command": "xcrun",
+      "command": "bin/picorake",
       "args": [
-        "mcpbridge"
+        "pc:mcp"
       ],
       "env": {}
     },

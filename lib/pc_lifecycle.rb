@@ -30,7 +30,7 @@ class PcLifecycle
     end
 
     daemon = LaunchAgent.daemon_job(root: @c[:root], vm_app: @c[:vm_app], port: @c[:port],
-                                    prefix: @c[:prefix], ble_fake: @c[:ble_fake], stub: @c[:stub],
+                                    prefix: @c[:prefix], ble_fake: @c[:ble_fake],
                                     logdir: @c[:logdir], ns: @c[:ns])
 
     start(daemon, @c[:port])

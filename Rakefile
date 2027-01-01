@@ -17,6 +17,8 @@ VISION_REPO   = ENV["PICORUBY_VISION_REPO"]   || "https://github.com/minishibako
 VISION_REF    = ENV["PICORUBY_VISION_REF"]    || "main"
 VISION_GEMDIR = ENV["PICORUBY_VISION_GEMDIR"] || File.expand_path("vendor/picoruby-vision", __dir__)
 
+APPLE_VERSION = File.read(File.expand_path("VERSION", __dir__)).strip.delete_suffix("-dev")
+
 namespace :vendor do
   desc "Fetch the vendored build trees (bin/picorake has fetched R2P2-ESP32 to run at all; R2P2-darwin, picoruby-foundation-model, picoruby-vision)"
   task setup: ["vendor:r2p2_darwin:setup", "vendor:foundation_model:setup", "vendor:vision:setup"]
@@ -316,6 +318,7 @@ namespace :pc do
     sh "mkdir", "-p", macos_dir
     sh "cp", vm, File.join(macos_dir, "picoruby")
     sh "cp", File.expand_path("pc/stackchan-pico/StackchanPico-Info.plist", __dir__), File.join(app, "Contents", "Info.plist")
+    sh "/usr/bin/plutil", "-replace", "CFBundleShortVersionString", "-string", APPLE_VERSION, File.join(app, "Contents", "Info.plist")
     sh "codesign", "--force", "--deep", "-s", "-", "-r=designated => identifier \"com.bash0c7.stackchanpico\"", app
     puts "[pc:app_bundle] #{app} ready"
   end
@@ -328,9 +331,14 @@ namespace :pc do
        File.expand_path("apps/ios/Sources/Transcriber.swift", __dir__)
   end
 
-  desc "(re)start the daemon under launchd. STUB=1 / BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_LOGDIR= / NS="
+  desc "(re)start the daemon under launchd. BLE_FAKE=1 / ALLOW_BUSY=1 / PREFIX= / STACKCHAN_PORT= / STACKCHAN_LOGDIR= / NS="
   task :up do
     tool "pc", "pc:up"
+  end
+
+  desc "MCP server over stdio for the running daemon: drive the robot, read its state, measurements and log (.mcp.json starts it)"
+  task :mcp do
+    exec(*tool_argv("pc", "pc:mcp"))
   end
 
   desc "stop the daemon and remove its launchd definition"
@@ -348,6 +356,7 @@ def apple_app_env(platform)
   app = APPLE_APPS.fetch(platform)
   { "APP_DIR"             => File.expand_path("apps/#{platform}", __dir__),
     "APP_NAME"            => "stackchan",
+    "STACKCHAN_VERSION"   => APPLE_VERSION,
     "APP_SCHEME"          => app[:scheme],
     "APP_BUNDLE"          => app[:bundle],
     "MRUBY_CONFIG"        => File.expand_path("build_config/darwin-stackchan-#{platform}-sim.rb", __dir__),
@@ -393,39 +402,51 @@ namespace :ios do
   end
 end
 
-namespace :acceptance do
-  desc "Pin every tree in acceptance/lock.yml, build from this checkout and flash the firmware once (the only firmware write of a report), then send the app (~20 min). STAMP= names the report"
-  task :deploy do
-    tool "acceptance", "acceptance:deploy"
-  end
-
-  desc "Boot the app under QEMU, then on a PASS re-send only the app (never the firmware) to the deployed board, read the identity and boot again; empties the check. STAMP= or the latest report"
-  task :app do
-    tool "acceptance", "acceptance:app"
-  end
-
-  desc "Check the deployed firmware without writing flash: identity, boot, pc:up, BLE + dRuby, timings, controller, questions (~25 min). STAMP= or the latest report; FROM=<step> keeps the earlier steps"
+namespace :release do
+  desc "Say whether robot, apps, documents, skills, rules and the check sheet are in step for the version a person ordered: VERSION=0.0.0. Makes no tag"
   task :check do
-    tool "acceptance", "acceptance:check"
+    tool "release", "release:check"
+  end
+end
+
+namespace :check do
+  desc "Write the check sheet of this change from check/definition.yml: what to check on the desk, on the robot and by a person, and what is left out and why. BASE= (default: the commit that last passed on the robot) COMMIT= (default: this tree)"
+  task :sheet do
+    tool "check", "check:sheet"
   end
 
-  desc "Build apps/ios and apps/watchos for the device at the locked R2P2-darwin, run the iPhone app in batch mode against the deployed firmware, then hand the robot Mac → iPhone → Mac (a paired iPhone, no one tapping). STAMP= or the latest report"
-  task :darwin do
-    tool "acceptance", "acceptance:darwin"
+  desc "Pin every tree in check/lock.yml, build from this checkout and flash the firmware once (the only firmware write of a report), then send the app (~20 min). STAMP= names the report"
+  task :deploy do
+    tool "check", "check:deploy"
   end
 
-  desc "Measure the echo canceller with its filter at 4, 3 and 2: its time, what it leaves, how often the robot stops itself (~3 min, a quiet room, after a check). STAMP= or the latest report"
+  desc "Boot the app under QEMU, then on a PASS re-send only the app (never the firmware) to the deployed board, read the identity and boot again; empties the checks. STAMP= or the latest report"
+  task :app do
+    tool "check", "check:app"
+  end
+
+  desc "Run the items of the sheet that the machine judges on the deployed robot, without writing flash. ONLY=a,b runs those again. STAMP= or the latest report"
+  task :auto do
+    tool "check", "check:auto"
+  end
+
+  desc "Build apps/ios and apps/watchos for the device at the locked R2P2-darwin and run the iPhone's items of the sheet (a paired, unlocked iPhone, no one tapping). STAMP= or the latest report"
+  task :iphone do
+    tool "check", "check:iphone"
+  end
+
+  desc "Record that a person accepts a failure of a machine's item: ITEM= REASON=. It asks on the terminal. STAMP= or the latest report"
+  task :waive do
+    tool "check", "check:waive"
+  end
+
+  desc "Show a person each item of the sheet, one at a time and without a time limit, and record the answer. Refuses while a machine's item is open. ONLY=a,b. STAMP= or the latest report"
+  task :human do
+    tool "check", "check:human"
+  end
+
+  desc "Measure the echo canceller with its filter at 4, 3 and 2: its time, what it leaves, how often the robot stops itself (~3 min, a quiet room, after check:deploy). STAMP= or the latest report"
   task :filters do
-    tool "acceptance", "acceptance:filters"
-  end
-
-  desc "Ask again for the touches and the voice nobody gave the check: head, screen, corners, interruption. STAMP= or the latest report"
-  task :touch do
-    tool "acceptance", "acceptance:touch"
-  end
-
-  desc "Ask the questions the check left unanswered (it ran without a TTY). STAMP= or the latest report"
-  task :answer do
-    tool "acceptance", "acceptance:answer"
+    tool "check", "check:filters"
   end
 end

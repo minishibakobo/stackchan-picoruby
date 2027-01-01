@@ -4,7 +4,7 @@
 
 #include "../../mrbgems/picoruby-stackchan-home/include/stackchan_call.h"
 #include "../../mrbgems/picoruby-stackchan-home/include/stackchan_call_port.h"
-#include "../../mrbgems/picoruby-stackchan-sound/engine/overlay/src/stackchan_voice_port.h"
+#include "../../mrbgems/picoruby-stackchan-sound/engine/stackchan_voice_port.h"
 #include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_ear.h"
 #include "../../mrbgems/picoruby-stackchan-sound/include/stackchan_ear_port.h"
 

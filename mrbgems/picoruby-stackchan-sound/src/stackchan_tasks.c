@@ -1,6 +1,6 @@
 #include "multicore_task.h"
 
-#include "../engine/overlay/src/stackchan_voice_port.h"
+#include "../engine/stackchan_voice_port.h"
 #include "../include/stackchan_tasks.h"
 
 static multicore_task_t ear, voice;

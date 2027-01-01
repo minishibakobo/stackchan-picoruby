@@ -10,8 +10,6 @@
   <string>StackchanPico</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
-  <key>CFBundleShortVersionString</key>
-  <string>1.0</string>
   <key>NSBluetoothAlwaysUsageDescription</key>
   <string>StackChan PC-side control CLI connects to a physical StackChan over BLE.</string>
   <key>NSBluetoothPeripheralUsageDescription</key>

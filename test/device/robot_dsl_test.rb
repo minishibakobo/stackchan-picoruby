@@ -279,7 +279,7 @@ class RobotDslTest < Picotest::Test
 
   def test_remote_shadowing_a_built_in_raises
     assert_raise(ArgumentError) do
-      StackChan.robot { |bot| base_faces(bot); bot.remote(:face) { |_r| } }
+      StackChan.robot { |bot| base_faces(bot); bot.remote(:command) { |_r| } }
     end
   end
 

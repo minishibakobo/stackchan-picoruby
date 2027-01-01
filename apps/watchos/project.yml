@@ -70,6 +70,7 @@ targets:
         INFOPLIST_KEY_WKWatchOnly: "YES"
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Connect to your Stack-chan robot over Bluetooth."
         TARGETED_DEVICE_FAMILY: "4"
+        MARKETING_VERSION: ${STACKCHAN_VERSION}
         PRODUCT_BUNDLE_IDENTIFIER: com.bash0c7.picoruby.WatchStackchan
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: SM5792D355

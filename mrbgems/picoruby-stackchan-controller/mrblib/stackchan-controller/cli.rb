@@ -115,7 +115,7 @@ module StackChan
       def verb_remote(args)
         msg = args.shift
         unless msg
-          out "remote <command|face|servo|led|text|torque|read_pos> [KEY=VALUE ... | ARG ...]"
+          out "remote command KEY=VALUE ... | remote NAME [ARG ...]"
           return 0
         end
         call_args = args

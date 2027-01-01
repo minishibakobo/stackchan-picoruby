@@ -97,8 +97,8 @@ class RakefileQemuVmTest < Test::Unit::TestCase
     end
   end
 
-  def test_the_acceptance_script_refuses_a_device_task_it_loads
-    script = File.join(ROOT, 'tools', 'acceptance.rb')
+  def test_the_check_script_refuses_a_device_task_it_loads
+    script = File.join(ROOT, 'tools', 'check.rb')
     out = IO.popen([RbConfig.ruby, script, 'r2p2:boards', { err: [:child, :out] }], &:read)
     assert_false $?.success?
     assert_match(/does not run r2p2:boards/, out)

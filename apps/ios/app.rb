@@ -1,6 +1,7 @@
 App = StackChan.controller do |c|
   c.hold 10_000
-  mind = StackChan::Controller::Mind.new(timeout_ms: 10_000, correct_timeout_ms: 4_000, body: true)
+  mind = StackChan::Controller::Mind.new(timeout_ms: 10_000, correct_timeout_ms: 4_000, body: true,
+                                         dictation: StackChan::Controller::Dictation.new(dir: ENV['TMPDIR'] || '/tmp'))
   c.voice mind
 
   faces = [:smile, :joy, :surprised, :neutral, :sad, :angry]
@@ -90,27 +91,41 @@ App = StackChan.controller do |c|
   c.action(:watch, label: "Watch") { |s, _a| s.watch(60) ? "OK watch=60" : "NG watch" }
 
   c.action(:listen, label: "Listen") do |s, _a|
-    blocks = s.hear
-    next "nothing was said" unless blocks
-    path = "#{ENV['TMPDIR'] || '/tmp'}/stackchan-heard-#{Machine.board_millis}.wav"
-    File.open(path, "wb") { |f| f.write(StackChan::Controller::Hearing.wav(blocks)) }
-    "heard=#{path}"
+    heard = s.listen
+    next "nothing was said" unless heard
+    reply = s.chat(heard, speak: false)
+    s.tell(reply) if reply
+    ["heard=#{heard}", "reply=#{reply || '(none)'}"]
   end
 
-  c.action(:auto_start, label: "Auto start") { |s, _a| auto.start(s) }
+  c.action(:talk, label: "Talk") { |s, _a| "OK talk=#{s.converse}" }
+
+  showing = false
+
+  c.action(:auto_start, label: "Auto start") { |s, _a| showing = true; auto.start(s) }
   c.action(:auto_step, label: "Auto step") { |s, _a| auto.step(s) }
-  c.action(:auto_stop, label: "Auto stop") { |s, _a| auto.stop(s) }
-  c.action(:react_start, label: "React start") { |s, _a| react.start(s) }
+  c.action(:auto_stop, label: "Auto stop") { |s, _a| showing = false; auto.stop(s) }
+  c.action(:react_start, label: "React start") { |s, _a| showing = true; react.start(s) }
   c.action(:react_step, label: "React step") { |s, _a| react.step(s) }
-  c.action(:react_stop, label: "React stop") { |s, _a| react.stop(s) }
+  c.action(:react_stop, label: "React stop") { |s, _a| showing = false; react.stop(s) }
 
   c.on_touch do |_s, zone|
     auto.touched(zone)
     react.touched(zone)
   end
-  c.on_tap do |_s, _x, _y|
-    auto.tapped
-    react.tapped
+  c.on_tap do |s, _x, _y|
+    if showing
+      auto.tapped
+      react.tapped
+    else
+      Task.new(name: "talk") do
+        begin
+          s.converse
+        rescue StackChan::Controller::Error => e
+          $stderr.write("[talk] #{e.class}: #{e.message}\n")
+        end
+      end
+    end
   end
   c.on_reply { |s, _text| s.face(:smile) }
 end
