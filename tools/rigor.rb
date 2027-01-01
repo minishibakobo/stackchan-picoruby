@@ -6,6 +6,7 @@ require "tempfile"
 require "tmpdir"
 require "yaml"
 require_relative "tasks"
+require_relative "one_at_a_time"
 
 ROOT = File.expand_path("..", __dir__)
 
@@ -24,10 +25,7 @@ end
 def rigor_relativize(path) = path.delete_prefix("#{ROOT}/")
 def rigor_absolutize(path) = path.end_with?(".rb") ? File.join(ROOT, path) : path
 
-task "rigor:setup" do
-  stamp = File.join(RIGOR_ROOT, "stamp")
-  want = [RIGOR_COMMIT, RBS_VERSION, RUBY_DESCRIPTION, RbConfig.ruby].join("\n")
-  next if File.exist?(stamp) && File.read(stamp) == want
+def rigor_install(stamp, want)
   FileUtils.rm_rf(RIGOR_ROOT)
   gem = File.join(RbConfig::CONFIG["bindir"], "gem")
   Dir.mktmpdir do |dir|
@@ -41,6 +39,12 @@ task "rigor:setup" do
     end
   end
   File.write(stamp, want)
+end
+
+task "rigor:setup" do
+  stamp = File.join(RIGOR_ROOT, "stamp")
+  want = [RIGOR_COMMIT, RBS_VERSION, RUBY_DESCRIPTION, RbConfig.ruby].join("\n")
+  OneAtATime.hold { rigor_install(stamp, want) unless File.exist?(stamp) && File.read(stamp) == want }
 end
 
 task "rigor:assert_signatures" do

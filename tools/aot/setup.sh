@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+[ "${STACKCHAN_MAKING:-}" = "$ROOT/build/making.lock" ] ||
+  exec ruby --disable=gems,rubyopt "$ROOT/tools/one_at_a_time.rb" "$ROOT/tools/aot/setup.sh" "$@"
 DEST="$ROOT/build/aot"
 SPINEL_MRBGEM_REPO=${SPINEL_MRBGEM_REPO:-https://github.com/minishibakobo/spinel-mrbgem.git}
 SPINEL_REPO=${SPINEL_REPO:-https://github.com/matz/spinel.git}
