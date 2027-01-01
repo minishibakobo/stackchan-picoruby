@@ -116,4 +116,29 @@ class PhotoTest < Picotest::Test
     assert_equal "OK watch=off", @daemon.act(:watch, ["off"])[:out]
     assert_equal [[:start, 60], [:start, 120], [:stop]], @eye.calls
   end
+
+  def failure
+    yield
+    nil
+  rescue StackChan::Controller::Error => e
+    [e.class, e.message]
+  end
+
+  def test_a_photo_that_does_not_end_is_given_up_after_ten_seconds
+    @eye.sizes = [0]
+    FakeClock.sleeps.clear
+    assert_equal [StackChan::Controller::TimeoutError, "the photo did not end"], failure { @daemon.session.photo }
+    assert_equal 50, FakeClock.sleeps.select { |ms| ms == 200 }.size
+  end
+
+  def test_a_photo_that_failed_says_how_the_camera_is
+    @eye.sizes = [-1]
+    assert_equal [StackChan::Controller::DeviceError, "no photo: <camera:off,error:none>"], failure { @daemon.session.photo }
+  end
+
+  def test_a_photo_of_one_byte_is_a_photo
+    @eye.sizes = [1]
+    @eye.jpeg = "j"
+    assert_equal "j", @daemon.session.photo
+  end
 end

@@ -442,4 +442,208 @@ class SessionTest < Picotest::Test
     assert_equal :error, chat("hello", speak: true)[:status]
     assert_equal 1, token.size
   end
+
+  def test_only_the_last_sixteen_touches_nobody_polled_are_kept
+    face("neutral")
+    @radio.touch([0, 0])
+    tick_until(FakeClock.now + 1_000)
+    16.times { |i| @radio.touch([i + 1, 0]) }
+    tick_until(FakeClock.now + 1_000)
+    polled = []
+    while (event = @daemon.poll_touch)
+      polled << event[:tap][0]
+    end
+    assert_equal (1..16).to_a, polled
+  end
+
+  def test_a_tap_is_answered_up_to_three_seconds_after_it_came
+    taps = []
+    @daemon.on_tap { |_s, x, _y| taps << x }
+    face("joy")
+    FakeClock.reset(10_000)
+    @link.touches << [[1, 0], 7_000] << [[2, 0], 6_999] << [[3, 0], 9_000]
+    @daemon.tick
+    assert_equal [1, 3], taps
+  end
+
+  def handled(error, drop: false)
+    build
+    @daemon.on_touch do |_s, _zone|
+      @radio.drop_link(event: true) if drop
+      @central.drain
+      raise error, "why"
+    end
+    face("joy")
+    @logs.clear
+    @radio.touch(1)
+    tick_until(FakeClock.now + 1_000)
+    [@link.state, @logs]
+  end
+
+  def test_what_went_wrong_in_a_handler_is_logged_and_only_a_lost_link_is_released
+    c = StackChan::Controller
+    assert_equal [:released, ["on_touch StackChan::Controller::ConnectionError: why"]], handled(c::ConnectionError)
+    assert_equal [:held, ["on_touch StackChan::Controller::TimeoutError: why"]], handled(c::TimeoutError)
+    assert_equal [:released, ["on_touch StackChan::Controller::TimeoutError: why"]], handled(c::TimeoutError, drop: true)
+    assert_equal [:held, ["on_touch IOError: why"]], handled(IOError)
+  end
+
+  def test_a_remote_call_to_a_busy_robot_is_busy_and_a_failed_one_is_logged
+    @radio.advertising = false
+    assert_equal({ status: :busy, out: nil, message: StackChan::Controller::Link::BUSY_MESSAGE }, @daemon.remote(:pace))
+    @radio.advertising = true
+    @logs.clear
+    result = @daemon.remote(:nothing_like_it)
+    assert_equal :error, result[:status]
+    assert_equal ["remote nothing_like_it RuntimeError: #{result[:message]}"], @logs
+  end
+
+  def test_a_call_made_while_the_token_was_handed_back_takes_it_again
+    sizes = []
+    @daemon.linked do
+      sizes << token.size
+      @daemon.unlocked { sizes << token.size; @daemon.linked { sizes << token.size } }
+      sizes << token.size
+    end
+    assert_equal [0, 1, 0, 0], sizes
+  end
+
+  def test_every_call_is_the_last_action
+    face("neutral")
+    s = @daemon.session
+    calls = { amp_volume: -> { s.amp_volume(-3) }, face: -> { s.face(:joy) }, led: -> { s.led(:both, :red) },
+              servo: -> { s.servo(yaw_left: 10) }, torque: -> { s.torque(true) }, selftest: -> { s.selftest },
+              tell: -> { s.tell("やあ") }, play: -> { s.play("abcd") }, stop: -> { s.stop }, chat: -> { s.chat("hi", speak: false) },
+              watch: -> { s.watch(5) }, remote: -> { s.remote(:pace) } }
+    assert_equal calls.keys.map(&:to_s), calls.values.map { |call| call.call; s.state[:last_action] }
+    assert_equal ["joy", "やあ", "hi"], [s.state[:last_face], s.state[:last_say], s.state[:last_heard]]
+  end
+
+  def test_half_a_position_is_unknown
+    face("neutral")
+    [:@yaw, :@pitch].each do |axis|
+      build
+      @radio.instance_variable_get(axis).define_singleton_method(:read_pos) { nil }
+      raised = nil
+      begin
+        @daemon.session.read_pos
+      rescue StackChan::Controller::DeviceError => e
+        raised = e.message
+      end
+      assert_equal "device returned unknown raw position", raised
+    end
+  end
+
+  def test_an_answer_that_was_not_spoken_is_logged_and_not_remembered
+    face("neutral")
+    StackchanVoice.result = StackchanVoice::FAILED
+    assert_false @daemon.session.tell("やあ")
+    assert_equal ["tell <voice:failed,error:>"], @logs
+    assert_nil @daemon.session.state[:last_say]
+    StackchanVoice.result = StackchanVoice::DONE
+    assert_true @daemon.session.tell("はい")
+    assert_equal ["tell <voice:failed,error:>"], @logs
+  end
+
+  def test_without_a_voice_the_chat_says_what_it_needs
+    build(voice: nil)
+    assert_equal "no voice: chat needs respond", chat("hello", speak: true)[:message]
+  end
+
+  def sleeps_of(ms)
+    FakeClock.sleeps.select { |slept| slept == ms }.size
+  end
+
+  def test_a_speaker_in_use_is_asked_for_15_seconds
+    face("neutral")
+    StackchanStream.open
+    FakeClock.sleeps.clear
+    play("hello")
+    assert_equal 75, sleeps_of(200)
+  end
+
+  def test_a_speaker_that_gets_free_is_used
+    face("neutral")
+    StackchanStream.open
+    FakeClock.sleeps.clear
+    opens = 0
+    @radio.define_singleton_method(:before_drx_write) do |value|
+      if value.include?("stream_open")
+        opens += 1
+        StackchanStream.over if opens == 3
+      end
+      :continue
+    end
+    assert_equal :ok, play("hello")[:status]
+    assert_equal 2, sleeps_of(200)
+  end
+
+  def test_a_sound_that_does_not_end_is_given_up_after_two_minutes
+    face("neutral")
+    StackchanStream.hold
+    FakeClock.sleeps.clear
+    assert_equal "sound did not end", play("hello")[:message]
+    assert_equal 400, sleeps_of(300)
+  end
+
+  def pushes_during
+    pushes = []
+    room = nil
+    @central.define_singleton_method(:stream_push) do |bytes|
+      pushes << bytes.bytesize
+      room ? room.call(pushes) : super(bytes)
+    end
+    room = yield(pushes)
+    @daemon.session.stream { |at| at < 3 * 400 ? "\x7f" * 400 : "" }
+    pushes
+  end
+
+  def test_room_is_asked_for_only_when_the_last_answer_left_too_little
+    face("neutral")
+    FakeClock.sleeps.clear
+    assert_equal [0, 100, 100, 100], pushes_during { |_pushes| nil }
+    assert_equal [10, 20], FakeClock.sleeps.uniq.sort
+  end
+
+  def test_room_for_exactly_one_part_is_enough
+    face("neutral")
+    assert_equal [0, 100, 100, 100], pushes_during { |_pushes| ->(_done) { 100 } }
+    build
+    face("neutral")
+    assert_equal [0, 0, 100, 0, 100, 0, 100], pushes_during { |_pushes| ->(done) { [99, 100, 99, 100, 99, 100, 0][done.size - 1] } }
+  end
+
+  def test_a_stream_the_robot_closed_is_an_error
+    face("neutral")
+    @radio.define_singleton_method(:before_drx_write) { |value| StackchanStream.finish if value.include?("stream_push"); :continue }
+    raised = nil
+    begin
+      @daemon.session.stream { |_at| "\x7f" * 400 }
+    rescue StackChan::Controller::DeviceError => e
+      raised = e.message
+    end
+    assert_equal "the robot closed the stream", raised
+  end
+
+  def test_a_stream_someone_talks_over_while_it_waits_for_room_just_ends
+    face("neutral")
+    StackchanStream.stall
+    waits = 0
+    @central.define_singleton_method(:stream_push) do |bytes|
+      waits += 1 if bytes.empty?
+      StackchanStream.talk_over if waits == 3
+      super(bytes)
+    end
+    assert_nil @daemon.session.stream { |_at| "\x7f" * 8192 }
+    assert_equal 1, StackchanStream.played.size
+  end
+
+  def test_the_volume_stops_at_both_ends_and_moves_by_3
+    face("neutral")
+    levels = [[-2, :up], [-3, :up], [-4, :up], [-95, :down], [-93, :down], [-92, :down]].map do |from, way|
+      @radio.speaker.volume_db = from
+      @daemon.session.amp_volume(way)
+    end
+    assert_equal [0, 0, -1, -96, -96, -95], levels
+  end
 end

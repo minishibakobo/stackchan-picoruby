@@ -269,4 +269,39 @@ class MindTest < Picotest::Test
     assert_equal "やあ", mind.respond("やあ")
     assert_equal [StackChan::Controller::Mind::PERSONA], FoundationModel::Session.instructions
   end
+
+  def test_a_reply_gets_a_minute_and_a_correction_five_seconds
+    mind = StackChan::Controller::Mind.new
+    mind.respond("やあ")
+    mind.correct("7ハーサル")
+    assert_equal [60_000, 5_000], FoundationModel::Session.prompts.map(&:last)
+  end
+
+  def test_one_face_is_seen_in_a_picture_kept_in_the_temporary_directory
+    Vision.reset
+    Vision.finds(faces: [{ x: 0.1 }])
+    FakeClock.reset(4_321)
+    saved = ENV["TMPDIR"]
+    ENV["TMPDIR"] = "#{saved || '/tmp'}/."
+    begin
+      assert_equal "人の顔が1つ見える", StackChan::Controller::Mind.new.see("j")
+      assert_equal "#{ENV['TMPDIR']}/stackchan-sight-4321.jpg", Vision.seen[0][0]
+    ensure
+      ENV["TMPDIR"] = saved if saved
+    end
+  end
+
+  def test_a_picture_that_was_not_seen_says_why_on_stderr
+    Vision.reset
+    Vision.finds(error: Vision::Error.new("no"))
+    saved = $stderr
+    capture = Capture.new
+    $stderr = capture
+    begin
+      StackChan::Controller::Mind.new.see("j")
+    ensure
+      $stderr = saved
+    end
+    assert_equal "[mind] see error: Vision::Error: no\n", capture.out
+  end
 end

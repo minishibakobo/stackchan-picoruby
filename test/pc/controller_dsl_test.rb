@@ -586,4 +586,35 @@ class ControllerDslTest < Picotest::Test
     assert_equal 0, StackChan::Controller::Args.new(nil).size
     assert_equal 0, StackChan::Controller::Args.new("").size
   end
+
+  def test_a_period_and_a_hold_of_1_ms_are_the_shortest
+    made = StackChan.controller { |c| c.hold 1; c.every(1) { |_s| } }
+    assert_equal [1, 1], [made.hold_ms, made.periodic[0][0]]
+    assert_equal "every: period must be a positive Integer of ms, got 0", builder_error { |c| c.every(0) { |_s| } }
+  end
+
+  def test_two_dashes_alone_are_a_word_and_a_value_may_hold_an_equals_sign
+    args = StackChan::Controller::Args.new(["--", "x", "--say=a=b"])
+    assert_equal ["--", "x", "a=b"], [args[0], args[1], args.opt("say")]
+  end
+
+  def reads_during
+    @radio.rx_frames.clear
+    yield
+    @radio.rx_frames.select { |frame| frame.key?("read") }.size
+  end
+
+  def test_a_pose_is_read_three_times_or_as_often_as_asked
+    assert_equal 3, reads_during { @app.act(:calibrate, ["sample"]) }
+    assert_equal 5, reads_during { @app.act(:calibrate, ["sample", "5"]) }
+  end
+
+  def test_amp_volume_takes_every_digit_and_one_point
+    assert_equal "OK amp_volume=-10", @app.act(:amp_volume, "-10")[:out]
+    assert_equal "OK amp_volume=-90", @app.act(:amp_volume, "-90")[:out]
+    assert_equal "OK amp_volume=-1.5", @app.act(:amp_volume, "-1.5")[:out]
+    ["1.2.3", ".", "-", "-.", "1:"].each do |text|
+      assert_equal "not a number: #{text}", @app.act(:amp_volume, text)[:message]
+    end
+  end
 end
