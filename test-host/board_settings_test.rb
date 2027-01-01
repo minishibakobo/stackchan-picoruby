@@ -36,6 +36,11 @@ class BoardSettingsTest < Test::Unit::TestCase
     assert_equal File.join(ROOT, 'build_config/partitions.csv'), File.expand_path(named, R2P2_ROOT)
   end
 
+  def test_no_idle_task_feeds_the_task_watchdog_that_the_vm_removes_at_start
+    settings = read('build_config/cores3.sdkconfig').lines(chomp: true)
+    2.times { |core| assert_includes settings, "CONFIG_ESP_TASK_WDT_CHECK_IDLE_TASK_CPU#{core}=n" }
+  end
+
   def test_a_change_to_the_board_settings_rebuilds_the_qemu_firmware
     %W[build_config/partitions.csv build_config/cores3.sdkconfig build_config/nimble.sdkconfig #{BOARD}].each do |path|
       assert_includes FirmwareInputs::PATHS, path
