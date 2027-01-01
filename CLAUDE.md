@@ -34,7 +34,7 @@ bin/picorake r2p2:qemu_check                 # 実機に触れずQEMUでboot・g
 |---|---|---|
 | app反映・反復検証・cold-recovery・wipe・reset・BLE/face smoke | `stackchan-device-app` | 自動/手動 |
 | boot検証・serial capture・Guru Meditation解析・flash identity | `stackchan-device-diagnose` | 自動/手動 |
-| iOS/watchOS VM build+Xcode MCP Simulator batch検証 | `stackchan-apple-simulator` | 自動/手動 |
+| iOS/watchOSのbuild+窓を出さないSimulatorのbatch検証 | `stackchan-apple-simulator` | 自動/手動 |
 | firmware setup / build-flash / full-rebuild / qemu-check | `/stackchan-device-firmware` | 手動のみ |
 | 検査票に沿った、机上から受け入れ検査までの全部 | `/stackchan-check` | 手動のみ |
 | 版を打つ前の同期の検査（番号は人間が渡す） | `/stackchan-release` | 手動のみ |

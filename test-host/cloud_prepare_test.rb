@@ -3,14 +3,11 @@ require 'fileutils'
 require 'open3'
 require 'tmpdir'
 
-class CloudPrepareTest < Test::Unit::TestCase
+module PicorakeEntry
   ROOT = File.expand_path('..', __dir__)
   TREE = 'vendor/R2P2-ESP32/components/picoruby-esp32/picoruby'
-  FREE = [%w[-T], %w[-n test], %w[rigor:check], %w[FOO=1 rigor:mcp], %w[theorems:check], %w[face:register_all_goldens], %w[vendor:setup], %w[r2p2:boards]]
-  BUILDS = [%w[test], %w[SUITE=pc picotest:run], %w[picotest:build], %w[r2p2:qemu_check], %w[aot:esp32], %w[qemu:setup], %w[rigor:check test], %w[a_new_task], []]
 
   def setup
-    omit 'flock is not on this machine' unless system('which', 'flock', out: File::NULL, err: File::NULL)
     @root = Dir.mktmpdir
     %W[bin build_config build/picorake/picorake/bin #{TREE}].each { |dir| FileUtils.mkdir_p(File.join(@root, dir)) }
     FileUtils.cp(File.join(ROOT, 'bin/picorake'), File.join(@root, 'bin'))
@@ -23,11 +20,9 @@ class CloudPrepareTest < Test::Unit::TestCase
     ran = File.join(@root, 'build/picorake/picorake/bin/picorake')
     File.write(ran, "#!/bin/sh\necho ran\n")
     File.chmod(0o755, ran)
-    @lock = File.open(File.join(@root, 'build/prepare.lock'), 'w')
   end
 
   def teardown
-    @lock&.close
     FileUtils.rm_rf(@root) if @root
   end
 
@@ -47,6 +42,43 @@ class CloudPrepareTest < Test::Unit::TestCase
   def finish((pid, out))
     Process.wait(pid)
     out.read
+  end
+end
+
+class PicorakeLocaleTest < Test::Unit::TestCase
+  include PicorakeEntry
+
+  def locale(env)
+    File.write(File.join(@root, 'build/picorake/picorake/bin/picorake'), "#!/bin/sh\necho \"${LC_ALL:-}\"\n")
+    finish(start(%w[-T], { 'LC_ALL' => nil, 'LC_CTYPE' => nil, 'LANG' => nil }.merge(env))).strip
+  end
+
+  def test_a_shell_without_a_locale_reads_utf_8
+    assert_equal 'C.UTF-8', locale({})
+    assert_equal 'C.UTF-8', locale('LANG' => '')
+  end
+
+  def test_the_locale_of_the_shell_stays
+    assert_equal '', locale('LANG' => 'ja_JP.UTF-8')
+    assert_equal 'en_US.UTF-8', locale('LC_ALL' => 'en_US.UTF-8')
+  end
+end
+
+class CloudPrepareTest < Test::Unit::TestCase
+  include PicorakeEntry
+
+  FREE = [%w[-T], %w[-n test], %w[rigor:check], %w[FOO=1 rigor:mcp], %w[theorems:check], %w[face:register_all_goldens], %w[vendor:setup], %w[r2p2:boards]]
+  BUILDS = [%w[test], %w[SUITE=pc picotest:run], %w[picotest:build], %w[r2p2:qemu_check], %w[aot:esp32], %w[qemu:setup], %w[rigor:check test], %w[a_new_task], []]
+
+  def setup
+    omit 'flock is not on this machine' unless system('which', 'flock', out: File::NULL, err: File::NULL)
+    super
+    @lock = File.open(File.join(@root, 'build/prepare.lock'), 'w')
+  end
+
+  def teardown
+    @lock&.close
+    super
   end
 
   def test_a_command_that_builds_nothing_runs_beside_the_hook

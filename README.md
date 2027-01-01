@@ -104,8 +104,8 @@ mrbgems/             picoruby-stackchan-robot (the engine: DSL, cold-boot
                      picoruby-stackchan-sound (I2S both ways, the voice, the
                      stream, the echo canceller), picoruby-stackchan-camera
                      (the camera task) and picoruby-stackchan-board (the task
-                     stack left, letting the BLE central go), the four part
-                     of the firmware,
+                     stack left, letting the BLE central go); these four
+                     are built into the firmware,
                      picoruby-stackchan-feeling (a small model that picks a face
                      for a sentence, in the iPhone app's VM),
                      picoruby-drb-ble (dRuby over BLE),
@@ -268,8 +268,8 @@ bin/picorake watchos:device:all        # the connected Apple Watch
 
 `bin/picorake ios:run` (and so `ios:all`) stops at `open -a Simulator`. To build and
 start an app in the Simulator, use the `stackchan-apple-simulator` skill: `bin/picorake`
-makes the VM and the Xcode project, and Xcode MCP (`.mcp.json`) builds, starts
-the app with `-StackchanBatch "actions"` and reads its console.
+builds it, and `xcrun simctl` starts it with `-StackchanBatch "actions"` and reads its
+console, without a window.
 Device builds are signed and need a valid Apple Development certificate.
 
 The Watch app is the demo's remote control: one button starts it and stops it, two set the volume.
@@ -377,8 +377,8 @@ file `lib/test_inputs.rb` does not say. Run it after adding a check or giving on
 of the two cores have to pass.
 
 `bin/picorake test` reads the source of `picoruby-scservo`, which is fetched from GitHub at
-firmware-build time rather than vendored here. It finds it in the firmware build tree, so run a device
-build once first, or point `SCSERVO_RB` at your own clone of `picoruby-scservo`.
+firmware-build time rather than vendored here, and runs the Mac's daemon on the host VM that the firmware
+build makes. So build the firmware once first; `bin/picorake r2p2:qemu_check` does, without a robot.
 
 The test VM builds as `host-picotest` and the firmware's own host tools build as
 `host`, so a firmware build cannot reach it. They are separate because mruby
@@ -501,7 +501,8 @@ the caller's on to the robot. The list is `RobotMcp::TOOLS` in `lib/robot_mcp.rb
 
 `status` prints one line of `key=value` pairs: `link` (`released`, `held`,
 `quiet` or `busy`), `connects`, `releases`, `last_connect_ms`, `hold_ms`,
-`ble_connected`, `last_face`, `last_action`, `host`, `port`.
+`version`, `robot_version`, `robot_commit`, `ble_connected`, `last_face`, `last_action`,
+`host`, `port`. The robot's two are empty until it has connected.
 
 Exit codes: 0 done, 1 error or unknown verb, 6 calibration needed, 7 verify
 fail or calibration aborted, 8 busy (`busy: robot is held by another
@@ -719,8 +720,7 @@ screen. `remote screen` answers how many reads and touches there were.
 ## Development environment
 
 macOS, for everything that reaches a robot, an iPhone or a Watch. The suites, the firmware
-build and the QEMU gate also run on Linux (`firmware.yml` has the packages; set
-`LC_ALL=C.UTF-8`). The device tasks assume macOS paths and the macOS
+build and the QEMU gate also run on Linux (`firmware.yml` has the packages). The device tasks assume macOS paths and the macOS
 [`serialport`](https://github.com/larskanis/ruby-serialport) gem. It needs
 Xcode with the Swift toolchain (for the `picoruby-ble` Darwin port used by
 `pc/stackchan-pico`'s BLE central), esp-idf v5.5.4 at `~/esp/esp-idf-v5.5.4`, the Ruby

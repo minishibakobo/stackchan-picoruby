@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+[ -n "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" ] || export LC_ALL=C.UTF-8
 root=$(cd "$(dirname "$0")/.." && pwd)
 r2p2="$root/vendor/R2P2-ESP32"
 picoruby="$r2p2/components/picoruby-esp32/picoruby"
