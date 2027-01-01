@@ -19,7 +19,7 @@ class CheckOpsTest < Test::Unit::TestCase
     launcher = File.join(@dir, "bin", "picorake")
     File.write(launcher, "#!/bin/sh\nexec '#{PICORAKE}' \"$@\"\n")
     File.chmod(0o755, launcher)
-    @ops = DeviceCheck::Ops.new(@logs, keep_link_s: 0.05)
+    @ops = DeviceCheck::Ops.new(@logs)
   end
 
   def teardown
@@ -85,16 +85,14 @@ class CheckOpsTest < Test::Unit::TestCase
     assert_raise(DeviceCheck::Stop) { typed { @ops.prompt("見えた", %w[y n]) } }
   end
 
-  def test_the_wait_for_a_person_has_no_limit_and_keeps_the_link
-    kept = 0
-    typed("") { @ops.wait("準備ができたら") { kept += 1 } }
-    assert_equal 1, kept
-    read, write = IO.pipe
-    old, $stdin = $stdin, read
-    quietly { @ops.wait("押したら") { write.puts if (kept += 1) == 4 } }
-    assert_equal 4, kept
-  ensure
-    $stdin = old if old
-    [read, write].each { |io| io&.close }
+  def test_the_wait_for_a_person_ends_with_enter
+    typed("") { @ops.wait("準備ができたら") }
+  end
+
+  def test_the_work_done_meanwhile_ends_first_and_its_error_is_raised
+    order = []
+    assert_equal :done, @ops.meanwhile(-> { Kernel.sleep(0.05); order << :work }) { order << :block; :done }
+    assert_equal %i[block work], order
+    assert_raise(DeviceCheck::Stop) { @ops.meanwhile(-> { raise DeviceCheck::Stop, "no" }) { :done } }
   end
 end

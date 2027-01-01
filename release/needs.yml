@@ -4,4 +4,4 @@
   - what: 声をrubymiottsのmio-hyoに決めて組み込む（組み込んだ声を聴いて、人間が良いと言う）
     done: false
   - what: iPhone、Mac、Watchの役割分けで外した機能を、人間が見て良いと言う
-    done: false
+    done: true

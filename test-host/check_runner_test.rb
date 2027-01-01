@@ -36,7 +36,7 @@ class CheckRunnerTest < Test::Unit::TestCase
 
   class FakeOps
     attr_reader :limits, :calls, :heads, :dirty, :submodules, :files, :robot, :exists, :trees
-    attr_accessor :app_alone_out, :boot_log, :cli_out, :answers, :on_rake, :fail_rake, :tty, :on_now, :app_out, :rake_out
+    attr_accessor :mute, :chat, :app_alone_out, :boot_log, :cli_out, :answers, :on_rake, :fail_rake, :tty, :on_now, :app_out, :rake_out
 
     def initialize
       @calls = []
@@ -137,6 +137,7 @@ class CheckRunnerTest < Test::Unit::TestCase
         when "feeling" then "OK feeling=#{(own = !own) ? 'own' : 'apple'}"
         when "status" then "link=released connects=0"
         when "look" then "reply=だれかおるね"
+        when /\Achat ./ then "reply=#{@chat || 'こんにちは'}"
         when "selftest" then "OK selftest detail=\"<YL_actual:50,PU_actual:29>\\n\""
         end
       end
@@ -190,9 +191,16 @@ class CheckRunnerTest < Test::Unit::TestCase
       end
     end
 
-    def wait(text)
-      @calls << [:wait, text]
-      yield if block_given?
+    def wait(text) = @calls << [:wait, text]
+
+    def mac_says(text)
+      @calls << [:mac_says, text]
+      @mute ? [false, "no voice"] : [true, ""]
+    end
+
+    def meanwhile(work)
+      work.call
+      yield
     end
 
     def prompt(question, _answers)
@@ -242,7 +250,7 @@ class CheckRunnerTest < Test::Unit::TestCase
     @ops.cli_out["tell"] = "OK tell"
     @ops.cli_out["remote stack_free"] = "<stack_free:2024>\n"
     @ops.cli_out["play"] = "OK play=melody\n"
-    @ops.cli_out["remote stream"] = STREAM
+    @ops.cli_out["remote stream"] = ->(_args, _env) { last_cli("stop") >= 0 && last_cli("stop") == last_cli("play") - 1 ? STREAM.sub("played_ms:4800", "played_ms:2100") : STREAM }
     @ops.cli_out["remote hear"] = ->(_args, _env) { hear }
     @ops.cli_out["remote say"] = "true\n"
     @ops.cli_out["remote sounding"] = ->(_args, _env) { "#{(@asked += 1) % 4 != 0}\n" }
@@ -251,9 +259,9 @@ class CheckRunnerTest < Test::Unit::TestCase
     @ops.cli_out["remote hear_probe"] = "true\n"
     @frames = 6
     @ops.cli_out["remote camera"] = ->(_args, _env) { camera }
-    @ops.cli_out["remote screen"] = ->(_args, _env) { screen }
-    @ops.cli_out["listen"] = "heard=(nothing)\n"
-    @ops.cli_out["remote voice"] = VOICE
+    @ops.cli_out["remote screen"] = SCREEN
+    @ops.cli_out["listen"] = ->(_args, _env) { "heard=#{@ops.calls[-2][0] == :mac_says ? 'こんにちは、スタックチャン。' : '(nothing)'}\n" }
+    @ops.cli_out["remote voice"] = ->(_args, _env) { (@ops.calls.rindex { |c| c[0] == :mac_says } || -1) > [last_cli("remote", "say"), last_cli("tell")].max ? VOICE.sub("voice:done", "voice:cut") : VOICE }
     @ops.cli_out["photo"] = lambda do |args, _env|
       @ops.files[args[1]] = JPEG
       "OK photo=#{args[1]} bytes=#{JPEG.bytesize}\n"
@@ -300,14 +308,6 @@ class CheckRunnerTest < Test::Unit::TestCase
     last = @ops.calls.reverse.find { |c| c[0] == :cli && c[2].first == "watch" }
     return CAMERA if last.nil? || last[2][1] == "off"
     CAMERA.sub("camera:off", "camera:on").sub("frames:6", "frames:#{@frames += 10}")
-  end
-
-  SPOTS = { "左上" => [12, 9], "右上" => [301, 14], "右下" => [310, 228], "左下" => [8, 230] }.freeze
-
-  def screen(spots = SPOTS)
-    waits = @ops.calls.select { |c| c[0] == :wait && c[1].include?("隅") }
-    x, y = spots.find { |name, _| waits.last.to_s.include?(name) }&.last || [160, 100]
-    SCREEN.sub("taps:0,x:-1,y:-1", "taps:#{waits.size},x:#{x},y:#{y}")
   end
 
   def names(part) = part["steps"].map { |s| s["name"] }
@@ -1039,7 +1039,7 @@ class CheckRunnerTest < Test::Unit::TestCase
   def test_only_the_iphone_runs_a_batch_after_both_builds
     run_darwin_only
     runs = rakes.select { |c| c[2].end_with?(":device:run") }
-    assert_equal ["feeling;feeling;status", "connect;joy;selftest", DeviceCheck::Runner::APP_SPEAKS, "connect;look", "joy"],
+    assert_equal ["feeling;feeling;status", "connect;joy;selftest", DeviceCheck::Runner::APP_SPEAKS, "connect;chat こんにちは", "connect;look", "joy"],
                  runs.map { |c| c[3]["APP_LAUNCH_ARGS"][/\A-StackchanBatch "(.*)"\z/, 1] }
     assert_equal APP_ENV, runs[1][3]
     last_build = @ops.calls.rindex { |c| c[0] == :rake && c[2] == "watchos:device:build" }
@@ -1050,7 +1050,7 @@ class CheckRunnerTest < Test::Unit::TestCase
     r = run_darwin_only
     assert_equal ["pin R2P2-darwin", "ios:device:lib", "ios:gen", "ios:device:build", "watchos:device:lib",
                   "watchos:gen", "watchos:device:build", "pin R2P2-darwin holds", "iPhone alone", "iPhone batch",
-                  "iPhone speaks", "iPhone look", "hand-off Mac → iPhone → Mac"], iphone_steps(r).map { |s| s["name"] }
+                  "iPhone speaks", "iPhone chat", "iPhone look", "hand-off Mac → iPhone → Mac"], iphone_steps(r).map { |s| s["name"] }
     assert iphone_steps(r).all? { |s| s["ok"] }
     assert_equal "<YL_actual:50,PU_actual:29>", darwin_step(r, "iPhone batch")["detail"]
     assert_empty @ops.calls.select { |c| c[0] == :prompt }
@@ -1219,8 +1219,8 @@ class CheckRunnerTest < Test::Unit::TestCase
     t = checked
     by_result = t.report["auto"]["steps"].group_by { |s| s["ok"] }.transform_values { |steps| steps.map { |s| s["name"] } }
     assert_equal ["servo detail", "silence"], by_result[false]
-    assert_equal ["calibrate", "timings"], by_result[nil]
-    assert_equal items("start", "quiet", "sound").size - 4, by_result[true].size
+    assert_equal ["calibrate", "timings", "hears the Mac"], by_result[nil]
+    assert_equal items("start", "quiet", "sound").size - 5, by_result[true].size
     assert_equal "fail", t.report["verdict"]
   end
 
@@ -1336,18 +1336,34 @@ class CheckRunnerTest < Test::Unit::TestCase
     seen = @ops.calls.reject { |c| c[0] == :git }
     first = seen.first
     assert_equal :notice, first[0]
-    DEFINITION["human"]["servo"].values_at("do", "good", "sound").each { |text| assert_include first[1], text }
+    DEFINITION["human"]["servo"].values_at("name", "do", "good", "sound", "end").each { |text| assert_include first[1], text }
     assert_equal [:wait, "準備ができたら"], seen[1]
   end
 
-  def test_the_corners_say_whether_the_robot_read_the_corner_that_was_touched
+  def test_a_robot_that_does_not_hear_the_mac_or_goes_on_when_spoken_to_fails
+    @ops.cli_out["listen"] = ->(_args, _env) { "heard=#{@ops.calls[-2][0] == :mac_says ? 'はい' : '(nothing)'}\n" }
+    assert_fails "hears the Mac", /the Mac said こんにちは, the robot heard "はい"/
+    @ops.cli_out["remote voice"] = VOICE
+    assert_fails "stops when spoken to", /voice: want cut/
+  end
+
+  def test_a_mac_that_cannot_speak_fails_and_does_not_pass_for_a_robot_that_hears
+    @ops.mute = true
+    assert_fails "hears the Mac", /the Mac did not speak: no voice/
+    @ops.mute = true
+    assert_fails "stops when spoken to", /the Mac did not speak: no voice/
+  end
+
+  def test_a_sound_that_goes_on_after_the_stop_fails
+    @ops.cli_out["remote stream"] = STREAM
+    assert_fails "stop a sound", /want played_ms under 4800/
+  end
+
+  def test_an_iphone_without_a_reply_to_a_text_fails
+    @ops.chat = "(none)"
     t = checked
-    assert_equal "左上=合っている 右上=合っている 右下=合っている 左下=合っている", t.corners
-    setup
-    @ops.cli_out["remote screen"] = ->(_args, _env) { screen("左上" => [12, 9], "右上" => [12, 14]) }
-    assert_match(/右上=違う場所（12,14）/, runner.corners)
-    @ops.cli_out["remote screen"] = SCREEN
-    assert_match(/左上=押された事が分からなかった/, runner.corners)
+    t.run_iphone
+    assert_match(/the iPhone's chat has no reply/, failed(t.report["iphone"])["detail"])
   end
 
   def test_a_robot_with_another_version_or_another_app_fails
@@ -1388,6 +1404,13 @@ class CheckRunnerTest < Test::Unit::TestCase
     assert_match(/- firmware: R2P2-ESP32 `#{FW['R2P2-ESP32'][0, 7]}`/, md)
     assert_match(/- darwin: R2P2-darwin `#{LOCK['darwin']['R2P2-darwin'][0, 7]}`/, md)
     assert_match(/\| servo \| \d\.\d{3} \|/, md)
+  end
+
+  def test_the_report_names_what_no_person_looked_at_even_when_it_passes
+    md = finished(checked).markdown
+    assert_match(/verdict: pass/, md)
+    assert_match(/## 今回は人が見ない事（合格ではない）\n.*\| 画面の四隅のタッチ（corners） \| screen \|/m, md)
+    assert_match(/\| 1\. 首（servo） \| 良い \|/, md)
   end
 
   def test_median

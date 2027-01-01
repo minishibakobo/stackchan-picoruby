@@ -30,8 +30,10 @@ module DeviceCheck
     TELLS = 3
     CLOSE_WAIT_S = 1
     LONG_TEXT = "ぼくはスタックチャンだよ。いまから、すこし長いお話をするね。とちゅうで話しかけてくれたら、ちゃんと止まって聞くからね。"
-    CORNERS = { "左上" => [0..60, 0..60], "右上" => [259..319, 0..60],
-                "右下" => [259..319, 179..239], "左下" => [0..60, 179..239] }.freeze
+    HELLO = "こんにちは"
+    INTERRUPTION = "ねえねえ、スタックチャン。ちょっと待って。わたしの話を聞いて。"
+    SPEAK_AFTER_S = 3
+    QUIET_TRIES = 30
     SHOW_S = 2
     WATCH_S = 60
     LINK_TRIES = 3
@@ -109,8 +111,11 @@ module DeviceCheck
         "microphone" => -> { microphone },
         "probe cut short" => -> { probe_cut_short },
         "voice over the microphone" => -> { voice_over_microphone },
+        "hears the Mac" => -> { hears_the_mac },
+        "stops when spoken to" => -> { stops_when_spoken_to },
         "canceller alone" => -> { canceller_alone },
         "music over the microphone" => -> { with_ear { play } },
+        "stop a sound" => -> { stop_a_sound },
         "stack high-water" => -> { stack_high_water },
         "torque off" => -> { cli!("torque", "off") } }
     end
@@ -119,7 +124,8 @@ module DeviceCheck
       { "iPhone alone" => -> { app_alone },
         "iPhone batch" => -> { app_answers },
         "iPhone speaks" => -> { app_speaks },
-        "iPhone look" => -> { app_looks },
+        "iPhone chat" => -> { app_replies("chat こんにちは", "chat") },
+        "iPhone look" => -> { app_replies("look", "look") },
         "hand-off Mac → iPhone → Mac" => -> { apple_hand_off } }
     end
 
@@ -127,22 +133,9 @@ module DeviceCheck
       { "servo" => -> { show_servo },
         "voice" => -> { tell; counts("voice").to_s },
         "talk" => -> { on_the_app },
-        "power_on" => -> { by_hand("電源を入れ直して顔が出たら", linked: false); linked? ? "つながった" : raise(Stop, "robotにつながらない") },
+        "head" => -> { by_hand("始めて良い。3か所なでて、3回目の声が終わったら"); "人が見る" },
         "faces" => -> { show(FACES.map { |face| ["face", face] }) },
-        "led" => -> { show([%w[led left red solid], %w[led right blue solid], %w[led both green blink], %w[led both green off]]) },
-        "music" => -> { play },
-        "listen" => -> { listen },
-        "interruption" => -> { with_ear { cli!("tell", LONG_TEXT); "voice=#{counts('voice')['state']}" } },
-        "photo" => -> { camera.tap { @ops.notice("写真: #{PHOTO}") } },
-        "follow" => -> { follow },
-        "head" => -> { by_hand("始めて良い。3か所なでて、声が終わったら", linked: false); "人が見る" },
-        "corners" => -> { corners },
-        "old_tap" => -> { on_the_app },
-        "iphone_talk" => -> { on_the_app },
-        "iphone_camera" => -> { on_the_app },
-        "iphone_face" => -> { on_the_app },
-        "iphone_music" => -> { on_the_app },
-        "watch_app" => -> { on_the_app } }
+        "demo" => -> { on_the_app } }
     end
 
     def forget_checks
@@ -322,7 +315,7 @@ module DeviceCheck
     def asked(key)
       item = @definition["human"].fetch(key)
       loop do
-        @ops.notice("#{@sheet.number(key)}. #{key}\n  する事: #{item['do']}\n  こうなれば良い: #{item['good']}\n  鳴る音: #{item['sound']}")
+        @ops.notice("#{@sheet.title(key)}\n  する事: #{item['do']}\n  こうなれば良い: #{item['good']}\n  鳴る音: #{item['sound']}\n  終わる時: #{item['end']}")
         @ops.wait("準備ができたら")
         seen = begin
           human_plan.fetch(key).call
@@ -336,9 +329,7 @@ module DeviceCheck
       end
     end
 
-    def by_hand(text, linked: true)
-      @ops.wait(text) { cli!("remote", "screen") if linked }
-    end
+    def by_hand(text) = @ops.wait(text)
 
     def show(commands)
       commands.each do |command|
@@ -353,39 +344,9 @@ module DeviceCheck
       show([%w[--yaw-left 40], %w[--yaw-right 40], %w[--yaw-right 0 --pitch-up 30], %w[--yaw-right 0 --pitch-up 0]].map { |to| ["servo", *to, "--time", "800"] })
     end
 
-    def listen
-      heard = cli!("listen")[/^heard=(.*)$/, 1].to_s.strip
-      @ops.notice("聞き取った文: #{heard}")
-      "heard=#{heard}"
-    end
-
-    def follow
-      cli!("torque", "on")
-      cli!("watch", WATCH_S.to_s)
-      by_hand("始めて良い。見終わったら")
-      counts("camera").to_s
-    ensure
-      @ops.cli(@root, "watch", "off")
-    end
-
-    def corners
-      cli!("face", "neutral")
-      CORNERS.map do |name, (across, down)|
-        before = counts("screen")["taps"].to_i
-        by_hand("画面の#{name}の隅を1回押したら")
-        got = counts("screen")
-        x, y = got.values_at("x", "y").map(&:to_i)
-        said = if got["taps"].to_i == before then "押された事が分からなかった"
-               else across.cover?(x) && down.cover?(y) ? "合っている" : "違う場所（#{x},#{y}）と読んだ"
-               end
-        @ops.notice("#{name}: #{said}")
-        "#{name}=#{said}"
-      end.join(" ")
-    end
-
     def on_the_app
       let_go!
-      by_hand("始めて良い。終わってappを閉じたら", linked: false)
+      by_hand("始めて良い。終わってappを閉じたら")
       "人が見る"
     end
 
@@ -507,11 +468,11 @@ module DeviceCheck
       format("2 sentences, Feeling on and off, %.1f s", t)
     end
 
-    def app_looks
+    def app_replies(action, name)
       @ops.sleep(quiet)
-      out, t = app_batch!("connect;look")
+      out, t = app_batch!("connect;#{action}")
       reply = out[/^\[batch\] reply=(.*)$/, 1].to_s.strip
-      raise Stop, "the iPhone's look has no reply: #{out.inspect}" if reply.empty? || reply == "(none)"
+      raise Stop, "the iPhone's #{name} has no reply: #{out.inspect}" if reply.empty? || reply == "(none)"
       format("reply=%s, %.1f s", reply, t)
     end
 
@@ -849,8 +810,54 @@ module DeviceCheck
       end
     end
 
+    def mac_says!(text)
+      ok, out = @ops.mac_says(text)
+      raise Stop, "the Mac did not speak: #{out}" unless ok
+    end
+
+    def heard_by_robot = cli!("listen")[/^heard=(.*)$/, 1].to_s.strip
+
+    def hears_the_mac
+      speaking = -> { @ops.sleep(SPEAK_AFTER_S); mac_says!("#{HELLO}、スタックチャン。") }
+      heard = @ops.meanwhile(speaking) { heard_by_robot }
+      raise Stop, "the Mac said #{HELLO}, the robot heard #{heard.inspect}" unless heard.include?(HELLO)
+      "heard=#{heard}"
+    end
+
+    def stops_when_spoken_to
+      with_ear do
+        raise Stop, "the robot did not start to speak" unless cli!("remote", "say", LONG_TEXT).strip == "true"
+        @ops.sleep(SPEAK_AFTER_S)
+        raise Stop, "the robot was silent before the Mac spoke: #{counts('voice')}" unless cli!("remote", "sounding").strip == "true"
+        mac_says!(INTERRUPTION)
+        wait_for_silence
+        voice = counts("voice")
+        holds!("voice", voice, "cut" => voice["state"] == "cut")
+        "cut after #{voice['speech_ms']} ms of speech"
+      end
+    end
+
+    def wait_for_silence
+      QUIET_TRIES.times do
+        return if cli!("remote", "sounding").strip == "false"
+        @ops.sleep(1)
+      end
+      raise Stop, "the sound did not end within #{QUIET_TRIES} s"
+    end
+
+    def stop_a_sound
+      @ops.write(MELODY, melody)
+      stopping = -> { @ops.sleep(SPEAK_AFTER_S); cli!("stop") }
+      @ops.meanwhile(stopping) { @ops.cli(@root, "play", MELODY, "melody") }
+      wait_for_silence
+      got = counts("stream")
+      length = MELODY_HZ.size * NOTE_MS
+      holds!("stream", got, "idle" => got["state"] == "idle", "played_ms under #{length}" => got["played_ms"].to_i.between?(1, length - 1))
+      "stopped at #{got['played_ms']} of #{length} ms"
+    end
+
     def silence
-      heard = cli!("listen")[/^heard=(.*)$/, 1].to_s.strip
+      heard = heard_by_robot
       raise Stop, "nobody was to speak, the robot heard #{heard.inspect}" unless heard == "(nothing)"
       "nothing heard in a quiet room"
     end

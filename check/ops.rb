@@ -1,6 +1,5 @@
 require "fileutils"
 require "open3"
-require "io/wait"
 require "bundler"
 require_relative "../lib/device_lock"
 require_relative "stop"
@@ -9,11 +8,9 @@ module DeviceCheck
   class Ops
     DEVICE_TASKS = %w[r2p2:build_flash r2p2:upload_appmrb r2p2:flash_identity r2p2:reset_and_capture r2p2:reset].freeze
 
-    KEEP_LINK_S = 5
     ANSWERS = { "y" => "y=良い", "n" => "n=だめ", "r" => "r=やり直す" }.freeze
 
-    def initialize(log_dir, device_env: -> { {} }, keep_link_s: KEEP_LINK_S)
-      @keep_link_s = keep_link_s
+    def initialize(log_dir, device_env: -> { {} })
       @log_dir = log_dir
       @device_env = device_env
       @n = 0
@@ -83,6 +80,24 @@ module DeviceCheck
       [status.success?, out.force_encoding(Encoding::UTF_8), t, status.exitstatus]
     end
 
+    def mac_says(text)
+      out, status = Open3.capture2e("say", "-v", "Kyoko", text)
+      puts "[check] say #{text} -> rc=#{status.exitstatus}"
+      [status.success?, out]
+    rescue Errno::ENOENT => e
+      [false, e.message]
+    end
+
+    def meanwhile(work)
+      other = Thread.new(&work)
+      other.report_on_exception = false
+      done = yield
+      other.value
+      done
+    ensure
+      other&.join
+    end
+
     def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     def sleep(seconds) = Kernel.sleep(seconds)
     def notice(text) = puts("[check] >>> #{text}")
@@ -90,8 +105,6 @@ module DeviceCheck
 
     def wait(text)
       print "[check] #{text}Enter "
-      yield if block_given?
-      yield while !$stdin.wait_readable(@keep_link_s) && block_given?
       line
     end
 

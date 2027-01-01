@@ -18,12 +18,12 @@ stages:
   human:
     name: 受け入れ検査
     what: 人間がrobotを見て、聞いて、触って、使って良いかを決める場。
-    judge: 人間。Claudeは手順を渡し、人間の返事をそのまま記録する。Claudeや機械が代わりに答えない。
+    judge: 人間。見るのは「受け入れ検査の項目」だけ。それ以外は「人が見ない事」に理由を書いて残し、合格とは書かない。Claudeは手順を渡し、人間の返事をそのまま記録する。Claudeや機械が代わりに答えない。
     run: check:human
-    result: 検査票の「人が見る項目」の全部に人間が「良い」と答えたら合格。1つでも「だめ」なら不合格。
+    result: 検査票の「人が見る項目」の全部に人間が「良い」と答えたら合格。1つでも「だめ」なら不合格。「人が見ない事」は、合格に含めない。
 
 rules:
-  human_per_page: 6
+  human_at_most: 6   # 何を変えても、人に渡すのは1枚、この数まで。超える定義は検査票を作れない
   fixed_auto: ["flash identity", "boot", "pc:up", "versions", "torque on", "servo detail", "tell", "release and reconnect", "stack high-water", "torque off"]
   fixed_human: [servo, voice, talk]
 
@@ -64,98 +64,131 @@ auto:
   "microphone": {group: sound, noise: true, checks: "robotが自分の鳴らした雑音を自分のマイクで聞く"}
   "probe cut short": {group: sound, noise: true, needs: ["microphone"], checks: "雑音の途中でマイクを閉じても壊れない"}
   "voice over the microphone": {group: sound, needs: ["tell"], checks: "マイクを開けたまま3回話し、自分の声を人の声と間違えない"}
+  "hears the Mac": {group: sound, needs: ["silence"], checks: "Macが話した「こんにちは」を、robotのマイクで聞き取る"}
+  "stops when spoken to": {group: sound, needs: ["voice over the microphone"], checks: "robotが話している間にMacが話しかけると、話をやめる"}
   "canceller alone": {group: sound, needs: ["tell"], checks: "反響を消す処理の時間を記録する"}
   "music over the microphone": {group: sound, needs: ["play"], checks: "マイクを開けたまま曲が最後まで鳴る"}
+  "stop a sound": {group: sound, needs: ["play"], checks: "曲の途中で止める命令を送ると、鳴り終わる前に止まる"}
   "stack high-water": {group: sound, checks: "VMのstackが512 B以上残る"}
   "torque off": {group: sound, checks: "サーボの力が抜ける"}
   "iPhone alone": {group: iphone, checks: "robotにつながっていないiPhoneのappが、表情の選び手の切り替えに答える"}
   "iPhone batch": {group: iphone, checks: "iPhoneのappがつながり、顔と自己診断の命令に答えが返る"}
   "iPhone speaks": {group: iphone, needs: ["iPhone batch"], checks: "iPhoneのappから2文を話し、表情の選び手を切り替える"}
+  "iPhone chat": {group: iphone, needs: ["iPhone batch"], checks: "iPhoneのappに文を渡すと、AIの返事が返る"}
   "iPhone look": {group: iphone, needs: ["iPhone batch"], checks: "iPhoneのappからrobotのカメラで見て、返事が返る"}
   "hand-off Mac → iPhone → Mac": {group: iphone, needs: ["iPhone batch"], checks: "robotの持ち主がMac、iPhone、Macの順に移る"}
 
-# 受け入れ検査の項目。do = する事、good = こうなれば良い、sound = 鳴る音と回数。時間制限は置かない。
+# 受け入れ検査の項目。人が見るのはこの6つだけ。足す時は、1つを「人が見ない事」へ移す。
+# do = する事、good = こうなれば良い、sound = 鳴る音と回数、end = いつ終わるか。時間制限は置かない。
 # 名前は自動検査の項目と重ねない。人の準備ができてEnterを押してから始まり、何度でもやり直せる。
 human:
   servo:
+    name: 首
     do: robotの首を見る。
     good: 首が片側、反対側、上、正面の順に動く。引っかかったり震えたりしない。
     sound: 鳴らない
+    end: 正面に戻って止まると終わり、端末が返事を聞く。
   voice:
+    name: 声
     do: robotの声を聞きながら顔を見る。
     good: 1文が最後まで途切れず、割れずに聞こえる。抑揚は付かない声なので、平板で良い。口が声に合わせて動き、字幕が欠けない。
-    sound: 声が1回
+    sound: 「こんにちは。顔が検知されて、うれしいな。」という声が1回
+    end: 1文を話し終わると終わり、端末が返事を聞く。
   talk:
+    name: iPhoneでの会話
     prepare: bin/picorake ios:device:all
     do: iPhoneのappでConnectを押す。robotの画面を1回タップし、右上に青い丸が出たら「今日はいい天気ですね」と話しかける。返事を聞いたら黙る。
     good: タップで顔とLEDが変わり、話しかけた事に合う返事を声でする。
     sound: 返事の声が1回
-  power_on:
-    do: robotの電源を切って入れ直し、画面を見る。
-    good: 目を閉じた顔が出る。
-    sound: 鳴らない
-  faces:
-    do: robotの顔を見る。
-    good: 普通、にっこり、喜び、驚き、悲しみ、怒りの順に変わる。線の消え残りや欠けが無い。
-    sound: 鳴らない
-  led:
-    do: robotのLEDを見る。
-    good: 片側だけ赤、反対側が青、両方が緑の点滅、消灯の順に変わる。
-    sound: 鳴らない
-  music:
-    do: robotから鳴る曲を聞く。
-    good: だんだん高くなる8つの音が、途切れず、割れずに聞こえる。
-    sound: 曲が1回（8つの音）
-  listen:
-    do: Enterを押し、画面の右上に青い丸が出たら「こんにちは、スタックチャン」と話す。
-    good: 端末に出た文が、話した事と合っている。
-    sound: 鳴らない
-  interruption:
-    do: robotが長い話を始めたら、途中で話しかける。
-    good: 話しかけると、すぐに話をやめる。
-    sound: 声が1回（長い話）
-  photo:
-    do: 端末に出た場所の写真を開いて見る。
-    good: robotの前にある物が、正しい向きと色で写っている。
-    sound: 鳴らない
-  follow:
-    do: 画面の右上に赤い丸が出たら、robotの前で手を左、右とゆっくり動かす。
-    good: 首が、手の動いた方を向く。
-    sound: 鳴らない
+    end: 黙ったままでいると、約20秒で青い丸が消える。appを閉じてEnterを押すと、端末が返事を聞く。
   head:
+    name: 頭のタッチ
     do: 頭の後ろ、右、左を1回ずつなでる。前の声が終わってから次をなでる。
     good: なでるたびに顔とLEDが変わり、喜んで話す。
-    sound: 声が3回
-  corners:
-    do: 端末が言う順に、画面の四隅を1回ずつ押す。押すたびにEnterを押す。
-    good: 四隅とも、端末に「合っている」と出る。
+    sound: なでるたびに短い声が1回、全部で3回
+    end: 3回目の声が終わったらEnterを押す。端末が返事を聞く。
+  faces:
+    name: 画面
+    do: robotの画面の顔を見る。
+    good: 普通、にっこり、喜び、驚き、悲しみ、怒りの順に変わる。線の消え残りや欠けが無い。
     sound: 鳴らない
-  old_tap:
-    prepare: bin/picorake ios:device:all
-    do: iPhoneのappを閉じたまま、robotの画面を1回タップする。10まで数えてからappを開いてConnectを押し、画面を見る。話しかけない。
-    good: 会話が始まらない（画面の右上に青い丸が出ない）。
-    sound: 鳴らない
-  iphone_talk:
-    do: iPhoneのappでConnectを押し、文を書いてSpeak、Chat、Listenの順に押す。Listenでは話しかける。
-    good: Speakは書いた文を話す。ChatとListenは内容に合う返事を話す。
-    sound: 声が3回
-  iphone_camera:
-    do: iPhoneのappでLookを押す。話し終わったらReactを押し、iPhoneの前のカメラに顔を見せて笑い、右を向く。最後にReactを止める。
-    good: Lookは見えた物を話す。Reactは表情をまねし、同じ方を向く。止めると静かになる。
-    sound: Lookの声が1回。Reactの間は挨拶と返事が何度か
-  iphone_face:
-    do: iPhoneのappでAutoを始め、robotが2回話すまで見て止める。Feelingを押し、もう一度Autoを始めて2回話すまで見て止める。
-    good: 話す時の顔が、話す内容に合っている。Feelingを押す前も後も同じくらい合う。
-    sound: 声が4回
-  iphone_music:
-    do: iPhoneのappのPlay a file…で曲を選び、途中でStopを押す。
-    good: 曲が途切れずに鳴り、Stopですぐに止まる。
-    sound: 曲が1回
-  watch_app:
+    end: 6つ目の怒った顔で終わり、端末が返事を聞く。
+  demo:
+    name: デモ
     prepare: bin/picorake watchos:device:all
-    do: Apple Watchのappを開き、「デモをはじめる」を押してしばらく見る。音量−を1回押し、「デモをとめる」を押す。
-    good: 顔、LED、首が順に動き、止めると止まる。
+    do: Apple Watchのappを開き、「デモをはじめる」を押す。首が3回動くまで見て、「デモをとめる」を押す。
+    good: 顔、LED、首が順に動き、止めると普通の顔に戻ってLEDが消える。
     sound: 鳴らない
+    end: 「デモをとめる」を押してrobotが止まったら、appを閉じてEnterを押す。端末が返事を聞く。
+
+# 人が見ない事。持ち主が、人の確認を上の6つに絞ると決めたので外した物。検査票と結果に毎回残し、合格とは書かない。
+# auto = そのうち機械が見る自動検査の項目、unseen = 機械も人も見ない事、why = 機械が判定できない理由。
+not_by_person:
+  power_on:
+    name: 電源の入れ直し
+    auto: ["boot", "boot again"]
+    unseen: 電源を切って入れ直した時に、目を閉じた顔が出る事
+    why: 機械ができるのはresetまでで、電源は切れず、画面も見えない
+  led_colour:
+    name: LEDの色と場所
+    auto: ["led"]
+    unseen: 左右の位置、色、点滅
+    why: 命令への答えは返るが、光った色を読む部品が無い
+  music:
+    name: 曲の音
+    auto: ["play", "music over the microphone"]
+    unseen: 音が割れずに聞こえる事
+    why: 遅れと長さは数えられるが、音の良さの合格の線を決めていない
+  listen:
+    name: 聞き取り
+    auto: ["hears the Mac"]
+    unseen: 人の声での聞き取り
+    why: 機械が出せるのはMacの声だけ
+  interruption:
+    name: 話の途中の割り込み
+    auto: ["stops when spoken to"]
+    unseen: 人の声で割り込んだ時に、すぐやめたと感じる事
+    why: 機械が出せるのはMacの声だけ
+  photo:
+    name: 写真の写り
+    auto: ["camera"]
+    unseen: 写真の向きと色
+    why: 正しい向きと色の見本が置いていない
+  follow:
+    name: 動く物を追う
+    auto: ["watch"]
+    unseen: 手の動いた方へ首が向く事
+    why: robotの前で物を動かす仕組みが無い
+  corners:
+    name: 画面の四隅のタッチ
+    auto: ["screen"]
+    unseen: 押した場所と、読んだ場所が合う事
+    why: 指で押さないと起きない
+  old_tap:
+    name: つながる前のタップ
+    auto: []
+    unseen: appがつながる前のタップで、会話が始まらない事
+    why: 指で押さないと起きない
+  iphone_talk:
+    name: iPhoneのSpeak、Chat、Listen
+    auto: ["iPhone speaks", "iPhone chat"]
+    unseen: Listenのボタンと、Chatの返事が内容に合う事（聞き取って返す所は、人が「iPhoneでの会話」で見る）
+    why: 返事の良さに、機械で決められる正解が無い
+  iphone_camera:
+    name: iPhoneのLookとReact
+    auto: ["iPhone look"]
+    unseen: Reactが表情と向きをまねする事、Lookの言う事が合っている事
+    why: iPhoneの前に人の顔が要り、言う事に決まった正解が無い
+  iphone_face:
+    name: 話の内容に合う顔
+    auto: ["iPhone alone", "iPhone speaks"]
+    unseen: 顔が話の内容に合う事
+    why: 合うかどうかに、決まった正解が無い
+  iphone_music:
+    name: iPhoneから鳴らす曲
+    auto: ["play", "stop a sound"]
+    unseen: iPhoneのPlay a file…とStopのボタン
+    why: 機械はMacから曲を鳴らして止めるだけ。iPhoneに曲を入れてappの記録を取り出す検査は作っていない
 
 # 机上検査で流す命令。filesのどれかが変わった時に流す。
 desk:
@@ -188,7 +221,8 @@ features:
     name: 起動
     near: [link]
     auto: ["boot", "boot again", "stack high-water"]
-    human: [power_on]
+    human: []
+    not_by_person: [power_on]
     files:
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/boot.rb
       - mrbgems/picoruby-stackchan-board/**/*
@@ -231,7 +265,8 @@ features:
     name: LED
     near: [voice]
     auto: ["led"]
-    human: [led]
+    human: [demo]
+    not_by_person: [led_colour]
     files:
       - mrbgems/picoruby-stackchan-led/{mrbgem.rake,mrblib/**/*,sig/**/*}
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/badge.rb
@@ -253,8 +288,9 @@ features:
     name: 曲を鳴らす
     near: [voice, ear]
     sound: true
-    auto: ["play", "music over the microphone"]
-    human: [music]
+    auto: ["play", "music over the microphone", "stop a sound"]
+    human: []
+    not_by_person: [music]
     files:
       - mrbgems/picoruby-stackchan-sound/{idf/**/*,mrbgem.rake}
       - mrbgems/picoruby-stackchan-sound/src/**/stackchan_{stream,duplex,tasks}.c
@@ -267,8 +303,9 @@ features:
     name: マイクと聞き取り
     near: [voice, stream]
     sound: true
-    auto: ["microphone", "probe cut short", "silence", "voice over the microphone", "canceller alone", "music over the microphone", "stack high-water"]
-    human: [listen, interruption]
+    auto: ["microphone", "probe cut short", "silence", "voice over the microphone", "hears the Mac", "stops when spoken to", "canceller alone", "music over the microphone", "stack high-water"]
+    human: [talk]
+    not_by_person: [listen, interruption]
     files:
       - mrbgems/picoruby-es7210/{mrbgem.rake,mrblib/**/*,sig/**/*}
       - mrbgems/picoruby-stackchan-sound/{aec/**/*,idf/**/*,mrbgem.rake}
@@ -284,7 +321,8 @@ features:
     name: カメラ
     near: [link]
     auto: ["camera", "watch"]
-    human: [photo, follow]
+    human: []
+    not_by_person: [photo, follow]
     files:
       - mrbgems/picoruby-stackchan-camera/**/*
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/camera.rb
@@ -303,14 +341,15 @@ features:
     name: 画面のタップ
     near: [face]
     auto: ["screen"]
-    human: [corners, old_tap, talk]
+    human: [talk]
+    not_by_person: [corners, old_tap]
     files:
       - mrbgems/picoruby-ft6336/{mrbgem.rake,mrblib/**/*,sig/**/*}
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/screen.rb
   talk:
     name: AIとの会話
     near: [ear, voice]
-    auto: ["silence", "iPhone look"]
+    auto: ["silence", "hears the Mac", "iPhone chat", "iPhone look"]
     human: [talk]
     files:
       - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/mind.rb
@@ -333,8 +372,9 @@ features:
   iphone:
     name: iPhoneのapp
     near: [link, voice]
-    auto: ["iPhone alone", "iPhone batch", "iPhone speaks", "iPhone look", "hand-off Mac → iPhone → Mac"]
-    human: [iphone_talk, iphone_camera, iphone_face, iphone_music]
+    auto: ["iPhone alone", "iPhone batch", "iPhone speaks", "iPhone chat", "iPhone look", "hand-off Mac → iPhone → Mac"]
+    human: [talk]
+    not_by_person: [iphone_talk, iphone_camera, iphone_face, iphone_music]
     files:
       - apps/ios/**/*
       - build_config/darwin-stackchan-ios-*.rb
@@ -345,14 +385,15 @@ features:
     name: 返事に合う顔を選ぶ小さなmodel
     near: [face]
     auto: ["iPhone alone", "iPhone batch", "iPhone speaks"]
-    human: [iphone_face]
+    human: []
+    not_by_person: [iphone_face]
     files:
       - mrbgems/picoruby-stackchan-feeling/**/*
   watch_app:
     name: Apple Watchのapp
     near: [link]
     auto: ["face", "led", "servo detail"]
-    human: [watch_app]
+    human: [demo]
     files:
       - apps/watchos/**/*
       - build_config/darwin-stackchan-watchos-*.rb

@@ -8,6 +8,7 @@ class CheckSheetTest < Test::Unit::TestCase
   DEFINITION = DeviceCheck.definition
   AUTO = DEFINITION['auto']
   HUMAN = DEFINITION['human']
+  REST = DEFINITION['not_by_person']
   FEATURES = DEFINITION['features']
   ROBOT = 'mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot'
   MAC = 'mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller'
@@ -42,7 +43,7 @@ class CheckSheetTest < Test::Unit::TestCase
   end
 
   def test_every_item_for_a_person_says_what_to_do_what_is_good_and_what_sounds
-    HUMAN.each { |name, item| assert_equal %w[do good sound], item.keys - ['prepare'], name }
+    HUMAN.each { |name, item| assert_equal %w[name do good sound end], item.keys - ['prepare'], name }
     assert_equal [], HUMAN.values.flat_map(&:values).grep(/\d+ ?(秒|s)以内/)
   end
 
@@ -58,9 +59,10 @@ class CheckSheetTest < Test::Unit::TestCase
   end
 
   def test_a_shared_file_brings_each_feature_that_works_through_it
-    assert_include sheet("#{MAC}/daemon.rb").human, 'corners'
-    assert_not_include sheet("#{MAC}/daemon.rb").human, 'led'
-    assert_include sheet('apps/ios/app.rb').human, 'iphone_face'
+    assert_include sheet("#{MAC}/daemon.rb").not_by_person, 'corners'
+    assert_not_include sheet("#{MAC}/daemon.rb").not_by_person, 'led_colour'
+    assert_include sheet('apps/ios/app.rb').not_by_person, 'iphone_face'
+    assert_include sheet('apps/watchos/app.rb').human, 'demo'
   end
 
   def test_noise_is_played_only_after_a_change_of_the_microphone_or_the_sound
@@ -94,18 +96,38 @@ class CheckSheetTest < Test::Unit::TestCase
   def test_what_is_not_looked_at_is_all_the_rest_each_with_a_reason
     s = sheet("#{ROBOT}/face.rb")
     left = s.left_out
-    assert_equal AUTO.size + HUMAN.size, s.auto.size + s.human.size + left.size
+    assert_equal AUTO.size + HUMAN.size + REST.size, s.auto.size + s.human.size + s.not_by_person.size + left.size
     assert_equal [], left.select { |_, why| why.empty? }
-    assert_equal '「曲を鳴らす」は関連だけなので、自動検査だけで見る', sheet("#{ROBOT}/voice.rb").left_out.to_h['人: music']
+    assert_equal '「LED」を変えていない', left.to_h['人が見ない事: led_colour']
   end
 
-  def test_a_page_for_a_person_holds_six_items_at_most_and_the_fixed_ones_come_first
+  def test_a_person_gets_one_page_of_six_items_at_most_whatever_changed
+    assert_operator HUMAN.size, :<=, 6
     s = sheet('new/thing.c')
-    assert_equal DEFINITION['rules']['fixed_human'], s.human.first(3)
-    assert_equal s.human, s.pages.flatten
-    assert_operator s.pages.map(&:size).max, :<=, 6
-    assert_match(/1枚目（全部で#{s.pages.size}枚）/, s.markdown)
+    assert_equal %w[servo voice talk head faces demo], s.human
+    assert_equal 1, s.markdown.scan('## 受け入れ検査の手順').size
     assert_match(/始める前に流す命令: `bin\/picorake watchos:device:all`/, s.markdown)
+    HUMAN.each_value { |item| item.values_at('do', 'good', 'sound', 'end').each { |text| assert_include s.markdown, text } }
+  end
+
+  def test_a_seventh_item_for_a_person_makes_no_sheet
+    more = DEFINITION.merge('human' => HUMAN.merge('more' => HUMAN['servo']), 'features' => FEATURES.merge('servo' => FEATURES['servo'].merge('human' => %w[servo more])))
+    assert_raise_message('人が見る項目が7個ある。6個まで') { DeviceCheck::Sheet.new(more, ['new/thing.c']) }
+  end
+
+  def test_what_no_person_looks_at_stays_on_the_sheet_with_the_reason_and_is_not_called_a_pass
+    assert_equal %w[power_on led_colour music listen interruption photo follow corners old_tap iphone_talk iphone_camera iphone_face iphone_music], REST.keys
+    assert_equal [], REST.keys - FEATURES.values.flat_map { |f| f['not_by_person'].to_a }
+    assert_equal [], FEATURES.values.flat_map { |f| f['not_by_person'].to_a } - REST.keys
+    assert_equal [], REST.keys & (HUMAN.keys + AUTO.keys)
+    s = sheet('new/thing.c')
+    part = s.markdown[/## 今回は人が見ない事（合格ではない）.*?\n## /m]
+    REST.each do |name, item|
+      assert_equal %w[name auto unseen why], item.keys, name
+      assert_equal [], item['auto'] - AUTO.keys, name
+      item.values_at('name', 'unseen', 'why').each { |text| assert_include part, text }
+    end
+    assert_equal [], sheet("#{ROBOT}/head.rb").not_by_person
   end
 
   def test_the_firmware_s_files_ask_for_the_qemu_gate_and_the_apps_for_the_simulator

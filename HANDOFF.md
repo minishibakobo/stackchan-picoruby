@@ -74,7 +74,10 @@ was changed for each problem.
 2. Take the check sheet of `main` (`bin/picorake check:sheet`) and go through it with `/stackchan-check`.
    Nothing has passed on the robot since 20261226-125221, so the sheet holds nearly every item. The items
    the machine judges do not wait for a person; `check:human` starts when they are all settled. This order,
-   the items `watch` and `screen` of the machine and all of `check:human` have run against no robot yet.
+   the items `watch` and `screen` of the machine and all of `check:human` have run against no robot yet. A person
+   gets six items at most; what no person looks at is listed on the sheet and in the result. `hears the Mac` and
+   `stops when spoken to` let the Mac speak with `say -v Kyoko`, and that, `stop a sound` and `iPhone chat` have
+   run nowhere: how loud the Mac has to be is for the first run to show.
 3. On the Mac, approve the `stackchan` MCP server of `.mcp.json` and ask it for `status` and `photo`.
 4. `bin/picorake check:filters` only when `voice over the microphone` fails on `ear_drop` or the VM's
    slowest round is far over its 100 ms. The canceller's filter stays 4 until the robot has shown what a
@@ -94,10 +97,9 @@ Two checks are left of the cloud session's background build:
 
 ### Towards 0.0.0
 
-`VERSION` is `0.0.0-dev`. `release/needs.yml` holds what a person has to settle first: that the voice is good as built in, and a look at what the
+`VERSION` is `0.0.0-dev`. `release/needs.yml` holds what a person has to settle first: that the voice is good as built in. The owner has accepted what the
 apps lost when each got one job. The robot's voice is mio-hyo of rubymiotts; nobody has heard it from the
-robot's speaker, and `Voice::LOUDNESS` (130) only matches the level the voice before it had on a host. PR #69 is the older
-try at the same change, under the library's old name, and can be closed. `/stackchan-release` starts when a person names the number.
+robot's speaker, and `Voice::LOUDNESS` (130) only matches the level the voice before it had on a host. `/stackchan-release` starts when a person names the number.
 
 What changed since the robot last ran and only a Mac can show: the Swift of `Recogniser.swift` and both
 `ContentView.swift` has not been compiled; the Mac VM has not been built without Foundation Models and
