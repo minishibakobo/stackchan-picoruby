@@ -99,4 +99,29 @@ class AdpcmTest < Picotest::Test
     parts = samples.each_slice(16).map { |part| encoder.encode(part.pack("s<*")) }
     assert_equal StackChan::Controller::Adpcm.new.encode(samples.pack("s<*")), parts.join
   end
+
+  def test_every_byte_of_a_block_is_two_samples
+    codes = [1, 2, 3, 4, 5, 9, 10, 0]
+    heard = 50
+    index = 3
+    wanted = codes.map do |code|
+      heard = after(heard, code, IMA_STEPS[index])
+      index = next_index(index, code)
+      heard
+    end
+    assert_equal wanted, decoded(50, 3, codes)
+  end
+
+  def test_one_over_the_loudest_value_is_the_loudest_value
+    assert_equal [32767], decoded(32767, 0, [1])[0, 1]
+  end
+
+  def test_what_is_missing_of_a_pair_is_zero
+    assert_equal [0, 0], encoded([0])
+  end
+
+  def test_the_encoder_follows_a_sound_that_passes_the_loudest_value_by_one
+    samples = [7053] * 20 + [32767] * 20
+    assert_equal encoded_by_hand(samples), encoded(samples)
+  end
 end
