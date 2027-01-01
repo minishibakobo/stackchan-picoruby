@@ -109,4 +109,9 @@ class VoiceTest < Picotest::Test
   def test_amp_volume_without_a_speaker_is_nil
     assert_nil StackChan::Robot::Remote.new(nil).amp_volume(-6)
   end
+
+  def test_the_robot_speaks_at_130_permille
+    @remote.say("いち")
+    assert_equal [130], StackchanVoice.loudness
+  end
 end

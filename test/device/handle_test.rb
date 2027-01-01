@@ -150,4 +150,18 @@ class HandleTest < Picotest::Test
     ticker.tick(1400)
     assert_equal [], @display.calls
   end
+
+  def test_a_passing_face_without_a_time_is_gone_at_the_next_tick
+    ticker = StackChan::Robot::Ticker.new(display: @display, led: @led, touch: nil, dispatcher: @disp,
+                                          remote: StackChan::Robot::Remote.new(@disp))
+    ticker.tick(1000)
+    @r.face(:surprised, back_to: :joy)
+    ticker.tick(1000)
+    assert_equal 18, @disp.current_face.mouth
+  end
+
+  def test_blink_says_that_it_closed_the_eyes
+    StackChan::Robot::Ticker.new(display: @display, led: @led, touch: nil, dispatcher: @disp, remote: nil)
+    assert_equal true, @r.blink(150)
+  end
 end

@@ -317,4 +317,150 @@ class CameraTest < Picotest::Test
     assert_equal false, remote.camera_shoot
     assert_equal(-1, remote.camera_size)
   end
+
+  def camera(*handlers)
+    badge = StackChan::Robot::Badge.new(display: @display, led: @led, x: 308, colour: 0xF800, lamp: 11, rgb: [40, 0, 0])
+    StackChan::Robot::Camera.new(@i2c, badge: badge, dispatcher: @wiring.dispatcher, handlers: handlers)
+  end
+
+  def moves(before, after)
+    StackchanCamera.state = :on
+    StackchanCamera.thumbnail = before
+    seen = []
+    watching = camera(->(r, x, amount) { seen << [r, x, amount] }, ->(_r, x, amount) { seen << [x, amount] })
+    watching.start
+    watching.tick(1000)
+    StackchanCamera.thumbnail = after
+    watching.tick(1200)
+    seen
+  end
+
+  def lit(cells, brightness = 0xC0)
+    picture = STILL.dup
+    cells.each { |x, y| picture.setbyte(y * 40 + x, brightness) }
+    picture
+  end
+
+  def test_the_dot_is_red_in_the_upper_right_corner
+    @remote.camera_start
+    assert_equal [[:draw_ellipse, [308, 11, 5, 5, 0xF800, { fill: true }]]], @display.calls
+  end
+
+  def test_the_reset_is_held_for_10_ms
+    Machine.delays.clear
+    @remote.camera_start
+    assert_equal [10], Machine.delays
+  end
+
+  def test_every_motion_handler_hears_where_and_how_much_moved
+    assert_equal [[@wiring.handle, -75, 64], [-75, 64]], moves(STILL, picture_with_a_square(2))
+  end
+
+  def test_motion_at_the_left_edge_is_minus_100
+    assert_equal [-100, 24], moves(STILL, lit((0...24).map { |y| [0, y] }))[1]
+  end
+
+  def test_twenty_cells_are_motion_and_nineteen_are_not
+    assert_equal [-55, 20], moves(STILL, lit((0...20).map { |x| [x, 3] }))[1]
+    assert_equal [], moves(STILL, lit((0...19).map { |x| [x, 3] }))
+  end
+
+  def test_a_cell_moves_when_it_differs_by_more_than_24
+    square = (0...64).map { |i| [i % 8, i / 8] }
+    assert_equal [], moves(STILL, lit(square, 0x40 + 25))
+    assert_equal 64, moves(STILL, lit(square, 0x40 + 26))[1][1]
+  end
+
+  def test_a_picture_that_is_not_there_yet_is_no_motion
+    assert_equal [], moves(nil, STILL)
+    assert_equal [], moves(STILL, nil)
+  end
+
+  def test_a_camera_nobody_started_stays_off
+    StackchanCamera.state = :on
+    resting = camera
+    assert_nil resting.tick(1000)
+    assert_equal [], StackchanCamera.calls
+  end
+
+  def test_the_pictures_start_again_exactly_800_ms_after_the_head_moved
+    seen = []
+    watching = camera(->(_r, x, _amount) { seen << x })
+    watching.start
+    StackchanCamera.state = :on
+    StackchanCamera.thumbnail = STILL
+    @wiring.handle.head(yaw_left: 30)
+    watching.tick(1000)
+    watching.tick(1800)
+    StackchanCamera.thumbnail = picture_with_a_square(2)
+    watching.tick(2000)
+    assert_equal [-75], seen
+  end
+
+  def test_a_second_is_the_shortest_run_and_ends_on_time
+    assert_equal true, @remote.camera_start(1)
+    StackchanCamera.state = :on
+    ticks(1000)
+    assert_equal [], camera_calls(:stop)
+    tick
+    assert_equal [[:stop]], camera_calls(:stop)
+  end
+
+  def test_the_photo_is_taken_when_the_second_is_over
+    @remote.camera_shoot
+    StackchanCamera.state = :on
+    ticks(1000)
+    assert_equal [], camera_calls(:shoot)
+    tick
+    assert_equal [[:shoot, 60]], camera_calls(:shoot)
+  end
+
+  def test_the_exposure_waits_for_the_sensor
+    @remote.camera_shoot
+    ticks(2000)
+    assert_equal [], camera_calls(:shoot)
+    StackchanCamera.state = :on
+    ticks(1000)
+    assert_equal [], camera_calls(:shoot)
+    tick
+    assert_equal [[:shoot, 60]], camera_calls(:shoot)
+  end
+
+  def test_stop_says_that_it_stopped
+    @remote.camera_start
+    assert_equal true, @remote.camera_stop
+  end
+
+  def test_a_photo_from_a_camera_that_does_not_start_is_false
+    StackchanCamera.refuse
+    assert_equal false, @remote.camera_shoot
+  end
+
+  def test_the_smallest_photo_has_one_byte
+    StackchanCamera.develops("j")
+    @remote.camera_shoot
+    StackchanCamera.state = :on
+    ticks(1050)
+    assert_equal 1, @remote.camera_size
+  end
+
+  def test_there_is_no_photo_while_the_camera_is_off_stopping_or_failed
+    StackchanCamera.develops("j" * 100)
+    assert_equal(-1, @remote.camera_size)
+    @remote.camera_shoot
+    StackchanCamera.state = :on
+    ticks(1050)
+    assert_equal 100, @remote.camera_size
+    StackchanCamera.state = :failed
+    assert_equal(-1, @remote.camera_size)
+    StackchanCamera.state = :on
+    @remote.camera_stop
+    StackchanCamera.state = :shooting
+    assert_equal(-1, @remote.camera_size)
+  end
+
+  def test_a_robot_without_the_camera_has_nothing_to_stop
+    robot = StackChan.robot { |bot| bot.face(:neutral); bot.face(:closed, eyes: :closed, mouth: :none) }
+    assert_equal false, robot.wire(display: @display, led: @led, stdout: nil).remote.camera_stop
+  end
 end

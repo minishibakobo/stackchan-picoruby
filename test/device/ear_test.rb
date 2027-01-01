@@ -215,4 +215,31 @@ class EarTest < Picotest::Test
     assert_equal ["?\n"], remote.hear
     remote.central_gone
   end
+
+  def test_the_sign_is_a_blue_dot_left_of_the_camera_dot
+    @remote.hear_open
+    assert_equal [[:draw_ellipse, [290, 11, 5, 5, 0x001F, { fill: true }]]], @display.calls
+  end
+
+  def test_the_minute_ends_on_time
+    @remote.hear_open
+    ticks(60_000)
+    assert_true StackchanEar.listening?
+    ticks(50)
+    assert_false StackchanEar.listening?
+  end
+
+  def test_a_robot_without_a_microphone_has_nothing_to_stop
+    robot = StackChan.robot { |bot| bot.face(:neutral); bot.face(:closed, eyes: :closed, mouth: :none) }
+    assert_equal false, robot.wire(display: @display, led: @led, stdout: nil).remote.hear_stop
+  end
+
+  def test_an_ear_that_did_not_stop_is_printed
+    said = []
+    @remote.define_singleton_method(:puts) { |line| said << line }
+    @remote.hear_open
+    @chip.broken = true
+    @remote.central_gone
+    assert_equal ["[application] the ear did not stop: IOError: I2C write failed"], said
+  end
 end

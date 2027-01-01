@@ -205,6 +205,15 @@ class RobotDslTest < Picotest::Test
     end
   end
 
+  def test_every_entry_of_the_face_index_is_checked
+    assert_raise(ArgumentError) do
+      StackChan.robot do |bot|
+        base_faces(bot)
+        bot.face_index "1" => :neutral, "2" => :wink, "3" => :neutral
+      end
+    end
+  end
+
   def test_bad_face_geometry_raises_at_definition
     assert_raise(ArgumentError) { StackChan.robot { |bot| bot.face :odd, bogus: 1 } }
   end
@@ -316,6 +325,11 @@ class RobotDslTest < Picotest::Test
   def test_release_after_is_stored_on_the_robot
     robot = StackChan.robot { |bot| base_faces(bot); bot.release_after 15_000 }
     assert_equal 15_000, robot.release_after
+  end
+
+  def test_a_period_of_1_ms_is_the_shortest
+    robot = StackChan.robot { |bot| base_faces(bot); bot.release_after 1; bot.every(1) { |_r| } }
+    assert_equal [1, 1], [robot.release_after, robot.periodic[0][0]]
   end
 
   def test_without_release_after_the_robot_never_releases
