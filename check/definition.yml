@@ -1,0 +1,431 @@
+# 検査の定義。検査の段階、合否の決め方、項目、fileと機能の対応は、このfileだけに書く。
+# 他の文書、skill、CLAUDE.mdはここを指すだけで、中身を写さない。
+# `bin/picorake check:sheet`がこのfileと変更から検査票を作る。検査票は人やClaudeが手で組まない。
+
+stages:
+  desk:
+    name: 机上検査
+    what: robotに触らずに、codeとfirmwareの間違いを機械が見つける。
+    judge: 機械
+    run: 検査票の「机上検査」にある命令
+    result: 全部合格するまで、次の段階へ進まない。
+  auto:
+    name: 実機の自動検査
+    what: 本物のrobotを機械が動かし、機械が読み取れる値で判定する。受け入れ検査に進めるかどうかの材料で、使って良いという判断ではない。
+    judge: 機械
+    run: firmwareとrobotのapp（apps/robot）を載せるcheck:deploy（robotのappだけ変えた時はcheck:app）、check:auto、検査票にiPhoneの項目があればcheck:iphone。載せた物が同じでも、続きから流せる記録が無ければcheck:deployから始める
+    result: 失敗か未実施が残る間は受け入れ検査を始められず、mergeもしない。人間が認めた失敗と、それを待っていた項目だけは、理由を記録して先へ進める（check:waive）。起動と接続（groupがstart）の失敗は認められない。
+  human:
+    name: 受け入れ検査
+    what: 人間がrobotを見て、聞いて、触って、使って良いかを決める場。
+    judge: 人間。Claudeは手順を渡し、人間の返事をそのまま記録する。Claudeや機械が代わりに答えない。
+    run: check:human
+    result: 検査票の「人が見る項目」の全部に人間が「良い」と答えたら合格。1つでも「だめ」なら不合格。
+
+rules:
+  human_per_page: 6
+  fixed_auto: ["flash identity", "boot", "pc:up", "torque on", "servo detail", "tell", "release and reconnect", "stack high-water", "torque off"]
+  fixed_human: [servo, voice, talk]
+
+# 参考値。合否を決めない。前回の値と並べて結果に書き、目安（at_most、at_least）があれば外れた事も書く。
+references:
+  vm_slowest_ms: {name: VMの1周で一番遅かった時間, unit: ms, at_most: 100}
+  canceller_us_max: {name: 反響を消す処理が一番かかった時間, unit: us}
+  wait_ms_max: {name: 耳の処理が待った一番長い時間, unit: ms}
+  internal_least: {name: 内蔵RAMの残りが一番少なかった時, unit: B}
+  stack_free: {name: VMのstackの残り, unit: B}
+  camera_init_ms: {name: カメラが動き出すまで, unit: ms}
+
+# 自動検査の項目。上から順に流す。
+# group: start = 起動と接続で、失敗したら全体を止める。quiet = 音が出ない。sound = 音が出る。iphone = iPhoneのappで流す。
+# needs: ここに書いた項目が失敗したら、流さずに未実施とする。それ以外の項目の失敗では止めない。ただし、失敗の後でrobotにつながらなければ、残りを全部未実施とする。
+# noise: 雑音を鳴らす。マイクか音を変えた時だけ流す。
+auto:
+  "flash identity": {group: start, checks: "載っているfirmwareがcheck/lock.ymlの物"}
+  "boot": {group: start, checks: "起動の印が揃い、例外が無い"}
+  "boot again": {group: start, checks: "3回続けて起動する"}
+  "pc:up": {group: start, checks: "Macの常駐がrobotにつながる"}
+  "torque on": {group: quiet, checks: "サーボの力が入る"}
+  "servo detail": {group: quiet, needs: ["torque on"], checks: "首を動かし、読んだ位置が返る"}
+  "servo health": {group: quiet, checks: "2つのサーボの状態を記録する"}
+  "selftest detail": {group: quiet, needs: ["torque on"], checks: "自己診断が位置を返す"}
+  "calibrate": {group: quiet, needs: ["servo detail"], checks: "同じ姿勢を読み直した差が3以内"}
+  "face": {group: quiet, checks: "6つの表情の命令に答える"}
+  "led": {group: quiet, checks: "LEDの命令に答える"}
+  "screen": {group: quiet, checks: "画面のタッチを読めていて、読み損ねが無い"}
+  "camera": {group: quiet, checks: "写真が最後まで揃ったJPEGで届く"}
+  "watch": {group: quiet, needs: ["camera"], checks: "動きを見るカメラが動き続け、止めると止まる"}
+  "silence": {group: quiet, checks: "静かな部屋で、何も聞き取らない"}
+  "timings": {group: quiet, needs: ["servo detail"], checks: "命令の往復時間を記録する"}
+  "chat": {group: quiet, checks: "本物のAIの返事が返る（声は出さない）"}
+  "release and reconnect": {group: quiet, checks: "使わない時にrobotがMacを放し、次の命令で1回でつながる"}
+  "tell": {group: sound, checks: "robotが文を最後まで話す"}
+  "play": {group: sound, checks: "送った曲が遅れず最後まで鳴る"}
+  "look": {group: sound, needs: ["camera", "tell"], checks: "写真を2回撮って話す間、接続が切れない"}
+  "microphone": {group: sound, noise: true, checks: "robotが自分の鳴らした雑音を自分のマイクで聞く"}
+  "probe cut short": {group: sound, noise: true, needs: ["microphone"], checks: "雑音の途中でマイクを閉じても壊れない"}
+  "voice over the microphone": {group: sound, needs: ["tell"], checks: "マイクを開けたまま3回話し、自分の声を人の声と間違えない"}
+  "canceller alone": {group: sound, needs: ["tell"], checks: "反響を消す処理の時間を記録する"}
+  "music over the microphone": {group: sound, needs: ["play"], checks: "マイクを開けたまま曲が最後まで鳴る"}
+  "stack high-water": {group: sound, checks: "VMのstackが512 B以上残る"}
+  "torque off": {group: sound, checks: "サーボの力が抜ける"}
+  "iPhone alone": {group: iphone, checks: "robotにつながっていないiPhoneのappが、表情の選び手の切り替えに答える"}
+  "iPhone batch": {group: iphone, checks: "iPhoneのappがつながり、顔と自己診断の命令に答えが返る"}
+  "iPhone speaks": {group: iphone, needs: ["iPhone batch"], checks: "iPhoneのappから2文を話し、表情の選び手を切り替える"}
+  "iPhone look": {group: iphone, needs: ["iPhone batch"], checks: "iPhoneのappからrobotのカメラで見て、返事が返る"}
+  "hand-off Mac → iPhone → Mac": {group: iphone, needs: ["iPhone batch"], checks: "robotの持ち主がMac、iPhone、Macの順に移る"}
+
+# 受け入れ検査の項目。do = する事、good = こうなれば良い、sound = 鳴る音と回数。時間制限は置かない。
+# 名前は自動検査の項目と重ねない。人の準備ができてEnterを押してから始まり、何度でもやり直せる。
+human:
+  servo:
+    do: robotの首を見る。
+    good: 首が片側、反対側、上、正面の順に動く。引っかかったり震えたりしない。
+    sound: 鳴らない
+  voice:
+    do: robotの声を聞きながら顔を見る。
+    good: 1文が最後まで途切れず、割れずに聞こえる。口が声に合わせて動き、字幕が欠けない。
+    sound: 声が1回
+  talk:
+    do: 画面を1回タップし、右上に青い丸が出たら「今日はいい天気ですね」と話しかける。返事を聞いたら黙る。
+    good: タップで顔とLEDが変わり、話しかけた事に合う返事を声でする。
+    sound: 返事の声が1回
+  power_on:
+    do: robotの電源を切って入れ直し、画面を見る。
+    good: 目を閉じた顔が出る。
+    sound: 鳴らない
+  faces:
+    do: robotの顔を見る。
+    good: 普通、にっこり、喜び、驚き、悲しみ、怒りの順に変わる。線の消え残りや欠けが無い。
+    sound: 鳴らない
+  led:
+    do: robotのLEDを見る。
+    good: 片側だけ赤、反対側が青、両方が緑の点滅、消灯の順に変わる。
+    sound: 鳴らない
+  music:
+    do: robotから鳴る曲を聞く。
+    good: だんだん高くなる8つの音が、途切れず、割れずに聞こえる。
+    sound: 曲が1回（8つの音）
+  listen:
+    do: Enterを押し、画面の右上に青い丸が出たら「こんにちは、スタックチャン」と話す。
+    good: 端末に出た文が、話した事と合っている。
+    sound: 鳴らない
+  interruption:
+    do: robotが長い話を始めたら、途中で話しかける。
+    good: 話しかけると、すぐに話をやめる。
+    sound: 声が1回（長い話）
+  photo:
+    do: 端末に出た場所の写真を開いて見る。
+    good: robotの前にある物が、正しい向きと色で写っている。
+    sound: 鳴らない
+  follow:
+    do: 画面の右上に赤い丸が出たら、robotの前で手を左、右とゆっくり動かす。
+    good: 首が、手の動いた方を向く。
+    sound: 鳴らない
+  head:
+    do: 頭の後ろ、右、左を1回ずつなでる。前の声が終わってから次をなでる。
+    good: なでるたびに顔とLEDが変わり、喜んで話す。
+    sound: 声が3回
+  corners:
+    do: 端末が言う順に、画面の四隅を1回ずつ押す。押すたびにEnterを押す。話しかけない。
+    good: 四隅とも、端末に「合っている」と出る。
+    sound: 鳴らない
+  old_tap:
+    do: 端末が言ったら画面を1回タップしてEnterを押し、画面を見る。話しかけない。
+    good: 後から会話が始まらない（画面の右上に青い丸が出ない）。
+    sound: 鳴らない
+  iphone_talk:
+    do: iPhoneのappでConnectを押し、文を書いてSpeak、Chat、Listenの順に押す。Listenでは話しかける。
+    good: Speakは書いた文を話す。ChatとListenは内容に合う返事を話す。
+    sound: 声が3回
+  iphone_camera:
+    do: iPhoneのappでLookを押す。話し終わったらReactを押し、iPhoneの前のカメラに顔を見せて笑い、右を向く。最後にReactを止める。
+    good: Lookは見えた物を話す。Reactは表情をまねし、同じ方を向く。止めると静かになる。
+    sound: Lookの声が1回。Reactの間は挨拶と返事が何度か
+  iphone_face:
+    do: iPhoneのappでAutoを始め、robotが2回話すまで見て止める。Feelingを押し、もう一度Autoを始めて2回話すまで見て止める。
+    good: 話す時の顔が、話す内容に合っている。Feelingを押す前も後も同じくらい合う。
+    sound: 声が4回
+  iphone_music:
+    do: iPhoneのappのPlay a file…で曲を選び、途中でStopを押す。
+    good: 曲が途切れずに鳴り、Stopですぐに止まる。
+    sound: 曲が1回
+  watch_app:
+    prepare: bin/picorake watchos:device:all
+    do: Apple Watchのappを開き、自動モードを始めて、しばらく見てから止める。
+    good: 顔、LED、首が順に動き、止めると止まる。
+    sound: 鳴らない
+
+# 机上検査で流す命令。filesのどれかが変わった時に流す。
+desk:
+  "bin/picorake test":
+    files: ["**/*"]
+  "bin/picorake r2p2:qemu_check":
+    files:
+      - build_config/{esp32-stackchan.rb,partitions.csv,*.sdkconfig}
+      - .ruby-version
+      - aot/{kernels/**/*,*.pin}
+      - tools/aot/**/*
+      - tools/{device.rb,picoruby_build.sh}
+      - lib/{aot_kernels,external_bss,firmware_inputs,qemu_gate}.rb
+      - mrbgems/picoruby-{stackchan_logic,stackchan-sound,stackchan-camera,stackchan-board,stackchan-robot,stackchan-led,drb-ble,si12t,ft6336,es7210,aw88298}/{mrbgem.rake,{aec,engine,idf,include,kernel,mrblib,ports,src}/**/*}
+      - apps/robot/app.rb
+      - lock/firmware/**/*
+  "Skill stackchan-apple-simulator（Macが要る）":
+    files:
+      - apps/{ios,watchos}/**/*
+      - mrbgems/picoruby-{stackchan-controller,drb-ble,stackchan-feeling}/{mrbgem.rake,{include,lib,model,mrblib,src}/**/*}
+      - build_config/darwin-stackchan-{ios,watchos}-*.rb
+      - lock/darwin/**/*
+
+# 機能とfileの対応。`lock/…`はcheck/lock.ymlの1つのpinを指す。1つのfileが何個の機能に入っても良い。
+# near: 同じ部品やtaskを使うので、一緒に壊れ得る機能。自動検査の項目だけを回帰として流す。
+# sound: マイクか音の機能。変えた時は、noiseの項目も流す。
+# features、shared、everything、no_robotのどこにも無いfileが変わったら、全部の機能を検査する。
+features:
+  boot:
+    name: 起動
+    near: [link]
+    auto: ["boot", "boot again", "stack high-water"]
+    human: [power_on]
+    files:
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/boot.rb
+      - mrbgems/picoruby-stackchan-board/**/*
+      - build_config/{partitions.csv,cores3.sdkconfig}
+      - tools/device.rb
+      - lib/deploy/picomodem.rb
+      - lock/firmware/repos/picoruby-py32-io-expander
+      - lock/firmware/boot_markers
+  link:
+    name: Bluetoothの接続
+    near: [servo, stream, iphone]
+    auto: ["pc:up", "face", "timings", "release and reconnect"]
+    human: []
+    files:
+      - mrbgems/picoruby-drb-ble/{mrbgem.rake,mrblib/**/*}
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/{link_loop,drb_channel,peripheral}.rb
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/{central,gatt,radio,link,errors,send_builder}.rb
+      - mrbgems/picoruby-stackchan-controller/sig/{central,gatt,radio,link,errors,send_builder}.rbs
+      - build_config/nimble.sdkconfig
+  servo:
+    name: 首
+    near: [link]
+    auto: ["torque on", "servo detail", "servo health", "selftest detail", "calibrate", "torque off"]
+    human: [servo]
+    files:
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/head.rb
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/calibration.rb
+      - mrbgems/picoruby-stackchan-controller/sig/calibration.rbs
+      - lock/firmware/repos/picoruby-scservo
+  face:
+    name: 顔と字幕
+    near: [voice]
+    auto: ["face", "timings"]
+    human: [faces]
+    files:
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/{face,glyph16,badge}.rb
+      - aot/kernels/stackchan_aot.rb
+      - lock/firmware/repos/picoruby-ili9342
+  led:
+    name: LED
+    near: [voice]
+    auto: ["led"]
+    human: [led]
+    files:
+      - mrbgems/picoruby-stackchan-led/{mrbgem.rake,mrblib/**/*,sig/**/*}
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/badge.rb
+  voice:
+    name: robotの声
+    near: [stream, ear]
+    sound: true
+    auto: ["tell", "voice over the microphone", "canceller alone", "stack high-water"]
+    human: [voice]
+    files:
+      - mrbgems/picoruby-stackchan-sound/{engine/**/*,ports/**/*,idf/**/*,mrbgem.rake}
+      - mrbgems/picoruby-stackchan-sound/include/stackchan_{dma_clock,duplex,line,stream,tasks}.h
+      - mrbgems/picoruby-stackchan-sound/src/**/stackchan_{stream,duplex,tasks}.c
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/{voice,sound_motion}.rb
+      - mrbgems/picoruby-aw88298/{mrbgem.rake,mrblib/**/*,sig/**/*}
+      - aot/c-mrbgem.pin
+      - lock/firmware/aot/c-mrbgem
+  stream:
+    name: 曲を鳴らす
+    near: [voice, ear]
+    sound: true
+    auto: ["play", "music over the microphone"]
+    human: [music]
+    files:
+      - mrbgems/picoruby-stackchan-sound/{idf/**/*,mrbgem.rake}
+      - mrbgems/picoruby-stackchan-sound/src/**/stackchan_{stream,duplex,tasks}.c
+      - mrbgems/picoruby-stackchan-sound/include/stackchan_{dma_clock,duplex,line,stream,tasks}.h
+      - mrbgems/picoruby-stackchan_logic/kernel/{stream,adpcm}.rb
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/adpcm.rb
+      - mrbgems/picoruby-stackchan-controller/sig/adpcm.rbs
+      - mrbgems/picoruby-aw88298/{mrbgem.rake,mrblib/**/*,sig/**/*}
+  ear:
+    name: マイクと聞き取り
+    near: [voice, stream]
+    sound: true
+    auto: ["microphone", "probe cut short", "silence", "voice over the microphone", "canceller alone", "music over the microphone", "stack high-water"]
+    human: [listen, interruption]
+    files:
+      - mrbgems/picoruby-es7210/{mrbgem.rake,mrblib/**/*,sig/**/*}
+      - mrbgems/picoruby-stackchan-sound/{aec/**/*,idf/**/*,mrbgem.rake}
+      - mrbgems/picoruby-stackchan-sound/include/**/*
+      - mrbgems/picoruby-stackchan-sound/src/**/stackchan_{ear,duplex,tasks}.c
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/ear.rb
+      - mrbgems/picoruby-stackchan_logic/kernel/{ear,barge,adpcm}.rb
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/{hearing,adpcm}.rb
+      - mrbgems/picoruby-stackchan-controller/sig/{hearing,adpcm}.rbs
+      - pc/transcribe/**/*
+  camera:
+    name: カメラ
+    near: [link]
+    auto: ["camera", "watch", "look"]
+    human: [photo, follow]
+    files:
+      - mrbgems/picoruby-stackchan-camera/**/*
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/camera.rb
+      - mrbgems/picoruby-stackchan_logic/kernel/camera.rb
+      - aot/kernels/motion.rb
+      - build_config/camera.sdkconfig
+      - lock/firmware/components/**/*
+  head_touch:
+    name: 頭をなでる
+    near: [voice]
+    auto: ["tell"]
+    human: [head]
+    files:
+      - mrbgems/picoruby-si12t/{mrbgem.rake,mrblib/**/*,sig/**/*}
+  tap:
+    name: 画面のタップ
+    near: [face]
+    auto: ["screen"]
+    human: [corners, old_tap, talk]
+    files:
+      - mrbgems/picoruby-ft6336/{mrbgem.rake,mrblib/**/*,sig/**/*}
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/screen.rb
+  talk:
+    name: AIとの会話
+    near: [ear, voice]
+    auto: ["chat", "look", "silence"]
+    human: [talk]
+    files:
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/mind.rb
+      - mrbgems/picoruby-stackchan-controller/sig/mind.rbs
+      - pc/stackchan-pico/app/{mac_mind,boot_see}.rb
+      - lock/darwin/repos/**/*
+  mac:
+    name: Macの常駐と命令
+    near: [link, servo, voice]
+    auto: ["pc:up", "torque on", "servo detail", "face", "led", "tell", "play", "chat", "camera", "watch", "release and reconnect"]
+    human: []
+    files:
+      - apps/mac/app.rb
+      - pc/stackchan-pico/{StackchanPico-Info.plist,bin/**/*,app/*.rb}
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/cli.rb
+      - mrbgems/picoruby-stackchan-controller/sig/cli.rbs
+      - build_config/darwin-stackchan-pc.rb
+      - lib/{pc_lifecycle,launch_agent}.rb
+      - tools/pc.rb
+  iphone:
+    name: iPhoneのapp
+    near: [link, voice]
+    auto: ["iPhone alone", "iPhone batch", "iPhone speaks", "iPhone look", "hand-off Mac → iPhone → Mac"]
+    human: [iphone_talk, iphone_camera, iphone_face, iphone_music]
+    files:
+      - apps/ios/**/*
+      - build_config/darwin-stackchan-ios-*.rb
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/mind.rb
+      - mrbgems/picoruby-stackchan-controller/sig/mind.rbs
+      - lock/darwin/repos/**/*
+  feeling:
+    name: 返事に合う顔を選ぶ小さなmodel
+    near: [face]
+    auto: ["iPhone alone", "iPhone batch", "iPhone speaks"]
+    human: [iphone_face]
+    files:
+      - mrbgems/picoruby-stackchan-feeling/**/*
+  watch_app:
+    name: Apple Watchのapp
+    near: [link]
+    auto: ["face", "led", "servo detail"]
+    human: [watch_app]
+    files:
+      - apps/watchos/**/*
+      - build_config/darwin-stackchan-watchos-*.rb
+
+# いくつかの機能が一緒に使う物。変わったら、featuresに並ぶ機能の全部を「変えた機能」とする。
+shared:
+  - features: [boot, link, servo, face, led, voice, stream, ear, camera, head_touch, tap]
+    files:
+      - apps/robot/app.rb
+      - mrbgems/picoruby-stackchan-robot/{mrbgem.rake,mrblib/stackchan-robot.rb}
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/{builder,remote}.rb
+      - build_config/{esp32-stackchan.rb,memory.sdkconfig}
+      - lib/external_bss.rb
+      - lock/firmware/{R2P2-ESP32,picoruby,app}
+  - features: [link, servo, face, led]
+    files:
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/dispatcher.rb
+  - features: [servo, face, led, voice, head_touch, tap, camera]
+    files:
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/handle.rb
+  - features: [face, led, voice, ear, camera, head_touch, tap]
+    files:
+      - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/ticker.rb
+  - features: [iphone, watch_app]
+    files:
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/auto_demo.rb
+      - mrbgems/picoruby-stackchan-controller/sig/auto_demo.rbs
+  - features: [link, tap, talk, mac, iphone, watch_app]
+    files:
+      - mrbgems/picoruby-stackchan-controller/{mrbgem.rake,mrblib/stackchan-controller.rb}
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/{args,builder,daemon}.rb
+      - mrbgems/picoruby-stackchan-controller/sig/{args,builder,daemon,stackchan-controller}.rbs
+  - features: [voice, stream, ear, camera, talk, mac, iphone, watch_app]
+    files:
+      - mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller/session.rb
+      - mrbgems/picoruby-stackchan-controller/sig/session.rbs
+  - features: [link, mac, iphone, watch_app]
+    files:
+      - lock/darwin/{R2P2-darwin,picoruby}
+  - features: [voice, stream, ear, camera]
+    files:
+      - aot/multicore.pin
+      - lock/firmware/aot/picoruby-multicore
+      - lock/firmware/repos/picoruby-msgpack
+      - mrbgems/picoruby-stackchan_logic/{mrbgem.rake,include/**/*,src/**/*,sig/**/*,kernel/stackchan_logic.rb}
+  - features: [face, voice, stream, ear, camera]
+    files:
+      - aot/spinel-mrbgem.pin
+      - tools/aot/**/*
+      - lib/aot_kernels.rb
+      - lock/firmware/aot/{spinel,spinel-mrbgem}
+
+# robotとappの全部のbuildを決める物。変わったら、全部の機能を「変えた機能」とする。
+everything:
+  - .ruby-version
+  - tools/picoruby_build.sh
+
+# robotにもappにも載らないfile。これだけが変わった時は机上検査だけで良い。
+no_robot:
+  - "**/*.md"
+  - LICENSE
+  - .gitignore
+  - .mcp.json
+  - .rigor.dist.yml
+  - rigor.baseline.json
+  - Gemfile
+  - Gemfile.lock
+  - Rakefile
+  - "{.claude,.github,bench,docs,spec,test,test-host,theorems,aot/test,check}/**/*"
+  - "{acceptance/**/*,tools/acceptance.rb}"   # checkの前の置き場
+  - mrbgems/*/test/**/*
+  - bin/{picorake,capture-with-pty}
+  - build_config/{picorake,picoruby-aot-host,picoruby-mutation,picoruby-test}.rb
+  - build_config/qemu_console.sdkconfig
+  - lib/{build_paths,device_lock,esp_port,firmware_inputs,flash_identity,job_pool,qemu_gate,test_inputs}.rb
+  - tools/{check,face_golden,rigor,tasks,test,theorems}.rb
+  - tools/{mutation.rake,check_deps_pushed.sh}
+  - tools/hooks/**/*

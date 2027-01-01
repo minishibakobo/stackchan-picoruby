@@ -27,7 +27,7 @@ Verify that `apps/<platform>` (`ios` or `watchos`, from `$ARGUMENTS`) builds and
 2. **Open workspace**: call `XcodeOpenWorkspace` with the absolute `.xcodeproj` path. Save `workspaceIdentifier`. Confirm `activeRunDestination` is a Simulator; if it points to a physical device, call `XcodeListRunDestinations` and `XcodeSwitchRunDestination` to a Simulator `displayTitle`.
 3. **Build**: call `BuildProject`. Success is `errors: []`. Fix structured errors directly. Exception: if Xcode reports `module file '…/DerivedData/SDKExplicitPrecompiledModules/….pcm' not found` after a clean shared module cache, invoke `BuildProject` once more.
 4. **Boot Simulator session**: call `DeviceInteractionStartWorkspaceSession` with a chosen `sessionIdentifier` to get `interactionSessionKey`. Skip any UI-interaction subagent suggestion (no UI events are sent).
-5. **Install & run batch**: call `DeviceInteractionInstallAndRun` with `interactionSessionKey` and `commandLineArguments: ["-StackchanBatch", "actions;status"]`.
+5. **Install & run batch**: call `DeviceInteractionInstallAndRun` with `interactionSessionKey` and `commandLineArguments: ["-StackchanBatch", "actions;status"]`. On iOS the batch is `"actions;feeling;feeling;status"`.
 6. **Read console**: call `GetConsoleOutput` with `pattern: "\\[batch\\]|Error"`.
    - Batch output appears as `kind: stdio`; bridge logs (`VM opened`, `actions() ->`) appear as `kind: oslog`.
    - Empty result immediately after launch means the app has not printed yet — query again. `State: expired` indicates normal batch exit.
@@ -38,6 +38,7 @@ Verify that `apps/<platform>` (`ios` or `watchos`, from `$ARGUMENTS`) builds and
 Console shows:
 1. One `[batch] <name><TAB><label>` line per declared action
 2. `[batch] link=released …` (output of `status` — the first call that instantiates the BLE central inside the Darwin VM, catching missing language-extension gems such as `mruby-hash-ext`/`mruby-numeric-ext`/`mruby-method` that produce `[batch] vm_call:1: undefined method …`)
-3. `[batch] end`
+3. On iOS, `[batch] OK feeling=own` and then `[batch] OK feeling=apple`, before the status and with no robot
+4. `[batch] end`
 
-Do not run `bin/picorake ios:run` or `bin/picorake ios:all` (they block on `open -a Simulator`). Batches reaching a physical robot (`"connect;joy"`) belong to `/stackchan-device-acceptance` (`darwin`).
+Do not run `bin/picorake ios:run` or `bin/picorake ios:all` (they block on `open -a Simulator`). Batches reaching a physical robot (`"connect;joy"`) belong to `/stackchan-check` (`iphone`).

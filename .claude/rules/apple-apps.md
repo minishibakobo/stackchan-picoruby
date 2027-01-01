@@ -30,4 +30,4 @@ paths:
 - **gembox無し個別列挙の落とし穴**: iOS/watchOS VMはgemboxを使わずgemを1つずつ並べるため、言語拡張gem（`mruby-hash-ext`/`mruby-numeric-ext`/`mruby-method`等）をhost test VMの組に揃える。欠けるとpc suiteは緑なのにVM内で`NoMethodError`になる（`Hash#fetch`、`Integer#odd?`、`method(:name)`）。controllerを変えたら`stackchan-apple-simulator`で`status`まで流す。
 - **Swiftly PATH競合**: `ios:*`/`watchos:*`の`lib`はPATHの`swift`で`hal-ble-darwin`（`vendor/R2P2-darwin/mrbgems`）のSwift packageをbuildする。`~/.swiftly/bin`がXcodeの`/usr/bin/swift`より先に来ると`unknown argument: '-target-arch-variant'`で落ちる。Xcodeの`swift`が先に来るPATHで流す。
 - `<platform>:lib`と`<platform>:device:lib`は同じ`Vendor/lib/libmruby.a`を書く。device build後にSimulator buildする前は必ず`<platform>:lib`を再実行する（別arch archiveでも`BUILD SUCCEEDED`になり起動時dyldで落ちる）。
-- Simulator検証は`stackchan-apple-simulator`を使う（`bin/picorake ios:run`/`ios:all`は`open -a Simulator`で止まる）。実機（iPhone/Apple Watch）検証と`devicectl`制約は`.claude/skills/stackchan-device-acceptance/references/apple-device.md`を参照する。
+- Simulator検証は`stackchan-apple-simulator`を使う（`bin/picorake ios:run`/`ios:all`は`open -a Simulator`で止まる）。実機（iPhone/Apple Watch）検証と`devicectl`制約は`.claude/skills/stackchan-check/references/apple-device.md`を参照する。

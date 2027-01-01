@@ -7,7 +7,7 @@ effort: high
 
 # `picoruby-ble` Lineage Switch & Firmware `picoruby` Rebase
 
-Use this procedure whenever moving `picoruby-ble` to a new lineage or rebasing the forks' `stackchan-picoruby` branches (`bash0C7/picoruby`, then `bash0C7/R2P2-ESP32`) onto upstream master. Each branch stays one straight line on upstream's master and holds only what could be sent upstream; what is about StackChan goes into this repo. The pins that work live in `acceptance/lock.yml`.
+Use this procedure whenever moving `picoruby-ble` to a new lineage or rebasing the forks' `stackchan-picoruby` branches (`bash0C7/picoruby`, then `bash0C7/R2P2-ESP32`) onto upstream master. Each branch stays one straight line on upstream's master and holds only what could be sent upstream; what is about StackChan goes into this repo. The pins that work live in `check/lock.yml`.
 
 ## 1. Whole-Gem Migration (No Cherry-Picks)
 
@@ -25,7 +25,7 @@ Upstream `picoruby-uart` (`require "irq"` / `include IRQ` inside `rescue`) and `
 ## 3. `PICORB_TASK_STACK_SIZE` Boundary
 
 - `PICORB_TASK_STACK_SIZE` (default 8 KB) is read from the environment by `vendor/R2P2-ESP32/components/picoruby-esp32/CMakeLists.txt`.
-- `tools/device.rb`'s `r2p2_build_env` intentionally does not pass it, and it is not part of the acceptance firmware digest. Changing it invalidates the 8 KB drawing/BLE stack invariants and requires a full firmware reflash plus a fresh acceptance report. (Task stack lives in internal RAM; mruby heap lives in PSRAM.)
+- `tools/device.rb`'s `r2p2_build_env` intentionally does not pass it, and it is not part of the firmware digest of `check:deploy`. Changing it invalidates the 8 KB drawing/BLE stack invariants and requires a full firmware reflash plus a fresh report. (Task stack lives in internal RAM; mruby heap lives in PSRAM.)
 
 ## 4. Verification Gate (Required Before Completion)
 
@@ -36,4 +36,4 @@ A build that compiles can still overflow the stack at boot or lose the radio, so
    - `r2p2:ble_control_smoke`
    - `r2p2:ble_servo_smoke`
    - `r2p2:ble_torque_smoke`
-4. Complete `/stackchan-device-acceptance` with `verdict: pass` before merge.
+4. Complete `/stackchan-check` with `verdict: pass` before merge.

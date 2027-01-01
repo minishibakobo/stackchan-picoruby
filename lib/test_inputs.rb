@@ -8,10 +8,11 @@ class TestInputs
   RUNNER = %w[Gemfile Gemfile.lock .ruby-version Rakefile bin/picorake lib/build_paths.rb lib/firmware_inputs.rb lib/job_pool.rb lib/test_inputs.rb
               tools/tasks.rb tools/test.rb test/picotest/harness.rb].freeze
   BROAD = {
-    "rigor" => %w[{acceptance,apps,lib,mrbgems,pc,test,test-host}/**/*.rb mrbgems/*/sig/*.rbs .rigor.dist.yml rigor.baseline.json tools/rigor.rb],
+    "rigor" => %w[{check,apps,lib,mrbgems,pc,test,test-host}/**/*.rb mrbgems/*/sig/*.rbs .rigor.dist.yml rigor.baseline.json tools/rigor.rb],
     "host source_rules_test.rb" => %w[**/*],
+    "host check_sheet_test.rb" => %w[**/*],
   }.freeze
-  ONLY_BROAD = %w[**/*.md LICENSE .mcp.json .rigor.dist.yml rigor.baseline.json tools/rigor.rb mrbgems/*/sig/*.rbs acceptance/results/*
+  ONLY_BROAD = %w[**/*.md LICENSE .mcp.json .rigor.dist.yml rigor.baseline.json tools/rigor.rb mrbgems/*/sig/*.rbs check/results/*
                   test-host/source_rules_test.rb apps/{ios,watchos}/Sources/*.swift apps/{ios,watchos}/project.yml pc/transcribe/*.swift].freeze
   FIRMWARE = FirmwareInputs::PATHS.flat_map { |path| [path, "#{path}/**/*"] }.freeze
   LOGIC = %w[test-host/logic_library.rb lib/aot_kernels.rb tools/aot/setup.sh aot/*.pin mrbgems/picoruby-stackchan_logic/**/*].freeze
@@ -25,8 +26,8 @@ class TestInputs
     "qemu_check" => [*FIRMWARE, *DEVICE_TOOLS, ROBOT_APP, DEVICE_GEMS, "mrbgems/*/mrbgem.rake", "build_config/qemu_console.sdkconfig", "tools/picoruby_build.sh"],
     "theorems" => ["theorems/**/*", "tools/theorems.rb", "mrbgems/picoruby-stackchan_logic/kernel/*.rb", CONTROLLER,
                    "mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/*.rb", "apps/*/app.rb"],
-    "host acceptance_ops_test.rb" => %w[acceptance/ops.rb lib/device_lock.rb],
-    "host acceptance_test.rb" => [*FIRMWARE, ROBOT_APP, "acceptance/*.rb", "lib/{flash_identity,device_lock}.rb"],
+    "host check_ops_test.rb" => %w[check/ops.rb check/stop.rb lib/device_lock.rb],
+    "host check_runner_test.rb" => [*FIRMWARE, ROBOT_APP, "check/*.rb", "check/definition.yml", "lib/{flash_identity,device_lock}.rb"],
     "host aot_kernels_test.rb" => %w[lib/aot_kernels.rb],
     "host app_requires_test.rb" => ["tools/device.rb", ROBOT_APP],
     "host apple_app_env_test.rb" => %w[tools/picoruby_build.sh],
@@ -51,8 +52,8 @@ class TestInputs
     "host picoruby_build_test.rb" => %w[tools/picoruby_build.sh],
     "host pinned_file_test.rb" => [SOUND],
     "host qemu_gate_test.rb" => ["lib/qemu_gate.rb", "build_config/qemu_console.sdkconfig", ROBOT_APP, "mrbgems/**/mrbgem.rake", DEVICE_GEMS],
-    "host r2p2_ref_test.rb" => %w[acceptance/lock.yml],
-    "host rakefile_qemu_vm_test.rb" => ["tools/*.rb", *DEVICE_TOOLS, DEVICE_GEMS],
+    "host r2p2_ref_test.rb" => %w[check/lock.yml],
+    "host rakefile_qemu_vm_test.rb" => ["tools/*.rb", "check/{sheet.rb,definition.yml}", *DEVICE_TOOLS, DEVICE_GEMS],
     "host spoken_test.rb" => ["test-host/fixtures/spoken.c", SOUND],
     "host stackchan_wrapper_test.rb" => %w[pc/stackchan-pico/bin/stackchan],
     "host stream_test.rb" => [*LOGIC, "test-host/fixtures/stream_player.c", SOUND, CONTROLLER],

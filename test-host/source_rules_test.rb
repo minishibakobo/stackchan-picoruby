@@ -12,7 +12,7 @@ class SourceRulesTest < Test::Unit::TestCase
   FOR_TESTS = %r{\A(test|test-host|theorems|spec)/|/test/|/sig/}
   DIRECTIVE = /\A#(!|:| frozen_string_literal: |  ?(rigor|steep):| REQUIRED FOR PY32 COLD-BOOT)/
   CALLED_FROM_OUTSIDE = %w[advertising_report_callback initialize method_missing respond_to_missing? respond_to? []]
-  DOCUMENTED_DIRS = %w[acceptance aot apps bench docs lib pc spec test test-host theorems tools]
+  DOCUMENTED_DIRS = %w[check aot apps bench docs lib pc spec test test-host theorems tools]
 
   def read(file) = File.read(File.join(ROOT, file), encoding: 'UTF-8')
 

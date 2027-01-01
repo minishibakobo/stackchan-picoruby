@@ -65,8 +65,8 @@ class DeviceGuardTest < Test::Unit::TestCase
       "bundle exec rake r2p2:build_flash",
       "bundle exec rake r2p2:upload_appmrb SRC=apps/robot/app.rb",
       "bundle exec rake r2p2:reset",
-      "bundle exec rake acceptance:deploy",
-      "bundle exec rake acceptance:app"
+      "bundle exec rake check:deploy",
+      "bundle exec rake check:app"
     ].each do |cmd|
       res = run_guard(cmd, agent_id: "agent_fork_1")
       assert_equal 0, res[:code], "#{cmd}: #{res[:stderr]}"
@@ -92,8 +92,8 @@ class DeviceGuardTest < Test::Unit::TestCase
     [
       "bin/picorake r2p2:flash",
       "picorake r2p2:upload_appmrb SRC=apps/robot/app.rb",
-      "bin/picorake acceptance:deploy",
-      "bin/picorake acceptance:app"
+      "bin/picorake check:deploy",
+      "bin/picorake check:app"
     ].each do |cmd|
       res = run_guard(cmd)
       assert_equal 2, res[:code], cmd
@@ -101,14 +101,14 @@ class DeviceGuardTest < Test::Unit::TestCase
     end
   end
 
-  def test_blocks_running_the_device_and_acceptance_scripts_directly_from_main_context
+  def test_blocks_running_the_device_and_check_scripts_directly_from_main_context
     [
       "bundle exec ruby tools/device.rb r2p2:flash",
       "bundle exec ruby tools/device.rb r2p2:upload_appmrb",
       "cd tools && ruby device.rb r2p2:wipe_storage",
       "bundle exec ruby tools/device.rb r2p2:monitor",
-      "bundle exec ruby tools/acceptance.rb acceptance:deploy",
-      "bundle exec ruby tools/acceptance.rb acceptance:app"
+      "bundle exec ruby tools/check.rb check:deploy",
+      "bundle exec ruby tools/check.rb check:app"
     ].each do |cmd|
       res = run_guard(cmd)
       assert_equal 2, res[:code], cmd
@@ -124,7 +124,7 @@ class DeviceGuardTest < Test::Unit::TestCase
       "bin/picorake r2p2:flash_identity",
       "bin/picorake r2p2:qemu_check",
       "bundle exec ruby tools/device.rb r2p2:boards",
-      "bin/picorake acceptance:check",
+      "bin/picorake check:auto",
       "bin/capture-with-pty 25 /tmp/boot.log bin/picorake r2p2:monitor"
     ].each do |cmd|
       res = run_guard(cmd)
@@ -140,11 +140,11 @@ class DeviceGuardTest < Test::Unit::TestCase
     assert_equal 0, status.exitstatus, err
   end
 
-  def test_blocks_acceptance_deploy_and_app_from_main_context
-    %w[acceptance:deploy acceptance:app].each do |task|
+  def test_blocks_check_deploy_and_app_from_main_context
+    %w[check:deploy check:app].each do |task|
       res = run_guard("bundle exec rake #{task}")
       assert_equal 2, res[:code], task
-      assert_match(/stackchan-device-acceptance/, res[:stderr])
+      assert_match(/stackchan-check/, res[:stderr])
     end
   end
 
@@ -155,7 +155,7 @@ class DeviceGuardTest < Test::Unit::TestCase
       "rg r2p2:upload_appmrb .claude/",
       "git commit -m \"guard rake r2p2:flash and cat /dev/cu.usbmodem0\"",
       "bundle exec rake test",
-      "bundle exec rake acceptance:check"
+      "bundle exec rake check:auto"
     ].each do |cmd|
       res = run_guard(cmd)
       assert_equal 0, res[:code], "#{cmd}: #{res[:stderr]}"

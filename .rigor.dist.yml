@@ -4,7 +4,7 @@
 target_ruby: "4.1"
 
 paths:
-  - acceptance
+  - check
   - apps
   - lib
   - mrbgems

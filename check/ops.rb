@@ -1,13 +1,19 @@
 require "fileutils"
 require "open3"
+require "io/wait"
 require "bundler"
 require_relative "../lib/device_lock"
+require_relative "stop"
 
-module Acceptance
+module DeviceCheck
   class Ops
     DEVICE_TASKS = %w[r2p2:build_flash r2p2:upload_appmrb r2p2:flash_identity r2p2:reset_and_capture r2p2:reset].freeze
 
-    def initialize(log_dir, device_env: -> { {} })
+    KEEP_LINK_S = 5
+    ANSWERS = { "y" => "y=良い", "n" => "n=だめ", "r" => "r=やり直す" }.freeze
+
+    def initialize(log_dir, device_env: -> { {} }, keep_link_s: KEEP_LINK_S)
+      @keep_link_s = keep_link_s
       @log_dir = log_dir
       @device_env = device_env
       @n = 0
@@ -36,7 +42,7 @@ module Acceptance
       @n += 1
       log = File.join(@log_dir, format("%02d-%s.log", @n, tasks.first.tr(":", "_")))
       cmd = [File.join(dir, "bin", "picorake"), *tasks]
-      puts "[acceptance] (#{dir}) bin/picorake #{tasks.join(' ')}  -> #{log}"
+      puts "[check] (#{dir}) bin/picorake #{tasks.join(' ')}  -> #{log}"
       out = +""
       stopped = false
       ok = Bundler.with_unbundled_env do
@@ -53,7 +59,7 @@ module Acceptance
           File.open(log, "w") do |f|
             io.each_line { |l| print l; f.write(l); out << l }
             if stopped
-              line = "[acceptance] stopped after #{limit} s\n"
+              line = "[check] stopped after #{limit} s\n"
               print line
               f.write(line)
               out << line
@@ -73,22 +79,38 @@ module Acceptance
       out, status = Bundler.with_unbundled_env { Open3.capture2e(env, cli, *args, stdin_data: stdin.to_s) }
       t = now - t0
       envs = env.map { |k, v| "#{k}=#{v} " }.join
-      puts "[acceptance] #{envs}stackchan #{args.join(' ')} -> rc=#{status.exitstatus} #{format('%.3f', t)}s"
+      puts "[check] #{envs}stackchan #{args.join(' ')} -> rc=#{status.exitstatus} #{format('%.3f', t)}s"
       [status.success?, out.force_encoding(Encoding::UTF_8), t, status.exitstatus]
     end
 
     def now = Process.clock_gettime(Process::CLOCK_MONOTONIC)
     def sleep(seconds) = Kernel.sleep(seconds)
-    def notice(text) = puts("[acceptance] >>> #{text}")
+    def notice(text) = puts("[check] >>> #{text}")
     def tty? = $stdin.tty?
 
-    def prompt(question)
-      return nil unless $stdin.tty?
+    def wait(text)
+      print "[check] #{text}Enter "
+      yield if block_given?
+      yield while !$stdin.wait_readable(@keep_link_s) && block_given?
+      line
+    end
+
+    def prompt(question, answers)
       loop do
-        print "[acceptance] #{question} [y/n] "
-        a = $stdin.gets.to_s.strip.downcase
-        return a if %w[y n].include?(a)
+        print "[check] #{question} [#{answers.map { |a| ANSWERS.fetch(a) }.join('/')}] "
+        said = line.downcase
+        return said if answers.include?(said)
       end
+    end
+
+    def ask(question)
+      print "[check] #{question}: "
+      line
+    end
+
+    def line
+      said = $stdin.gets or raise Stop, "端末が閉じたので、返事を聞けない"
+      said.strip
     end
   end
 end
