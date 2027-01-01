@@ -38,6 +38,7 @@ paths:
 - **検査を足した時、検査が読むfileを増やした時**: `lib/test_inputs.rb`の`READS`へ書き、`bin/picorake test:inputs`（Linux、`strace`が要る）で、実際に読むfileと食い違わないことを確かめる。picotestの注入sourceは`harness.rb`の`load_files`から自動で入る。`READS`に無い`test-host/`のtestは`test_inputs_test.rb`が落とす。
 - **rigor型解析**: `rigor.baseline.json`に無いdiagnosticが1つでもあれば失敗する。`bin/picorake vendor:setup`済みが前提（初回に`vendor/rigor-tool`へgemset展開）。詳細は`docs/rigor.md`。
 - **`theorems/`（Lean）**: testや実機の検査の1回の実演では確かめられない、どの入力の列・時刻でも成り立つ性質だけを置く。1つの入力で足りることはpicotestに書く。modelを変えずにcodeを変えると`theorems/Conform.lean`が`theorems/cases.rb`（本物のclassの入出力）との違いで落ちるので、modelと証明を合わせて直す。`sorry`と標準以外の公理は`Theorems.lean`がerrorにする。何を証明しているかの一覧は`README.md`「What the theorems say」。
-- **Linux（cloud session・CI）**: suite、rigor、firmware build、QEMU gateはLinuxでも動く。`LC_ALL=C.UTF-8`が無いと、日本語を含むsourceを読むCRuby側のtestが落ちる。必要なpackageは`.github/workflows/firmware.yml`。Swift・launchd・BLE・実機はMacだけ。
+- **Linux（cloud session・CI）**: suite、rigor、firmware build、QEMU gateはLinuxでも動く。必要なpackageは`.github/workflows/firmware.yml`。Swift・launchd・BLE・実機はMacだけ。
 - **メモリと並行の検査**: 部品に触らないCを変えたら、`cc`という名前で`gcc "$@" -fsanitize=address,undefined -fno-sanitize-recover=all`を呼ぶscriptをPATHの先頭に置き、`test-host/`のそのtestを流す。`-fsanitize=thread`は`duplex`で1件必ず出る（上書きされ得る読みを`claim`で確かめて捨てる作りのため）。
+- **locale**: localeの無いshell（Claudeのshell、GUIのappから起動したMCP server）では、CRubyが日本語を含むfileを読めずに落ちる。`bin/picorake`は、その時だけ`LC_ALL=C.UTF-8`を付ける。`test-host/`のfileを`ruby`で直接流す時は、自分で付ける。
 - **CI**: `deps.yml`はpushごと、`firmware.yml`は週次+手動で、firmwareのbuild、QEMU gate、`bin/picorake test`の全部を流す。`firmware.yml`対象を変えたら`gh workflow run firmware.yml`で起動する。
