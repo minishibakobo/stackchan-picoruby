@@ -385,6 +385,7 @@ class KernelEarTest < Test::Unit::TestCase
     assert_equal [37, 99], probed(([0] * 37 + loud).first(12_800), loud, [10, 37])
     @ear.probe_end
     assert_equal [10, 99], probed(([0] * 10 + quiet).first(12_800), quiet, [10, 37])
+    assert_equal 0, @ear.instance_variable_get(:@from)
     @ear.probe_end
     assert_equal [77, 0], probed([0] * 12_800, quiet, [10, 37])
     assert_equal 0, @ear.instance_variable_get(:@best_lag)
