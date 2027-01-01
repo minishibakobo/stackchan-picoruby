@@ -5,6 +5,7 @@ M5Stack CoreS3のStackChan AIデスクトップロボットをPicoRuby/R2P2-ESP3
 ## アーキテクチャ境界
 
 - **StackChan固有の隔離**: StackChanを知るのはこのrepoだけ（`build_config/`・`mrbgems/`・`apps/`）。`picoruby`・`R2P2-ESP32`・`R2P2-darwin`・driver gem・`spinel-mrbgem`は横断層であり、platform契約（build_config受け口、`APP_DIR`等のenv、HAL/portのheader）にconformする形でだけ関わる。横断層の修正はStackChan非依存の一般修正として対象repoに出す。
+- **版**: 番号は`VERSION`だけに書く。いつ、何番で打つかは人間がその都度指示し、tagとreleaseも人間が打つ（`/stackchan-release`）。robotとappは同じ版どうしだけがつながる。古い版のための経路は残さない。
 - **appの位置付け**: iPhoneが本命で、人が使う機能はここに集める。Macはデバッグと検査用（CLIとMCP server）。Apple Watchは無人デモの簡易リモコン。同じ機能を2つのappに足さない。
 - **核心**: BLE経由でサーボに絶対位置（normalized 0..100+方向key）を指定して期待通り動かすこと。Face/LED/blinkは装飾。
 - **ランタイム境界**: `Rakefile`はpicorake（`bin/picorake`、PicoRuby）で動く。CRubyで動くのは`tools/*.rb`（MCP serverの`pc:mcp`を含む）・`lib/`・`check/`・`test/picotest/harness.rb`・`theorems/cases.rb`・`spinel-mrbgem`・`test-host/`と、他人のtree（`vendor/`・picoruby）をbuildする`rake`のみ。picorubyのbuildだけは`tools/picoruby_build.sh`を通し、ZJITを付けて動かす。CRubyの版は`.ruby-version`の1つだけ。`lib/build_paths.rb`は両方が読む。Mac常駐はMac VM（`vendor/R2P2-darwin/build/host/bin/picoruby`）で動かす。
@@ -36,6 +37,7 @@ bin/picorake r2p2:qemu_check                 # 実機に触れずQEMUでboot・g
 | iOS/watchOS VM build+Xcode MCP Simulator batch検証 | `stackchan-apple-simulator` | 自動/手動 |
 | firmware setup / build-flash / full-rebuild / qemu-check | `/stackchan-device-firmware` | 手動のみ |
 | 検査票に沿った、机上から受け入れ検査までの全部 | `/stackchan-check` | 手動のみ |
+| 版を打つ前の同期の検査（番号は人間が渡す） | `/stackchan-release` | 手動のみ |
 | `picoruby-ble` lineage切替・firmware `picoruby`のupstream rebase | `/stackchan-picoruby-ble-upgrade` | 手動のみ |
 
 ## ドキュメント・知識の配置

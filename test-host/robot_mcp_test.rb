@@ -39,7 +39,7 @@ class RobotMcpTest < Test::Unit::TestCase
   def setup
     @daemon = Daemon.new
     @dir = Dir.mktmpdir
-    @robot = RobotMcp.new(@daemon, logdir: @dir, to_wav: ->(from, to) { FileUtils.cp(from, to) })
+    @robot = RobotMcp.new(@daemon, logdir: @dir, version: '1.2.3', to_wav: ->(from, to) { FileUtils.cp(from, to) })
   end
 
   def teardown = FileUtils.rm_rf(@dir)
@@ -71,7 +71,7 @@ class RobotMcpTest < Test::Unit::TestCase
     @daemon.results['tell'] = { status: :error, out: nil, message: 'link lost' }
     assert_equal [true, ['IOError: busy: held']], ask(:face, name: 'joy').then { |r| [r[:isError], said(r)] }
     assert_equal [true, ['IOError: link lost']], ask(:say, text: 'a').then { |r| [r[:isError], said(r)] }
-    gone = RobotMcp.new(DRb::DRbObject.new_with_uri('druby://127.0.0.1:1'), logdir: @dir).answer(:status, {}).to_h
+    gone = RobotMcp.new(DRb::DRbObject.new_with_uri('druby://127.0.0.1:1'), logdir: @dir, version: '1.2.3').answer(:status, {}).to_h
     assert_equal true, gone[:isError]
     assert_match(/pc:up/, said(gone).first)
   end
@@ -127,6 +127,7 @@ class RobotMcpTest < Test::Unit::TestCase
     tools = client.tools.to_h { |tool| [tool.name, tool] }
     assert_equal RobotMcp::TOOLS.keys.map(&:to_s), tools.keys
     ask = ->(name, **given) { client.call_tool(tool: tools.fetch(name), arguments: given).fetch('result') }
+    assert_equal File.read(File.join(ROOT, 'VERSION')).strip, client.server_implementation['version']
     assert_equal 'OK face=joy', ask.('face', name: 'joy')['content'][0]['text']
     assert_match(/link=held .*last_face=joy/, ask.('status')['content'][0]['text'])
     assert_equal '<pace:fake>', ask.('readings', name: 'pace')['content'][0]['text']

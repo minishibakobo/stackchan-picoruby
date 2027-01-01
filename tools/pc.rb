@@ -36,7 +36,8 @@ end
 
 task "pc:mcp" do
   require_relative "../lib/robot_mcp"
-  RobotMcp.serve(port: pc_port, logdir: pc_logdir)
+  require_relative "../lib/version"
+  RobotMcp.serve(port: pc_port, logdir: pc_logdir, version: StackchanVersion.read(ROOT))
 end
 
 run_named_task(["pc:"])

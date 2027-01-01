@@ -2,6 +2,12 @@ class CentralDrbTest < Picotest::Test
   DRX = 0x21; DTX = 0x24; DCCCD = 0x26
 
   class Front
+    attr_accessor :version
+
+    def about
+      ["<about:version:#{@version || StackChan::VERSION},commit:abc1234>\n"]
+    end
+
     def face(id)
       [".\n", "face #{id}"]
     end
@@ -13,10 +19,11 @@ class CentralDrbTest < Picotest::Test
 
   class DrbRadio < FakeRadio
     attr_accessor :reply_delay
+    attr_reader :front
 
     def initialize(services:)
       super(services: services)
-      @responder = DRbBle::Responder.new(Front.new, allow: [:face, :echo])
+      @responder = DRbBle::Responder.new(@front = Front.new, allow: [:about, :face, :echo])
       @reply_delay = 0
     end
 

@@ -106,13 +106,15 @@ module QemuGate
     end
   end
 
-  def probe_source(application:, gem_sources:)
+  def probe_source(application:, gem_sources:, version:)
     sections = []
     sections << top_level_requires(application).join("\n")
+    sections << version
     gem_sources.each { |path| sections << File.read(path) }
     sections << "class StackChan::Robot\n  def run\n  end\nend"
     sections << File.read(application)
     sections << <<~RUBY
+      puts "version \#{StackChan::VERSION} \#{StackChan::COMMIT}"
       sound = StackChan::Robot::Voice.new
       raise "a sound plays before any was asked for" if sound.busy?
       puts "sound level=\#{sound.level} voice=\#{sound.report} stream=\#{sound.stream_report}"

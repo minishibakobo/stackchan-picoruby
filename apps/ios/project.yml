@@ -69,6 +69,7 @@ targets:
         INFOPLIST_KEY_NSSpeechRecognitionUsageDescription: "Stack-chan turns what its microphone hears into words on this iPhone."
         INFOPLIST_KEY_NSCameraUsageDescription: "Stack-chan looks for faces and text in front of it. Frames are never saved."
         TARGETED_DEVICE_FAMILY: "1,2"
+        MARKETING_VERSION: ${STACKCHAN_VERSION}
         PRODUCT_BUNDLE_IDENTIFIER: com.bash0c7.picoruby.Stackchan
         CODE_SIGN_STYLE: Automatic
         DEVELOPMENT_TEAM: SM5792D355

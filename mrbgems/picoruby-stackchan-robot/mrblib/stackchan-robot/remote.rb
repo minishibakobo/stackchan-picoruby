@@ -1,7 +1,7 @@
 module StackChan
   class Robot
     class Remote
-      BUILT_INS = [:command, :stack_free, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop,
+      BUILT_INS = [:about, :command, :stack_free, :touches, :stream_open, :stream_push, :stream_finish, :stream_stop,
                    :stream, :sounding, :servo_health, :amp_volume, :memory, :say, :voice, :screen,
                    :camera_start, :camera_stop, :camera_shoot, :camera_size, :camera_part, :camera,
                    :hear_open, :hear_read, :hear_stop, :hear_set, :hear_probe, :hear_record, :hear_tape, :hear, :pace]
@@ -49,6 +49,12 @@ module StackChan
         end
         lines = Lines.new
         @dispatcher.handle_to(pairs, lines)
+        lines
+      end
+
+      def about
+        lines = Lines.new
+        lines.write("<about:version:#{VERSION},commit:#{COMMIT}>\n")
         lines
       end
 

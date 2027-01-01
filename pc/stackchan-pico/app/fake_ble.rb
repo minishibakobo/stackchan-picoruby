@@ -1,6 +1,9 @@
 class FakeBleClient
   attr_reader :last_detail_frame
 
+  def robot_version = StackChan::VERSION
+  def robot_commit = "fake"
+
   def initialize
     @last_detail_frame = nil
     @connected         = false

@@ -15,6 +15,9 @@ module StackChan
     class Busy < ConnectionError
     end
 
+    class OtherVersion < Error
+    end
+
     class LinkChanged < Error
     end
   end

@@ -297,3 +297,8 @@ unless Object.const_defined?(:Vision)
     end
   end
 end
+
+module StackChan
+  VERSION = "1.2.3"
+  COMMIT  = "abc1234"
+end

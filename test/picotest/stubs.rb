@@ -15,3 +15,8 @@ module ILI9342
     WHITE = 0xFFFF
   end
 end
+
+module StackChan
+  VERSION = "1.2.3"
+  COMMIT  = "abc1234"
+end

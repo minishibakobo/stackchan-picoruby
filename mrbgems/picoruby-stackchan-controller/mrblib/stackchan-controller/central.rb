@@ -8,7 +8,7 @@ module StackChan
       SUBSCRIBE_ENABLE          = "\x01\x00"
       DRB_URI                   = "drbble://stackchan"
 
-      attr_reader   :last_detail_frame
+      attr_reader   :last_detail_frame, :robot_version, :robot_commit
 
       def initialize(name_prefix: "StackChan", radio: nil, log_fn: nil)
         @name_prefix        = name_prefix
@@ -24,6 +24,8 @@ module StackChan
         @connected          = false
         @last_detail_frame  = nil
         @lost               = false
+        @robot_version      = nil
+        @robot_commit       = nil
       end
 
       def connected?
@@ -63,6 +65,7 @@ module StackChan
         subscribe_tx
         raise_if_lost
         @connected = true
+        meet
         self
       end
 
@@ -140,6 +143,31 @@ module StackChan
       end
 
       private
+
+      def meet
+        said = about.to_s
+        words = said.byteslice(said.index(":").to_i + 1, said.bytesize).to_s.chomp.delete_suffix(">").split(",")
+        told = {}
+        words.each do |pair|
+          name, value = pair.split(":", 2)
+          told[name] = value
+        end
+        @robot_version = told["version"]
+        @robot_commit = told["commit"]
+        return if @robot_version == VERSION
+        reset_link
+        raise OtherVersion, "robotの版は#{@robot_version || '分からない（版を答えない古い物）'}、こちらの版は#{VERSION}。版が違うのでつながない。robotとappに同じ版を入れる"
+      end
+
+      def about
+        call = remote_call { call_front(:about, []) }
+        call[0]
+      rescue DeviceError
+        nil
+      rescue TimeoutError
+        reset_link
+        raise ConnectionError, "the robot did not say its version"
+      end
 
       def raise_if_lost
         raise ConnectionError, "link lost" if @lost

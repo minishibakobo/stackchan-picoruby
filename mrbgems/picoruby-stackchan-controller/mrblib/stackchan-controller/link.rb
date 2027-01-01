@@ -108,6 +108,10 @@ module StackChan
           @state = :busy
           @log.call("connect #{e.class}: #{e.message}")
           raise Busy, BUSY_MESSAGE
+        rescue OtherVersion => e
+          @state = :released
+          @log.call("connect #{e.message}")
+          raise e
         end
         @connects += 1
         @last_connect_ms = @clock.call - t0

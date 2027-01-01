@@ -8,7 +8,7 @@ class AppleAppEnvTest < Test::Unit::TestCase
   def argv_of(platform, task)
     source = File.read(RAKEFILE)[/^APPLE_APPS = .*?^def apple_app_rake.*?^end\n/m]
     rakefile = Module.new
-    { R2P2_DARWIN_ROOT: ROOT, FOUNDATION_MODEL_GEMDIR: ROOT, VISION_GEMDIR: ROOT,
+    { APPLE_VERSION: '1.2.3', R2P2_DARWIN_ROOT: ROOT, FOUNDATION_MODEL_GEMDIR: ROOT, VISION_GEMDIR: ROOT,
       PICORUBY_BUILD: File.join(ROOT, 'tools/picoruby_build.sh') }.each { |name, value| rakefile.const_set(name, value) }
     rakefile.module_eval(source, RAKEFILE)
     asked = nil
@@ -22,6 +22,7 @@ class AppleAppEnvTest < Test::Unit::TestCase
     assert status.success?
     names = out.lines.map { |line| line[/\A\w+(?==)/] }
     assert_include names, 'APP_SCHEME'
+    assert_include out.lines(chomp: true), 'STACKCHAN_VERSION=1.2.3'
     assert_empty names & %w[CC CXX]
   end
 end

@@ -43,6 +43,8 @@ module StackChan
       @lost: bool
 
       attr_reader last_detail_frame: String?
+      attr_reader robot_version: String?
+      attr_reader robot_commit: String?
 
       def initialize: (
         ?name_prefix: String,
@@ -70,6 +72,8 @@ module StackChan
 
       private
 
+      def meet: () -> void
+      def about: () -> String?
       def raise_if_lost: () -> void
       def polls_for: (Integer ms) -> Integer
       def resolve_handles: () -> void

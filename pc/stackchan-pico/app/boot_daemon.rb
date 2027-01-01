@@ -2,6 +2,9 @@ root = ARGV[0] || "."
 port = (ARGV[1] || "8787").to_i
 name_prefix = ARGV[2] || "StackChan"
 logdir = ARGV[3] || "/tmp"
+module StackChan
+  VERSION = File.open("#{ARGV[0] || '.'}/VERSION", "r") { |f| f.read }.strip
+end
 require "drb"
 load "#{root}/mrbgems/picoruby-drb-ble/mrblib/drb-ble.rb"
 load "#{root}/mrbgems/picoruby-stackchan-controller/mrblib/stackchan-controller.rb"

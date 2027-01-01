@@ -101,9 +101,9 @@ class RobotMcp
     def act(verb, *args) = out_of(@daemon.act(verb, args.map(&:to_s))).to_s
   end
 
-  def self.serve(port:, logdir:)
+  def self.serve(port:, logdir:, version:)
     DRb.start_service
-    robot = new(DRb::DRbObject.new_with_uri("druby://127.0.0.1:#{port}"), logdir: logdir)
+    robot = new(DRb::DRbObject.new_with_uri("druby://127.0.0.1:#{port}"), logdir: logdir, version: version)
     MCP::Server::Transports::StdioTransport.new(robot.server).open
   end
 
@@ -112,12 +112,13 @@ class RobotMcp
     raise ArgumentError, said unless status.success?
   end
 
-  def initialize(daemon, logdir:, to_wav: RobotMcp.method(:to_wav))
+  def initialize(daemon, logdir:, version:, to_wav: RobotMcp.method(:to_wav))
     @hands = Hands.new(daemon, logdir: logdir, to_wav: to_wav)
+    @version = version
   end
 
   def server
-    MCP::Server.new(name: "stackchan", version: "0", tools: tools,
+    MCP::Server.new(name: "stackchan", version: @version, tools: tools,
                     instructions: "Debug and drive the StackChan robot over the Mac's daemon. One controller holds the robot at a time: `busy` means the iPhone or the Watch has it, or it is out of reach. " \
                                   "Nothing here writes firmware, and no result says that the robot is good to use: that is a person's acceptance check.")
   end

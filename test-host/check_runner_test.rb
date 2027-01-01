@@ -85,7 +85,7 @@ class CheckRunnerTest < Test::Unit::TestCase
 
     def status_line
       r = @robot
-      "link=#{r[:a_link]} connects=#{r[:connects]} releases=0 last_connect_ms=1200 hold_ms=10000 ble_connected=#{r[:a_link] == 'held'} last_action=talk\n"
+      "link=#{r[:a_link]} connects=#{r[:connects]} releases=0 last_connect_ms=1200 hold_ms=10000 version=1.2.3 robot_version=1.2.3 robot_commit=#{@app || "aaaaaaa"} ble_connected=#{r[:a_link] == 'held'} last_action=talk\n"
     end
 
     def git(dir, *args)
@@ -108,6 +108,7 @@ class CheckRunnerTest < Test::Unit::TestCase
     def rake(dir, *tasks, env: {}, limit: nil)
       @calls << [:rake, dir, *tasks, env]
       @limits << [tasks.first, limit]
+      @app = @heads[dir][0, 7] if tasks.first == "r2p2:upload_appmrb"
       hook = @on_rake[tasks.first]
       hook.call(dir, env) if hook
       failing = @fail_rake[tasks.first]
@@ -820,7 +821,7 @@ class CheckRunnerTest < Test::Unit::TestCase
   end
 
   def test_connect_ms_is_parsed_from_the_status_line_after_the_first_connect
-    @ops.cli_out["status"] = "link=held connects=1 releases=0 last_connect_ms=842 hold_ms=10000 ble_connected=true\n"
+    @ops.cli_out["status"] = "link=held connects=1 releases=0 last_connect_ms=842 hold_ms=10000 version=1.2.3 robot_version=1.2.3 robot_commit=aaaaaaa ble_connected=true\n"
     t = checked
     assert_equal [842], t.report["auto"]["timings"]["connect ms"]
   end
@@ -926,7 +927,7 @@ class CheckRunnerTest < Test::Unit::TestCase
 
   def test_a_robot_that_keeps_the_mac_fails
     @ops.tty = false
-    @ops.cli_out["status"] = ->(_args, _env) { "link=quiet connects=1 releases=0 last_connect_ms=1 hold_ms=10000 last_action=talk\n" }
+    @ops.cli_out["status"] = ->(_args, _env) { "link=quiet connects=1 releases=0 last_connect_ms=1 hold_ms=10000 version=1.2.3 robot_version=1.2.3 robot_commit=aaaaaaa last_action=talk\n" }
     assert_equal "release and reconnect", failed(checked.report["auto"])["name"]
   end
 
@@ -999,7 +1000,7 @@ class CheckRunnerTest < Test::Unit::TestCase
   end
 
   def test_connects_that_do_not_grow_fails
-    @ops.cli_out["status"] = ->(_args, _env) { "link=#{@ops.robot[:a_link]} connects=1 releases=0 last_connect_ms=1 hold_ms=10000 last_action=talk\n" }
+    @ops.cli_out["status"] = ->(_args, _env) { "link=#{@ops.robot[:a_link]} connects=1 releases=0 last_connect_ms=1 hold_ms=10000 version=1.2.3 robot_version=1.2.3 robot_commit=aaaaaaa last_action=talk\n" }
     t = checked
     assert_equal "release and reconnect", failed(t.report["auto"])["name"]
     assert_match(/connects/, failed(t.report["auto"])["detail"])
@@ -1152,7 +1153,7 @@ class CheckRunnerTest < Test::Unit::TestCase
   end
 
   def test_a_mac_whose_connects_do_not_grow_fails_the_hand_off
-    @ops.cli_out["status"] = "link=held connects=3 releases=0 last_connect_ms=1 hold_ms=10000 last_action=talk\n"
+    @ops.cli_out["status"] = "link=held connects=3 releases=0 last_connect_ms=1 hold_ms=10000 version=1.2.3 robot_version=1.2.3 robot_commit=aaaaaaa last_action=talk\n"
     r = run_darwin_only
     assert_equal "hand-off Mac → iPhone → Mac", darwin_failed(r)["name"]
     assert_match(/Mac connects 3 -> 3/, darwin_failed(r)["detail"])
@@ -1347,6 +1348,14 @@ class CheckRunnerTest < Test::Unit::TestCase
     assert_match(/右上=違う場所（12,14）/, runner.corners)
     @ops.cli_out["remote screen"] = SCREEN
     assert_match(/左上=押された事が分からなかった/, runner.corners)
+  end
+
+  def test_a_robot_with_another_version_or_another_app_fails
+    line = @ops.status_line
+    { "robot_version=1.2.3" => "robot_version=1.2.2", "robot_commit=aaaaaaa" => "robot_commit=aaaaaaa-dirty" }.each do |good, bad|
+      @ops.cli_out["status"] = line.sub(good, bad)
+      assert_fails "versions", /the robot (has version "1\.2\.2"|runs the app of "aaaaaaa-dirty", not of aaaaaaa)/
+    end
   end
 
   def test_a_slow_vm_is_a_reference_and_fails_nothing
