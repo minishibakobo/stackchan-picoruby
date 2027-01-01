@@ -43,7 +43,7 @@ class FeelingTest < Test::Unit::TestCase
     end
   end
 
-  NAMES = (1..16).map { |i| 'n' * (i % 5 + 1) + i.to_s }
+  NAMES = (1..17).map { |i| 'n' * (i % 5 + 1) + i.to_s }
   EDGES = [0x21, 0x2F, 0x30, 0x35, 0x39, 0x3A, 0x40, 0x41, 0x4D, 0x5A, 0x5B, 0x60, 0x61, 0x7E, 0x7F, 0x80, 0xBF, 0xC0, 0x7FF, 0x800, 0x2FFF, 0x3001, 0x3041,
            0x30A0, 0x30A1, 0x30AB, 0x30F6, 0x30F7, 0xFF00, 0xFF01, 0xFF10, 0xFF21, 0xFF5E, 0xFF5F, 0xFFFF, 0x10000, 0x1F600, 0x3FFFF, 0x40000, 0x10FFFF].freeze
 
@@ -117,13 +117,23 @@ class FeelingTest < Test::Unit::TestCase
     letters = EDGES.map { |c| [c].pack('U') }
     alone = letters.flat_map { |letter| [letter, "a#{letter}b"] }
     long = [1, 2, 79, 80, 81, 82, 200].map { |n| Array.new(n) { letters.sample(random: random) }.join }
-    (alone + long + ['', ' ', "\u3000", "\t", 'a b', "a\u3000b"]).map(&:b) + ["\xE3".b, "a\xF0\x9F".b, "\xC3".b, "\xFF\xFE\x80".b]
+    (alone + long + ['', ' ', "\u3000", "\t", 'a b', "a\u3000b"]).map(&:b) + ["\xE3".b, "a\xF0\x9F".b, "\xC0\xA1".b, "\xC3".b, "\xFF\xFE\x80".b]
   end
 
   def test_a_made_model_chooses_what_its_numbers_say
     [model, model(labels: 3, bits: 4, width: 5, hidden: 7, seed: 42), model(labels: 1, bits: 0, width: 1, hidden: 1, seed: 3)].each do |made|
       assert_equal sayings.map { |text| made.choice(text) }, chosen_by(made, sayings)
     end
+  end
+
+  def test_the_first_of_two_equal_faces_is_chosen
+    even = model(labels: 2, bits: 0, width: 1, hidden: 1)
+    even.first_bias = [0]
+    even.second_bias = [0, 0]
+    even.first = [127]
+    even.second = [0, 127]
+    even.table = [0]
+    assert_equal NAMES.first(1), chosen_by(even, %w[a])
   end
 
   def test_a_face_is_chosen_only_when_it_is_sure_enough
@@ -136,12 +146,9 @@ class FeelingTest < Test::Unit::TestCase
   end
 
   def test_a_model_that_is_too_big_or_no_model_chooses_nothing
-    [model(labels: 16).file.sub('PIK1', 'PIK2'), model(labels: 16).file + "\0", model(width: 65), model(hidden: 65)].each do |made|
+    [model(labels: 16).file.sub('PIK1', 'PIK2'), model(labels: 16).file + "\0", model(labels: 17), model(width: 65), model(hidden: 65)].each do |made|
       assert_equal %w[- -], chosen_by(made, %w[a b])
     end
-    many = model.file
-    many[4] = 17.chr
-    assert_equal %w[-], chosen_by(many, %w[a])
   end
 
   def test_the_bytes_of_the_header_are_the_bytes_of_the_file
