@@ -10,10 +10,11 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 ## Now
 
 Everything is on `main`, here and in the libraries. All that a machine without the robot can check
-passes: `bin/picorake test` and `bin/picorake r2p2:qemu_check` on the Mac and on Linux, and on the Mac
+passes: `bin/picorake test` on the Mac, `bin/picorake r2p2:qemu_check` on the Mac and on Linux, and on the Mac
 the builds of the Mac's VM and app bundle and of the iPhone and Watch apps (for the Simulator and, unsigned,
 for a device), and their Simulator batches on iOS and watchOS 26.5 and 27.0. The MCP server drove a daemon
-with the fake radio. The robot, an iPhone and a Watch have run none of it. What the Simulator cannot show is
+with the fake radio. The whole of `bin/picorake test` has not run on Linux with this tree; of it,
+`test-host/cloud_prepare_test.rb` has passed there. The robot, an iPhone and a Watch have run none of it. What the Simulator cannot show is
 the iPhone's speech recogniser, which it does not have.
 
 It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,

@@ -37,25 +37,37 @@ default_of() {
   sed -n "s/^$1 *= *ENV\\[[^]]*\\] *|| *\"\\([^\"]*\\)\".*/\\1/p" "$root/Rakefile"
 }
 
-if [ -n "$flock" ]; then
+ready() {
+  [ -d "$r2p2" ] && want="$(git hash-object "$config") $(git -C "$picoruby" rev-parse HEAD)" &&
+    [ -x "$bin" ] && [ "$(cat "$build/stamp" 2>/dev/null)" = "$want" ]
+}
+
+hook_moves_the_tree() {
+  [ -n "$flock" ] && ! flock -sn "$root/build/picorake.lock" true
+}
+
+if hook_moves_the_tree || ! ready; then
+  mkdir -p "$root/build"
   exec 9> "$root/build/picorake.lock"
-  flock 9
+  (cd "$root" && ruby --disable=gems,rubyopt -e 'File.for_fd(9, autoclose: false).flock(File::LOCK_EX)')
+
+  if [ ! -d "$r2p2" ]; then
+    repo=${R2P2_ESP32_REPO:-$(default_of R2P2_ESP32_REPO)}
+    ref=${R2P2_ESP32_REF:-$(default_of R2P2_ESP32_REF)}
+    rm -rf "$r2p2.part"
+    git clone --filter=blob:none --branch "$ref" "$repo" "$r2p2.part" >&2
+    git -C "$r2p2.part" submodule update --init --recursive --filter=blob:none --jobs 8 >&2
+    mv "$r2p2.part" "$r2p2"
+  fi
+
+  if ! ready; then
+    rm -f "$build/stamp"
+    rm -rf "$build"
+    MRUBY_CONFIG="$config" MRUBY_BUILD_DIR="$build" "$root/tools/picoruby_build.sh" rake -C "$picoruby" >&2
+    echo "$want" > "$build/stamp"
+  fi
+  exec 9>&-
 fi
 
-if [ ! -d "$r2p2" ]; then
-  repo=${R2P2_ESP32_REPO:-$(default_of R2P2_ESP32_REPO)}
-  ref=${R2P2_ESP32_REF:-$(default_of R2P2_ESP32_REF)}
-  git clone --filter=blob:none --branch "$ref" "$repo" "$r2p2" >&2
-  git -C "$r2p2" submodule update --init --recursive --filter=blob:none --jobs 8 >&2
-fi
-
-want="$(git hash-object "$config") $(git -C "$picoruby" rev-parse HEAD)"
-if [ ! -x "$bin" ] || [ "$(cat "$build/stamp" 2>/dev/null)" != "$want" ]; then
-  rm -rf "$build"
-  MRUBY_CONFIG="$config" MRUBY_BUILD_DIR="$build" "$root/tools/picoruby_build.sh" rake -C "$picoruby" >&2
-  echo "$want" > "$build/stamp"
-fi
-
-exec 9>&-
 cd "$root"
 exec "$bin" "$@"
