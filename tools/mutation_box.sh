@@ -13,6 +13,6 @@ esac
 scservo=${SCSERVO_RB:-$(dirname "$root")/picoruby-scservo/mrblib/scservo.rb}
 [ ! -f "$scservo" ] || set -- -v "$scservo:$scservo:ro" -e SCSERVO_RB="$scservo" ubuntu:24.04 "$@"
 [ -f "$scservo" ] || set -- ubuntu:24.04 "$@"
-exec docker run --rm --network none --read-only --tmpfs /tmp:exec -v /usr:/usr:ro -v "$root:$root:ro" -v "$ruby:$ruby:ro" \
+exec docker run --rm --network none --read-only --tmpfs /tmp:exec -v /usr:/usr:ro -v /etc/alternatives:/etc/alternatives:ro -v "$root:$root:ro" -v "$ruby:$ruby:ro" \
   -w "$root" -e "PATH=$ruby/bin:/usr/bin:/bin" -e HOME=/tmp -e LC_ALL=C.UTF-8 -e REPO="$root" -e PRISM_LIB="$prism/lib" \
   -e GEM="${GEM:-si12t}" ${SOURCE:+-e SOURCE="$SOURCE"} ${JOBS:+-e JOBS="$JOBS"} ${TIMEOUT:+-e TIMEOUT="$TIMEOUT"} ${PICOTEST_VM:+-e PICOTEST_VM="$PICOTEST_VM"} "$@"

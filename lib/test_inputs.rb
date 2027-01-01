@@ -16,6 +16,7 @@ class TestInputs
                   test-host/source_rules_test.rb apps/{ios,watchos}/Sources/*.swift apps/{ios,watchos}/project.yml pc/transcribe/*.swift].freeze
   FIRMWARE = FirmwareInputs::PATHS.flat_map { |path| [path, "#{path}/**/*"] }.freeze
   LOGIC = %w[test-host/logic_library.rb lib/aot_kernels.rb tools/aot/setup.sh aot/*.pin mrbgems/picoruby-stackchan_logic/**/*].freeze
+  KERNELS = "mrbgems/picoruby-stackchan_logic/kernel/*.rb"
   DEVICE_GEMS = "mrbgems/picoruby-{stackchan-led,si12t,ft6336,es7210,aw88298,drb-ble,stackchan-robot}/mrblib/**/*.rb"
   DEVICE_TOOLS = %w[tools/device.rb VERSION lib/{qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
   ROBOT_APP = "apps/robot/app.rb"
@@ -46,6 +47,11 @@ class TestInputs
     "host esp_port_test.rb" => %w[lib/esp_port.rb],
     "host feeling_test.rb" => %w[test-host/fixtures/feeling_* mrbgems/picoruby-stackchan-feeling/**/*],
     "host flash_identity_test.rb" => %w[lib/flash_identity.rb test-host/fixtures/cores3_*],
+    "host kernel_adpcm_test.rb" => [KERNELS, CONTROLLER],
+    "host kernel_barge_test.rb" => [KERNELS],
+    "host kernel_camera_test.rb" => [KERNELS, "test-host/desk.rb"],
+    "host kernel_ear_test.rb" => [KERNELS, "test-host/desk.rb", CONTROLLER],
+    "host kernel_stream_test.rb" => [KERNELS, "test-host/desk.rb", CONTROLLER],
     "host launch_agent_test.rb" => %w[lib/launch_agent.rb test-host/needs_plutil.rb],
     "host mac_boot_test.rb" => MAC,
     "host no_device_regexp_test.rb" => ["tools/device.rb", "build_config/esp32-stackchan.rb", ROBOT_APP, "mrbgems/*/mrblib/**/*.rb"],

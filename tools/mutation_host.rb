@@ -19,11 +19,11 @@ SOURCES = {
   "stackchan-feeling" => { "#{FEELING}/src/stackchan_feeling.c" => %w[compile feeling], "#{FEELING}/lib/bytes_header.rb" => %w[feeling] },
   "stackchan_logic" => {
     "#{LOGIC}/src/stackchan_desk.c" => %w[compile camera stream ear],
-    "#{LOGIC}/kernel/adpcm.rb" => %w[compile stream],
-    "#{LOGIC}/kernel/barge.rb" => %w[barge compile ear],
-    "#{LOGIC}/kernel/camera.rb" => %w[compile camera],
-    "#{LOGIC}/kernel/ear.rb" => %w[compile ear],
-    "#{LOGIC}/kernel/stream.rb" => %w[compile stream],
+    "#{LOGIC}/kernel/adpcm.rb" => %w[kernel_adpcm compile stream],
+    "#{LOGIC}/kernel/barge.rb" => %w[kernel_barge barge compile ear],
+    "#{LOGIC}/kernel/camera.rb" => %w[kernel_camera compile camera],
+    "#{LOGIC}/kernel/ear.rb" => %w[kernel_ear compile ear],
+    "#{LOGIC}/kernel/stream.rb" => %w[kernel_stream compile stream],
     "#{LOGIC}/kernel/stackchan_logic.rb" => %w[compile camera stream ear],
   },
 }.freeze
@@ -40,6 +40,7 @@ class Tree
   def initialize(dir, timeout)
     @dir = dir
     @timeout = timeout
+    @env = { "CCACHE_DIR" => File.join(File.dirname(dir), "ccache"), "CCACHE_BASEDIR" => dir, "CCACHE_NOHASHDIR" => "1" }
     COPIED.each { |name| FileUtils.cp_r(File.join(ROOT, name), dir) }
     FileUtils.mkdir_p(File.join(dir, "build"))
     FileUtils.ln_s(File.join(ROOT, "build/aot"), File.join(dir, "build/aot"))
@@ -73,7 +74,7 @@ class Tree
   def compile(path) = path.end_with?(".c") ? [*COMPILE_C, path] : COMPILE_KERNEL
 
   def run(argv)
-    pid = Process.spawn({ "CCACHE_DISABLE" => "1" }, *argv, chdir: @dir, pgroup: true, in: File::NULL, %i[out err] => File.join(@dir, "said"))
+    pid = Process.spawn(@env, *argv, chdir: @dir, pgroup: true, in: File::NULL, %i[out err] => File.join(@dir, "said"))
     limit = Process.clock_gettime(Process::CLOCK_MONOTONIC) + @timeout
     until (ended = Process.wait2(pid, Process::WNOHANG))
       if limit < Process.clock_gettime(Process::CLOCK_MONOTONIC)
