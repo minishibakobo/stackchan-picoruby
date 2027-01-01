@@ -9,12 +9,13 @@ under `02_dev_docs/stackchan-picoruby/review/`. Every sha a build takes is in
 
 ## Now
 
-Everything is on `main`, here and in the libraries. The known problems of #56 are fixed as far as
-a machine without the robot can check: `bin/picorake test` and `bin/picorake r2p2:qemu_check`
-pass on Linux, and on the Mac the VM builds and the iPhone and Watch apps pass their Simulator
-batches. `bin/picorake test:changed` runs only the checks that read what changed; `bin/picorake test` still
-runs all before a merge. The robot has not run it. No library changed for it. #58, #60, #61 and #62 went in before
-the robot ran them, an exception the owner made for these four alone.
+Everything is on `main`, here and in the libraries. All that a machine without the robot can check
+passes: `bin/picorake test` on the Mac, `bin/picorake r2p2:qemu_check` on the Mac and on Linux, and on the Mac
+the builds of the Mac's VM and app bundle and of the iPhone and Watch apps (for the Simulator and, unsigned,
+for a device), and their Simulator batches on iOS and watchOS 26.5 and 27.0. The MCP server drove a daemon
+with the fake radio. The whole of `bin/picorake test` has not run on Linux with this tree; of it,
+`test-host/cloud_prepare_test.rb` has passed there. The robot, an iPhone and a Watch have run none of it. What the Simulator cannot show is
+the iPhone's speech recogniser, which it does not have.
 
 It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
 matz/spinel at spinel-mrbgem's `spinel.pin`, prism 2.1.0 (the one picoruby vendors) and rigor
@@ -69,31 +70,27 @@ The last comment of #56 lists what is left in three parts: what a machine judges
 looks at or listens to, and what the Mac does without the robot. The comments before it say what
 was changed for each problem.
 
-1. On the Mac without the robot: `bin/picorake pc:vm_build`, `bin/picorake pc:app_bundle`, and
-   `stackchan-apple-simulator` for iOS (with `feeling` in its batch) and watchOS.
-2. Take the check sheet of `main` (`bin/picorake check:sheet`) and go through it with `/stackchan-check`.
+1. Take the check sheet of `main` (`bin/picorake check:sheet`) and go through it with `/stackchan-check`.
    Nothing has passed on the robot since 20261226-125221, so the sheet holds nearly every item. The items
    the machine judges do not wait for a person; `check:human` starts when they are all settled. This order,
    the items `watch` and `screen` of the machine and all of `check:human` have run against no robot yet. A person
    gets six items at most; what no person looks at is listed on the sheet and in the result. `hears the Mac` and
    `stops when spoken to` let the Mac speak with `say -v Kyoko`, and that, `stop a sound` and `iPhone chat` have
    run nowhere: how loud the Mac has to be is for the first run to show.
-3. On the Mac, approve the `stackchan` MCP server of `.mcp.json` and ask it for `status` and `photo`.
-4. `bin/picorake check:filters` only when `voice over the microphone` fails on `ear_drop` or the VM's
+2. On the Mac, approve the `stackchan` MCP server of `.mcp.json` and ask it for `photo` and `play`, which need the robot.
+3. `bin/picorake check:filters` only when `voice over the microphone` fails on `ear_drop` or the VM's
    slowest round is far over its 100 ms. The canceller's filter stays 4 until the robot has shown what a
    shorter one leaves.
-5. In React on the iPhone, compare the faces with `Feeling` off and on. Apple's model stays the one
+4. In React on the iPhone, compare the faces with `Feeling` off and on. Apple's model stays the one
    at start until the small one does as well in real talk.
 
-Two checks are left of the cloud session's background build:
+One check is left of the cloud session's background build:
 
 - In a new cloud session on `main`: `prepare.log` ends with `rc=0`, and while it builds
   `bin/picorake -T` answers at once and `bin/picorake test` waits. Start the session in the environment
   `stackchan-picoruby`: one that starts in another and switches keeps its machine, which has no ESP-IDF, so
   the hook does nothing. The hook has run in a new session only before the commands that build nothing were
   let through.
-- On the Mac: `bin/picorake -T` and `bin/picorake test` run as before. Without `flock` neither lock is
-  used, and the hook does nothing outside the cloud.
 
 ### Towards 0.0.0
 
@@ -103,10 +100,10 @@ the reading with the accent. A misreading is
 picoruby-yomi's to mend; its pin is in `engine/mrbgem.rake`. Nobody has heard it from the
 robot's speaker, and `Voice::LOUDNESS` (130) only matches the level the voice before it had on a host. `/stackchan-release` starts when a person names the number.
 
-What changed since the robot last ran and only a Mac can show: the Swift of `Recogniser.swift` and both
-`ContentView.swift` has not been compiled; the Mac VM has not been built without Foundation Models and
-Vision; `plutil` writes the version into the app bundle. Robot, iPhone, Watch and Mac have to be installed from the same
-tree, because a controller refuses a robot of another version, and the robot in use now has none.
+Robot, iPhone, Watch and Mac have to be installed from the same tree, because a controller refuses a robot of
+another version, and the robot in use now has none. The Mac's bundle in `~/Applications` is the old one:
+`bin/picorake pc:vm_build pc:app_bundle`, then `bin/picorake pc:up`. An iPhone and a Watch need a valid Apple
+Development certificate.
 
 The Gemfile has the RubyGem `mcp`. A cloud session from a snapshot older than that needs `bundle install` once.
 
