@@ -3,7 +3,7 @@
 #include "esp_heap_caps.h"
 #include "esp_timer.h"
 
-#include "../../engine/overlay/src/stackchan_voice_port.h"
+#include "../../engine/stackchan_voice_port.h"
 
 void *
 stackchan_voice_port_alloc(size_t bytes)

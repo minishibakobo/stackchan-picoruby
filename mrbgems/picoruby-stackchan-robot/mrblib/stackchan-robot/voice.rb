@@ -1,7 +1,7 @@
 module StackChan
   class Robot
     class Voice
-      LOUDNESS = 60
+      LOUDNESS = 130
 
       def say(text, loudness = nil)
         return false if busy?
