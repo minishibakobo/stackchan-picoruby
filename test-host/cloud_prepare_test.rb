@@ -1,6 +1,7 @@
 require 'test/unit'
 require 'fileutils'
 require 'open3'
+require 'rbconfig'
 require 'tmpdir'
 
 module PicorakeEntry
@@ -34,7 +35,7 @@ module PicorakeEntry
 
   def start(args, env = {})
     out, writer = IO.pipe
-    pid = Process.spawn({ 'STACKCHAN_PREPARING' => nil }.merge(env), File.join(@root, 'bin/picorake'), *args, out: writer, err: File::NULL)
+    pid = Process.spawn({ 'STACKCHAN_PREPARING' => nil, 'PATH' => @path || ENV['PATH'] }.merge(env), File.join(@root, 'bin/picorake'), *args, out: writer, err: File::NULL)
     writer.close
     [pid, out]
   end
@@ -71,14 +72,28 @@ class CloudPrepareTest < Test::Unit::TestCase
   BUILDS = [%w[test], %w[SUITE=pc picotest:run], %w[picotest:build], %w[r2p2:qemu_check], %w[aot:esp32], %w[qemu:setup], %w[rigor:check test], %w[a_new_task], []]
 
   def setup
-    omit 'flock is not on this machine' unless system('which', 'flock', out: File::NULL, err: File::NULL)
     super
+    stand_in_for_flock unless system('which', 'flock', out: File::NULL, err: File::NULL)
     @lock = File.open(File.join(@root, 'build/prepare.lock'), 'w')
   end
 
   def teardown
     @lock&.close
     super
+  end
+
+  def stand_in_for_flock
+    dir = File.join(@root, 'tools')
+    Dir.mkdir(dir)
+    File.write(File.join(dir, 'flock'), "#!#{RbConfig.ruby} --disable=gems,rubyopt\n" + <<~'RUBY')
+      *options, fd = ARGV
+      abort "flock: #{ARGV.join(' ')} is not stood in for" unless options.all? { |o| o.match?(/\A-[sn]+\z/) } && fd.to_s.match?(/\A\d+\z/)
+      how = options.join.include?('s') ? File::LOCK_SH : File::LOCK_EX
+      how |= File::LOCK_NB if options.join.include?('n')
+      exit File.for_fd(fd.to_i, autoclose: false).flock(how) == 0
+    RUBY
+    File.chmod(0o755, File.join(dir, 'flock'))
+    @path = "#{dir}:#{ENV['PATH']}"
   end
 
   def test_a_command_that_builds_nothing_runs_beside_the_hook
@@ -104,7 +119,7 @@ class CloudPrepareTest < Test::Unit::TestCase
     File.write(File.join(@root, 'build/picorake/picorake/bin/picorake'), "#!/bin/sh\necho ran\nread _\n")
     keyboard, typist = IO.pipe
     out, writer = IO.pipe
-    pid = Process.spawn(File.join(@root, 'bin/picorake'), 'test', in: keyboard, out: writer)
+    pid = Process.spawn({ 'PATH' => @path || ENV['PATH'] }, File.join(@root, 'bin/picorake'), 'test', in: keyboard, out: writer)
     assert_equal "ran\n", out.gets
     @lock.reopen(@lock.path, 'a')
     assert_equal false, @lock.flock(File::LOCK_EX | File::LOCK_NB)
