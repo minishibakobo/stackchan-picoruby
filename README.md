@@ -353,7 +353,7 @@ SUITE=pc FILTER=central bin/picorake test   # one PicoRuby suite, test files who
 bin/picorake test:host                 # only the CRuby tests (test-host/)
 bin/picorake theorems:check            # only the theorems
 bin/picorake r2p2:qemu_check           # the firmware, booted in QEMU
-bin/picorake mutation:build            # the VM that mutation:run uses, beside the test VM
+bin/picorake mutation:build            # the two VMs that mutation:run uses, beside the test VM
 GEM=si12t bin/picorake mutation:run    # changes one place of a gem's source at a time and lists the changes its tests miss
 ```
 
@@ -397,7 +397,8 @@ left, and every suite fails with `uninitialized constant Picotest`.
 | `stackchan_logic` | the kernels and `src/stackchan_desk.c` | `barge`, `camera`, `ear` and `stream` of `test-host/` |
 
 `SOURCE` narrows it to the files whose path contains it, `JOBS` is how many run at once and `TIMEOUT` how many seconds
-one test may take. The first three rows run in the test VM as it is. What changes the source is a VM of its own
+one test may take. The first three rows run in a VM with the gems of the test VM but without its checks of the
+memory (`PICOTEST_VM_FAST=1`), which make `test/pc/` 30 times as slow; `PICOTEST_VM=` names another. What changes the source is a VM of its own
 (`build_config/picoruby-mutation.rb`, [picoruby-picotest-mutation](https://github.com/minishibakobo/picoruby-picotest-mutation)),
 so the test VM gets no gem that the firmware lacks. The last two rows are for CRuby and the C compiler
 (`tools/mutation_host.rb`; `lib/c_mutants.rb` finds the places in C). A change that does not compile is left out of the count.

@@ -162,7 +162,7 @@ class BootTest < Picotest::Test
   def setup
     StackchanEar.reset
     I2C.silent = nil
-    I2C.version = "\x0A\x0B"
+    I2C.version = "\x0A"
     PY32IOExpander.led_failures = 0
     UART.port = FakeUART.new
     UART.port.read_queue = [1, 2, 1, 2].map { |id| { bytes: [0xFF, 0xFF, id, 2, 0, 0xFD - id] } }

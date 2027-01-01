@@ -158,10 +158,12 @@ end
 MUTATION_BUILD = File.expand_path("build/mutation", __dir__)
 
 namespace :mutation do
-  desc "Build the VM that changes sources and runs their tests (build_config/picoruby-mutation.rb), beside the test VM"
-  task :build => "picotest:ensure_vm" do
-    sh PICORUBY_BUILD, "env", "MRUBY_CONFIG=#{File.expand_path('build_config/picoruby-mutation.rb', __dir__)}",
-       "MRUBY_BUILD_DIR=#{MUTATION_BUILD}", "rake", "-C", PICORUBY_ROOT
+  desc "Build the VM that changes sources (build_config/picoruby-mutation.rb) and a fast test VM that judges them (PICOTEST_VM_FAST=1 build_config/picoruby-test.rb)"
+  task :build do
+    %w[picoruby-mutation picoruby-test].each do |config|
+      sh PICORUBY_BUILD, "env", "PICOTEST_VM_FAST=1", "MRUBY_CONFIG=#{File.expand_path("build_config/#{config}.rb", __dir__)}",
+         "MRUBY_BUILD_DIR=#{MUTATION_BUILD}", "rake", "-C", PICORUBY_ROOT
+    end
   end
 
   desc "Change one place of a gem's source at a time and list the changes no test notices. GEM=si12t SOURCE= JOBS=4 TIMEOUT=10. Run it in a container (tools/mutation_box.sh)"

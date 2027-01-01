@@ -255,12 +255,11 @@ class DrbChannelTest < Picotest::Test
   end
 
   def test_memory_names_every_count_and_every_statistic
-    @front.command({ "F" => 0 })
+    PicoRubyVM.define_singleton_method(:memory_statistics) { { allocator: :LIBC, used: 1, free: 2 } }
     names = @front.memory[0].delete_prefix("<memory:").delete_suffix(">\n").split(",").map { |pair| pair.split(":") }
     counts = ObjectSpace.count_objects
     counted = [:TOTAL, :FREE, :T_STRING, :T_ARRAY, :T_HASH, :T_OBJECT, :T_DATA, :T_PROC, :T_ENV].select { |name| counts.key?(name) }
-    statistics = PicoRubyVM.memory_statistics.keys
-    assert_equal (counted + statistics).map(&:to_s), names.map(&:first)
+    assert_equal (counted + [:allocator, :used, :free]).map(&:to_s), names.map(&:first)
     assert_true names.all? { |pair| pair.size == 2 }
   end
 

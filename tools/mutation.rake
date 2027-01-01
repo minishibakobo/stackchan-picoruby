@@ -70,7 +70,7 @@ task :run do
   sources = SOURCES[name].select { |source| ENV["SOURCE"].nil? || source.include?(ENV["SOURCE"]) }
   abort "no source of #{name} matches SOURCE=#{ENV['SOURCE']}" if sources.empty?
   suite = PicotestHarness::SUITES[SUITE_OF[name] || name]
-  ENV["RUBY"] = ENV["PICOTEST_VM"] || PicotestHarness::PICORUBY_VM
+  ENV["RUBY"] = ENV["PICOTEST_VM"] || "#{REPO}/build/mutation/host-picotest/bin/picoruby"
   ENV["STACKCHAN_REPO_ROOT"] = REPO
   PicotestHarness.extract_robot_app(PicotestHarness::ROBOT_APP_RB, PicotestHarness::EXTRACTED_ROBOT_APP_RB)
   files = suite[:load_files].call
