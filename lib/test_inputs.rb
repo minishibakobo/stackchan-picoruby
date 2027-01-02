@@ -18,7 +18,7 @@ class TestInputs
   LOGIC = %w[test-host/logic_library.rb lib/aot_kernels.rb tools/aot/setup.sh tools/one_at_a_time.rb aot/*.pin mrbgems/picoruby-stackchan_logic/**/*].freeze
   KERNELS = "mrbgems/picoruby-stackchan_logic/kernel/*.rb"
   DEVICE_GEMS = "mrbgems/picoruby-{stackchan-led,si12t,ft6336,es7210,aw88298,drb-ble,stackchan-robot}/mrblib/**/*.rb"
-  DEVICE_TOOLS = %w[tools/device.rb tools/one_at_a_time.rb VERSION lib/{qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
+  DEVICE_TOOLS = %w[tools/device.rb tools/one_at_a_time.rb VERSION lib/{idf_components,qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
   ROBOT_APP = "apps/robot/app.rb"
   SOUND = "mrbgems/picoruby-stackchan-sound/**/*"
   CONTROLLER = "mrbgems/picoruby-stackchan-controller/mrblib/**/*.rb"
