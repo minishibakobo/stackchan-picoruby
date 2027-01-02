@@ -8,16 +8,16 @@ class TestInputs
   RUNNER = %w[Gemfile Gemfile.lock .ruby-version Rakefile bin/picorake lib/build_paths.rb lib/firmware_inputs.rb lib/job_pool.rb lib/test_inputs.rb
               tools/tasks.rb tools/test.rb test/picotest/harness.rb].freeze
   BROAD = {
-    "rigor" => %w[{check,apps,lib,mrbgems,pc,test,test-host}/**/*.rb mrbgems/*/sig/*.rbs .rigor.dist.yml rigor.baseline.json tools/rigor.rb],
+    "rigor" => %w[{check,apps,lib,mrbgems,pc,test,test-host}/**/*.rb mrbgems/*/sig/*.rbs .rigor.dist.yml rigor.baseline.json tools/rigor.rb tools/one_at_a_time.rb],
     "host source_rules_test.rb" => %w[**/*],
     "host check_sheet_test.rb" => %w[**/*],
   }.freeze
   ONLY_BROAD = %w[**/*.md LICENSE .mcp.json .rigor.dist.yml rigor.baseline.json tools/rigor.rb mrbgems/*/sig/*.rbs check/results/*
                   test-host/source_rules_test.rb apps/{ios,watchos}/Sources/*.swift apps/{ios,watchos}/project.yml pc/transcribe/*.swift].freeze
   FIRMWARE = FirmwareInputs::PATHS.flat_map { |path| [path, "#{path}/**/*"] }.freeze
-  LOGIC = %w[test-host/logic_library.rb lib/aot_kernels.rb tools/aot/setup.sh aot/*.pin mrbgems/picoruby-stackchan_logic/**/*].freeze
+  LOGIC = %w[test-host/logic_library.rb lib/aot_kernels.rb tools/aot/setup.sh tools/one_at_a_time.rb aot/*.pin mrbgems/picoruby-stackchan_logic/**/*].freeze
   DEVICE_GEMS = "mrbgems/picoruby-{stackchan-led,si12t,ft6336,es7210,aw88298,drb-ble,stackchan-robot}/mrblib/**/*.rb"
-  DEVICE_TOOLS = %w[tools/device.rb VERSION lib/{qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
+  DEVICE_TOOLS = %w[tools/device.rb tools/one_at_a_time.rb VERSION lib/{qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
   ROBOT_APP = "apps/robot/app.rb"
   SOUND = "mrbgems/picoruby-stackchan-sound/**/*"
   CONTROLLER = "mrbgems/picoruby-stackchan-controller/mrblib/**/*.rb"
@@ -49,6 +49,7 @@ class TestInputs
     "host mac_boot_test.rb" => MAC,
     "host no_device_regexp_test.rb" => ["tools/device.rb", "build_config/esp32-stackchan.rb", ROBOT_APP, "mrbgems/*/mrblib/**/*.rb"],
     "host pc_lifecycle_test.rb" => %w[lib/pc_lifecycle.rb lib/launch_agent.rb test-host/needs_plutil.rb],
+    "host one_at_a_time_test.rb" => %w[tools/one_at_a_time.rb],
     "host picoruby_build_test.rb" => %w[tools/picoruby_build.sh],
     "host pinned_file_test.rb" => [SOUND],
     "host qemu_gate_test.rb" => ["lib/qemu_gate.rb", "build_config/qemu_console.sdkconfig", ROBOT_APP, "mrbgems/**/mrbgem.rake", DEVICE_GEMS],

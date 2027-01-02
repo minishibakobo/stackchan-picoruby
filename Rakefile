@@ -140,13 +140,11 @@ end
 namespace :picotest do
   desc "Force-build the host picoruby test VM (MRUBY_CONFIG=picoruby-test). Run after a picoruby update or a firmware build."
   task :build do
-    raise "picoruby tree not found: #{PICORUBY_ROOT}\n  set PICORUBY_ROOT, or run `bin/picorake vendor:setup`." unless File.directory?(PICORUBY_ROOT)
-    config = File.expand_path('build_config/picoruby-test.rb', __dir__)
-    sh PICORUBY_BUILD, "env", "MRUBY_CONFIG=#{config}", "rake", "all", chdir: PICORUBY_ROOT
+    tool "device", "picotest:build"
   end
 
   task :ensure_vm do
-    Picorake.application.invoke("picotest:build") unless File.executable?(PICORUBY_VM)
+    tool "device", "picotest:ensure_vm"
   end
 
   desc "Run the PicoRuby-native suites (device / pc / gems) on the host VM. SUITE=<name>, FILTER=<file substring>"
