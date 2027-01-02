@@ -31,21 +31,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Clone the firmware tree at the ref the Rakefile pins
+      - name: Fetch R2P2-ESP32 and picoruby at the commits check/lock.yml names
         run: |
-          ref=$(sed -n 's/^R2P2_ESP32_REF *= *ENV\[[^]]*\] *|| *"\([^"]*\)".*/\1/p' Rakefile)
-          test -n "$ref" || { echo "could not read R2P2_ESP32_REF from Rakefile"; exit 1; }
-          echo "firmware tree ref: $ref"
-          git clone https://github.com/picoruby/R2P2-ESP32.git vendor/R2P2-ESP32
-          git -C vendor/R2P2-ESP32 checkout -q "$ref"
-
-      - name: Resolve every submodule it pins
-        run: |
-          # An unpushed pin fails right here, which is the failure this job exists
-          # for: it is invisible on the machine that created it.
-          git -C vendor/R2P2-ESP32 submodule update --init --recursive --filter=blob:none --jobs 8
-          git -C vendor/R2P2-ESP32 submodule status --recursive | sed 's/^/  /'
-          unresolved=$(git -C vendor/R2P2-ESP32 submodule status --recursive | grep -c '^-' || true)
+          # A submodule pin nobody pushed fails right here, which is the failure this
+          # job exists for: it is invisible on the machine that created it.
+          tools/pinned_tree.sh R2P2-ESP32 vendor/R2P2-ESP32
+          tools/pinned_tree.sh picoruby vendor/picoruby
+          git -C vendor/picoruby submodule status --recursive | sed 's/^/  /'
+          unresolved=$(git -C vendor/picoruby submodule status --recursive | grep -c '^-' || true)
           test "$unresolved" = "0" || { echo "$unresolved submodule(s) unresolved"; exit 1; }
 
       - name: Clone the Mac-side tree at the ref the Rakefile pins

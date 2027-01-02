@@ -2,8 +2,7 @@ module PicotestHarness
   REPO_ROOT     = File.expand_path("../..", __dir__)
   PICORUBY_VM   = File.join(PICORUBY_ROOT, "build", "host-picotest", "bin", "picoruby")
   SCSERVO_SIBLING  = File.expand_path("../picoruby-scservo/mrblib/scservo.rb", REPO_ROOT)
-  SCSERVO_VENDORED = File.join(REPO_ROOT, "vendor", "R2P2-ESP32", "components", "picoruby-esp32",
-                                "picoruby", "build", "repos", "esp32-picoruby", "picoruby-scservo",
+  SCSERVO_VENDORED = File.join(REPO_ROOT, "vendor", "picoruby", "build", "repos", "esp32-picoruby", "picoruby-scservo",
                                 "mrblib", "scservo.rb")
   SCSERVO_RB = ENV["SCSERVO_RB"] || [SCSERVO_SIBLING, SCSERVO_VENDORED].find { |path| File.exist?(path) }
   unless SCSERVO_RB && File.exist?(SCSERVO_RB)

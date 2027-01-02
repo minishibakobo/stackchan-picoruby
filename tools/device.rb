@@ -32,10 +32,8 @@ ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
 
 BOARD_SDKCONFIGS = %w[cores3 nimble camera memory].map { |name| File.expand_path("build_config/#{name}.sdkconfig", ROOT) }
 SDKCONFIG_DEFAULTS_CORES3 = ["sdkconfig.defaults", "sdkconfigs/usb_console", *BOARD_SDKCONFIGS].join(";")
-PICORUBY_BUILD_DIR = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/build/esp32-picoruby"
-R2P2_VM_BY_TASK = { 'picoruby' => 'mruby' }.freeze
-R2P2_VM_TASK = 'picoruby'
-PICORB_VM = R2P2_VM_BY_TASK.fetch(R2P2_VM_TASK)
+PICORUBY_BUILD_DIR = "#{PICORUBY_ROOT}/build/esp32-picoruby"
+PICORB_VM = 'mruby'
 SERIAL_LOG_DEFAULT = '/tmp/stackchan-picoruby-debug/serial.log'
 def resolve_espport
   EspPort.resolve(ioreg_out: EspPort.ioreg, serial: EspPort.serial_from(ENV, ROOT), espport: ENV['ESPPORT'])
@@ -61,7 +59,11 @@ def with_board_settings(cmd)
 end
 
 def build_firmware
-  in_r2p2 "#{with_board_settings(idf('reconfigure'))} && #{with_board_settings("rake native:#{R2P2_VM_TASK}:build")}"
+  in_r2p2 with_board_settings(idf('build'))
+end
+
+def build_host_vm
+  sh PICORUBY_BUILD, 'rake', '-C', PICORUBY_ROOT
 end
 
 def src_from_env(task)
@@ -86,7 +88,7 @@ def bundle_app_source(src)
   out
 end
 
-HOST_MRBC = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/bin/mrbc"
+HOST_MRBC = "#{PICORUBY_ROOT}/bin/mrbc"
 
 def compile_mrb(src, out)
   picorbc = HOST_MRBC
@@ -146,7 +148,7 @@ end
 ESP32_BUILD_CONFIG = File.expand_path("build_config/esp32-stackchan.rb", ROOT)
 
 def idf(*args)
-  dirs = IdfComponents.list(ROOT, R2P2_ROOT, ESP32_BUILD_CONFIG).join(";")
+  dirs = IdfComponents.list(ROOT, R2P2_ROOT, PICORUBY_ROOT, ESP32_BUILD_CONFIG).join(";")
   %Q{idf.py -DCOMPONENT_DIRS="$IDF_PATH/components;#{dirs}" -DPICORB_VM=#{PICORB_VM} #{args.join(' ')}}
 end
 
@@ -331,7 +333,8 @@ end
 
 task "r2p2:setup", ["aot:esp32"] do
   clean_picoruby_build!
-  in_r2p2 "rm -rf build sdkconfig && rake native:setup && #{with_board_settings(idf('set-target esp32s3'))}"
+  build_host_vm
+  in_r2p2 "rm -rf build sdkconfig && #{with_board_settings(idf('set-target esp32s3'))}"
 end
 
 def clean_picoruby_build!
@@ -387,12 +390,13 @@ def qemu_build_firmware
   in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{QEMU_SDKCONFIG_DEFAULTS}" #{idf("-B build-qemu -DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig", "build")}}
   after = File.exist?(project_sdkconfig) ? Digest::SHA256.file(project_sdkconfig).hexdigest : nil
   abort "[r2p2:qemu_check] the QEMU build changed #{project_sdkconfig}" unless before == after
+  abort "[r2p2:qemu_check] the firmware was not built from #{PICORUBY_ROOT}" unless File.exist?("#{PICORUBY_BUILD_DIR}/lib/libmruby.a")
   abort "[r2p2:qemu_check] #{QEMU_BUILD_DIR}/sdkconfig missing" unless File.exist?("#{QEMU_BUILD_DIR}/sdkconfig")
   File.write(stamp, firmware_digest)
 end
 
 task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
-  in_r2p2 "rake native:setup" unless File.executable?(HOST_MRBC)
+  build_host_vm unless File.executable?(HOST_MRBC)
   qemu_build_firmware
 
   mkdir_p QEMU_RUN_DIR

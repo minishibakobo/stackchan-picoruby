@@ -62,15 +62,16 @@ hears and sees goes the other way in parts the controller asks for:
 
 ## Code layout
 
-`bin/picorake vendor:setup` fetches the two build trees this repo needs
-into `vendor/` (gitignored, never hand-placed):
+`bin/picorake` fetches the first two trees when it starts, and
+`bin/picorake vendor:setup` the third, into `vendor/` (gitignored, never hand-placed):
 
 ```
-vendor/R2P2-ESP32/    picoruby/R2P2-ESP32. Device firmware build tree; its own
-                      picoruby submodule carries picoruby-ble.
+vendor/R2P2-ESP32/    picoruby/R2P2-ESP32. Device firmware build tree.
+vendor/picoruby/      picoruby/picoruby, for the robot and the tests here.
 vendor/R2P2-darwin/   minishibakobo/R2P2-darwin. Apple platform: builds the Mac
                       PicoRuby VM and the iOS / watchOS apps from this repo's
-                      apps/ and build_config/ (vendors its own picoruby). See
+                      apps/ and build_config/ (its vendor/picoruby is a second
+                      clone at the same commit). See
                       "macOS side" below.
 ```
 
@@ -137,7 +138,7 @@ pc/transcribe/             The Japanese speech recogniser that the daemon runs a
                            command (Swift).
 
 test/                      Host tests (picotest on a host PicoRuby VM, reusing
-                           vendor/R2P2-ESP32's own picoruby submodule).
+                           vendor/picoruby).
 test-host/                 CRuby tests for the Rakefile, bin/picorake, tools/,
                            lib/ and check/.
 theorems/                  Lean proofs of what holds for every run, and the check
@@ -752,10 +753,9 @@ and build_configs each time.
 
 | Repo | Role | Ref and sha live in |
 |---|---|---|
-| [picoruby/R2P2-ESP32](https://github.com/picoruby/R2P2-ESP32) | ESP32 device firmware build tree | `Rakefile` (`R2P2_ESP32_REPO`/`R2P2_ESP32_REF`), sha in `check/lock.yml` |
+| [picoruby/R2P2-ESP32](https://github.com/picoruby/R2P2-ESP32) | ESP32 device firmware build tree | `check/lock.yml` |
 | [minishibakobo/R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin) | Apple platform: Mac PicoRuby VM, iOS / watchOS app builds, and the darwin ports as `hal-*-darwin` gems (CoreBluetooth BLE, sockets, the Mac's task tick) | `Rakefile` (`R2P2_DARWIN_REPO`/`R2P2_DARWIN_REF`), sha in `check/lock.yml` |
-| [picoruby/picoruby](https://github.com/picoruby/picoruby) | PicoRuby itself, device side | R2P2-ESP32's `components/picoruby-esp32/picoruby` submodule pin |
-| [picoruby/picoruby](https://github.com/picoruby/picoruby) | PicoRuby itself, Apple side | `Rakefile` (`DARWIN_PICORUBY_REPO`/`DARWIN_PICORUBY_REF`, cloned into R2P2-darwin's `vendor/picoruby`), sha in `check/lock.yml` |
+| [picoruby/picoruby](https://github.com/picoruby/picoruby) | PicoRuby itself, for the robot and the apps | `check/lock.yml` |
 | [minishibakobo/picoruby-ili9342](https://github.com/minishibakobo/picoruby-ili9342) | LCD driver, drawing primitives in C | `build_config/esp32-stackchan.rb` |
 | [minishibakobo/picoruby-py32-io-expander](https://github.com/minishibakobo/picoruby-py32-io-expander) | PY32 I/O expander driver | same build_config |
 | [minishibakobo/picoruby-scservo](https://github.com/minishibakobo/picoruby-scservo) | Servo driver | same build_config |
@@ -827,14 +827,25 @@ those ways and asserts the guard says so.
 
 ### R2P2-ESP32 and picoruby
 
-The firmware is built from upstream as it is:
-[picoruby/R2P2-ESP32](https://github.com/picoruby/R2P2-ESP32) at the commit `Rakefile`
-names, with the picoruby that commit names. The apps run the same picoruby commit.
+The firmware is built from two upstream trees as they are:
+[picoruby/R2P2-ESP32](https://github.com/picoruby/R2P2-ESP32) and
+[picoruby/picoruby](https://github.com/picoruby/picoruby), each at the commit
+`check/lock.yml` names. Its one line `picoruby:` is the PicoRuby of the robot, the Mac,
+the iPhone and the Watch; the picoruby submodule inside R2P2-ESP32 is neither fetched nor
+used. `tools/pinned_tree.sh` brings a tree to its commit, and `bin/picorake` and the Apple
+tasks run it first, so a changed line takes effect at the next command. It stops at a tree
+with edits or with commits no branch holds.
+
+`bin/picorake picoruby:latest` writes the newest commit of upstream's master into that
+line and does nothing else. The checks (`bin/picorake check:sheet` lists them) and the
+commit are yours.
+
 Nothing in either tree is changed. What the robot needs beyond them is here:
 
 - `lib/idf_components.rb` hands ESP-IDF the component directories (`COMPONENT_DIRS`):
-  the board's own, and upstream's `picoruby-esp32` as links in `build/idf/`, where only
-  `build_config/xtensa-esp-picoruby.rb` is this repo's `build_config/esp32-stackchan.rb`.
+  the board's own, and R2P2-ESP32's `picoruby-esp32` as links in `build/idf/`, where
+  `picoruby` is `vendor/picoruby` and `build_config/xtensa-esp-picoruby.rb` is this repo's
+  `build_config/esp32-stackchan.rb`.
 - A BLE peripheral on ESP32 reports a disconnection twice;
   `picoruby-stackchan-robot`'s `LinkLoop` handles it once.
 - A caller that hangs up before its answer raises out of DRb's server;

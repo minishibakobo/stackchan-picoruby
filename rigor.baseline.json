@@ -371,7 +371,7 @@
     },
     {
       "path": "test-host/rakefile_qemu_vm_test.rb",
-      "line": 72,
+      "line": 52,
       "column": 26,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -383,7 +383,7 @@
     },
     {
       "path": "test-host/rakefile_qemu_vm_test.rb",
-      "line": 72,
+      "line": 52,
       "column": 63,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -408,15 +408,15 @@
     }
   ],
   "stats": {
-    "target_files": 204,
+    "target_files": 205,
     "rbs_classes_total": 1484,
     "rbs_classes_project_sig": 52,
     "rbs_classes_bundled": 1432,
     "rbs_attribution_available": true,
     "gem_walk_classes": 0,
     "gem_walk_gems": 0,
-    "wall_seconds": 18.662726734999524,
-    "peak_rss_bytes": 422494208
+    "wall_seconds": 19.513682023999536,
+    "peak_rss_bytes": 407359488
   },
   "fail_on": "error"
 }

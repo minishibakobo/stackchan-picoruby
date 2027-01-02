@@ -64,10 +64,10 @@ module DeviceCheck
     def pins
       fw = firmware
       short = ->(names) { names.to_h.map { |name, sha| "#{name} `#{sha[0, 7]}`" } }
-      parts = short.(fw.slice("R2P2-ESP32", "picoruby")) + short.(fw["repos"]) + short.(fw["aot"])
+      parts = short.(fw.slice("R2P2-ESP32").merge(@lock.slice("picoruby"))) + short.(fw["repos"]) + short.(fw["aot"])
       out = "\n## pin\n\n- stackchan-picoruby `#{@report['root'].to_s[0, 7]}`\n- firmware: #{parts.join(', ')}, app `#{fw['app']}`\n"
       darwin = @lock["darwin"]
-      out += "- darwin: #{short.(darwin.slice('R2P2-darwin', 'picoruby')).join(', ')}\n" if darwin
+      out += "- darwin: #{short.(darwin.slice('R2P2-darwin')).join(', ')}\n" if darwin
       out + "\nrobotのreset: #{@report['resets']}回\n"
     end
 

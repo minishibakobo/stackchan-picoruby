@@ -9,9 +9,9 @@ require_relative '../check/ops'
 class CheckRunnerTest < Test::Unit::TestCase
   ROOT = "/repo"
   LOCK = YAML.safe_load(<<~YAML)
+    picoruby: 9c4636a48c4b712f6f0e55bb8dfe90aac1bdddba
     firmware:
       R2P2-ESP32: 97166052a334fcc959bcdf6fe7da4c35792f80a6
-      picoruby: 9c4636a48c4b712f6f0e55bb8dfe90aac1bdddba
       repos:
         picoruby-ili9342: 6adc482994ce420c491c442bd0a3c2c8834a6296
         picoruby-py32-io-expander: 8f8b3d3d9aab03ca4dac2b78004b36a0459366c9
@@ -26,7 +26,6 @@ class CheckRunnerTest < Test::Unit::TestCase
         - "[application] BLE peripheral starting"
     darwin:
       R2P2-darwin: 08986d975576b3c836d54d0801ec32ebc0ee5a90
-      picoruby: 31de548847e0a45e5f6619b0eb3edfa154fa18c2
       repos:
         picoruby-foundation-model: 6f09a8e2c0b1d3a4f5e6d7c8b9a0f1e2d3c4b5a6
   YAML
@@ -35,8 +34,8 @@ class CheckRunnerTest < Test::Unit::TestCase
   BUNDLED = %w[mrbgems/picoruby-stackchan-robot mrbgems/picoruby-drb-ble].freeze
 
   class FakeOps
-    attr_reader :limits, :calls, :heads, :dirty, :submodules, :files, :robot, :exists, :trees
-    attr_accessor :mute, :chat, :app_alone_out, :boot_log, :cli_out, :answers, :on_rake, :fail_rake, :tty, :on_now, :app_out, :rake_out
+    attr_reader :limits, :calls, :heads, :dirty, :files, :robot, :exists, :trees
+    attr_accessor :edited, :mute, :chat, :app_alone_out, :boot_log, :cli_out, :answers, :on_rake, :fail_rake, :tty, :on_now, :app_out, :rake_out
 
     def initialize
       @calls = []
@@ -52,7 +51,6 @@ class CheckRunnerTest < Test::Unit::TestCase
       @fail_rake = {}
       @app_out = {}
       @rake_out = {}
-      @submodules = {}
       @files = {}
       @tty = true
       @clock = 0.0
@@ -100,9 +98,15 @@ class CheckRunnerTest < Test::Unit::TestCase
       in ["checkout", *, "--detach", sha] then (@heads[dir] = sha; [true, "", 0])
       in ["init", "--quiet", path] then (@heads[path] = nil; @exists[path] = true; [true, "", 0])
       in ["status", "--porcelain", "--untracked-files=no"] then [true, @dirty[dir].to_s, 0]
-      in ["submodule", "update", *] then (@submodules.fetch(@heads[dir], {}).each { |path, sha| @heads[path] = sha }; [true, "", 0])
       else [true, "", 0]
       end
+    end
+
+    def pinned_tree(root, name, dir, *stale)
+      @calls << [:pinned_tree, root, name, dir, *stale]
+      return [false, "#{dir} has edits", 0] if @edited == dir
+      @heads[dir] = { "picoruby" => LOCK["picoruby"], "R2P2-ESP32" => FW["R2P2-ESP32"] }.fetch(name)
+      [true, "", 0]
     end
 
     def rake(dir, *tasks, env: {}, limit: nil)
@@ -215,7 +219,7 @@ class CheckRunnerTest < Test::Unit::TestCase
   end
 
   def r2p2 = File.join(ROOT, "vendor", "R2P2-ESP32")
-  def picoruby = File.join(r2p2, "components", "picoruby-esp32", "picoruby")
+  def picoruby = File.join(ROOT, "vendor", "picoruby")
   def cache(name) = File.join(picoruby, "build", "repos", "esp32-picoruby", name)
   def darwin = File.join(ROOT, "vendor", "R2P2-darwin")
   def darwin_picoruby = File.join(darwin, "vendor", "picoruby")
@@ -238,7 +242,6 @@ class CheckRunnerTest < Test::Unit::TestCase
     @ops.heads[ROOT] = ROOT_SHA
     @ops.heads[r2p2] = "0" * 40
     @ops.heads[picoruby] = "1" * 40
-    @ops.submodules[FW["R2P2-ESP32"]] = { picoruby => FW["picoruby"] }
     @ops.on_rake["r2p2:setup"] = lambda do |dir, _env|
       FW["aot"].each { |name, sha| @ops.heads[File.join(dir, "build", "aot", name)] = sha }
     end
@@ -594,12 +597,20 @@ class CheckRunnerTest < Test::Unit::TestCase
     deployed
     first_rake = @ops.calls.index { |c| c[0] == :rake }
     pins = @ops.calls[0...first_rake].select { |c| c[0] == :git && c[2] == "checkout" }.map { |c| [c[1], c.last] }
-    assert_include pins, [r2p2, FW["R2P2-ESP32"]]
+    trees = @ops.calls[0...first_rake].select { |c| c[0] == :pinned_tree }.map { |c| c.drop(1) }
+    assert_equal [[ROOT, "R2P2-ESP32", r2p2], [ROOT, "picoruby", picoruby], [ROOT, "picoruby", darwin_picoruby, File.join(darwin, "build")]], trees
     FW["repos"].each { |name, sha| assert_include pins, [cache(name), sha] }
     assert_include pins, [darwin, LOCK["darwin"]["R2P2-darwin"]]
-    assert_include pins, [darwin_picoruby, LOCK["darwin"]["picoruby"]]
     LOCK["darwin"]["repos"].each { |name, sha| assert_include pins, [darwin_cache(name), sha] }
     assert_equal "r2p2:setup", rakes.first[2]
+  end
+
+  def test_a_picoruby_with_edits_stops_the_deploy_before_anything_builds
+    @ops.edited = picoruby
+    t = deployed
+    assert_equal "pin trees", failed(t.report["deploy"])["name"]
+    assert_match(/picoruby: .*has edits/, failed(t.report["deploy"])["detail"])
+    assert_empty rakes
   end
 
   def test_a_dirty_checkout_stops_the_deploy_before_anything_builds
@@ -1025,7 +1036,7 @@ class CheckRunnerTest < Test::Unit::TestCase
     assert_equal %w[ios:device:lib ios:gen ios:device:build watchos:device:lib watchos:gen watchos:device:build]
                    .map { |t| [ROOT, t] }, builds
     assert_equal LOCK["darwin"]["R2P2-darwin"], @ops.heads[darwin]
-    assert_equal LOCK["darwin"]["picoruby"], @ops.heads[darwin_picoruby]
+    assert_equal LOCK["picoruby"], @ops.heads[darwin_picoruby]
     assert_equal LOCK["darwin"]["repos"]["picoruby-foundation-model"],
                  @ops.heads[darwin_cache("picoruby-foundation-model")]
   end

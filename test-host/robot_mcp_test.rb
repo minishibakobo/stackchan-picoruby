@@ -7,7 +7,7 @@ require 'timeout'
 
 class RobotMcpTest < Test::Unit::TestCase
   ROOT = File.expand_path('..', __dir__)
-  VM = File.join(ROOT, 'vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/build/host/bin/picoruby')
+  VM = File.join(ROOT, 'vendor/picoruby/build/host/bin/picoruby')
   BOOT = File.join(ROOT, 'pc/stackchan-pico/app/boot_daemon.rb')
 
   class Daemon

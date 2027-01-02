@@ -1,13 +1,8 @@
 require "#{__dir__}/lib/build_paths"
 
-R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/picoruby/R2P2-ESP32.git"
-R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "bdb575aeeb61292dfe5a0b007968599a63700b90"
-
 R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/minishibakobo/R2P2-darwin.git"
 R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "main"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
-DARWIN_PICORUBY_REPO = ENV["PICORUBY_REPO"] || "https://github.com/picoruby/picoruby.git"
-DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "09dbb9d040f47916896aae265a44b62241381e14"
 
 FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/minishibakobo/picoruby-foundation-model.git"
 FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
@@ -19,8 +14,21 @@ VISION_GEMDIR = ENV["PICORUBY_VISION_GEMDIR"] || File.expand_path("vendor/picoru
 
 APPLE_VERSION = File.read(File.expand_path("VERSION", __dir__)).strip.delete_suffix("-dev")
 
+def darwin_picoruby
+  tree = File.join(R2P2_DARWIN_ROOT, "vendor", "picoruby")
+  sh File.expand_path("tools/pinned_tree.sh", __dir__), "picoruby", tree, File.join(R2P2_DARWIN_ROOT, "build")
+  tree
+end
+
+namespace :picoruby do
+  desc "Write the newest commit of upstream picoruby's master into check/lock.yml. Builds, tests and commits nothing"
+  task :latest do
+    sh File.expand_path("tools/picoruby_latest.sh", __dir__)
+  end
+end
+
 namespace :vendor do
-  desc "Fetch the vendored build trees (bin/picorake has fetched R2P2-ESP32 to run at all; R2P2-darwin, picoruby-foundation-model, picoruby-vision)"
+  desc "Fetch the vendored build trees (bin/picorake has fetched R2P2-ESP32 and picoruby to run at all; R2P2-darwin, picoruby-foundation-model, picoruby-vision)"
   task setup: ["vendor:r2p2_darwin:setup", "vendor:foundation_model:setup", "vendor:vision:setup"]
 
   namespace :foundation_model do
@@ -38,16 +46,10 @@ namespace :vendor do
   end
 
   namespace :r2p2_darwin do
-    desc "Clone R2P2_DARWIN_REPO@R2P2_DARWIN_REF into vendor/R2P2-darwin and fetch its picoruby"
+    desc "Clone R2P2_DARWIN_REPO@R2P2_DARWIN_REF into vendor/R2P2-darwin and the picoruby of check/lock.yml into it"
     task :setup do
       sh "git", "clone", "--branch", R2P2_DARWIN_REF, R2P2_DARWIN_REPO, R2P2_DARWIN_ROOT unless Dir.exist?(R2P2_DARWIN_ROOT)
-      picoruby = File.join(R2P2_DARWIN_ROOT, "vendor", "picoruby")
-      unless Dir.exist?(picoruby)
-        sh "git", "clone", "--filter=blob:none", "--no-checkout", DARWIN_PICORUBY_REPO, "#{picoruby}.part"
-        sh "git", "-C", "#{picoruby}.part", "checkout", "-q", DARWIN_PICORUBY_REF
-        sh "git", "-C", "#{picoruby}.part", "submodule", "update", "--init", "--recursive", "--filter=blob:none", "--jobs", "8"
-        sh "mv", "#{picoruby}.part", picoruby
-      end
+      darwin_picoruby
       sh "rake", "-C", R2P2_DARWIN_ROOT, "setup"
     end
   end
@@ -308,10 +310,9 @@ end
 namespace :pc do
   desc "build vendor/R2P2-darwin's picoruby VM with build_config/darwin-stackchan-pc.rb (input to pc:app_bundle)"
   task :vm_build do
-    darwin = R2P2_DARWIN_ROOT
-    src    = File.join(darwin, "vendor", "picoruby")
-    raise "#{src} not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(src)
-    sh PICORUBY_BUILD, "env", "MRUBY_BUILD_DIR=#{File.join(darwin, 'build')}",
+    raise "#{R2P2_DARWIN_ROOT} not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(R2P2_DARWIN_ROOT)
+    src = darwin_picoruby
+    sh PICORUBY_BUILD, "env", "MRUBY_BUILD_DIR=#{File.join(R2P2_DARWIN_ROOT, 'build')}",
        "MRUBY_CONFIG=#{File.expand_path('build_config/darwin-stackchan-pc.rb', __dir__)}",
        "rake", "-C", src
   end
@@ -374,6 +375,7 @@ end
 
 def apple_app_rake(platform, task, env = {})
   raise "#{R2P2_DARWIN_ROOT} not found — run `bin/picorake vendor:setup` first" unless Dir.exist?(R2P2_DARWIN_ROOT)
+  darwin_picoruby
   vars = apple_app_env(platform).merge(env).map { |k, v| "#{k}=#{v}" }
   run PICORUBY_BUILD, "env", "-u", "CC", "-u", "CXX", *vars, "rake", "-C", R2P2_DARWIN_ROOT, "#{platform}:app:#{task}"
 end

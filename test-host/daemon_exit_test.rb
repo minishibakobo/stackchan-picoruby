@@ -6,7 +6,7 @@ require 'tmpdir'
 
 class DaemonExitTest < Test::Unit::TestCase
   ROOT = File.expand_path('..', __dir__)
-  VM = File.join(ROOT, 'vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/build/host/bin/picoruby')
+  VM = File.join(ROOT, 'vendor/picoruby/build/host/bin/picoruby')
   BOOT = File.join(ROOT, 'pc/stackchan-pico/app/boot_daemon.rb')
 
   def test_a_daemon_that_cannot_serve_exits_as_a_failure_so_that_launchd_restarts_it

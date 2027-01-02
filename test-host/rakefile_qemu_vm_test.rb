@@ -13,26 +13,6 @@ class RakefileQemuVmTest < Test::Unit::TestCase
     assert_equal 2, device.scan(/#\{idf\("-B build-qemu /).size
   end
 
-  def test_real_build_target_is_derived_from_the_same_r2p2_vm_task_constant
-    device = File.read(DEVICE)
-    assert_match(/native:#\{R2P2_VM_TASK\}:build/, device[/^def build_firmware\n.*?^end\n/m])
-  end
-
-  def test_picorb_vm_matches_what_r2p2_esp32_s_own_rakefile_maps_for_that_task
-    device = File.read(DEVICE)
-    task = device[/^R2P2_VM_TASK\s*=\s*'([^']+)'/, 1]
-    assert task, 'expected R2P2_VM_TASK = \'...\' in tools/device.rb'
-    vm_table = device[/^R2P2_VM_BY_TASK\s*=\s*(\{[^}]*\})/, 1]
-    assert vm_table, 'expected R2P2_VM_BY_TASK = { ... } in tools/device.rb'
-    vm = eval(vm_table)[task]
-    assert vm, "R2P2_VM_BY_TASK has no entry for R2P2_VM_TASK=#{task}"
-
-    vendor_rakefile = File.read(File.join(ROOT, 'vendor', 'R2P2-ESP32', 'Rakefile'))
-    assert_match(/#{Regexp.escape(task)}:\s*:#{Regexp.escape(vm)}\b/, vendor_rakefile,
-                 "vendor/R2P2-ESP32/Rakefile no longer maps #{task.inspect} to #{vm.inspect} — " \
-                 "the QEMU build's -DPICORB_VM would then disagree with the real build")
-  end
-
   def test_every_task_that_flashes_firmware_passes_the_qemu_gate_first
     require 'prism'
     tree = Prism.parse_file(DEVICE).value

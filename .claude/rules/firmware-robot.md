@@ -18,10 +18,9 @@ paths:
 
 ## Firmware・Gem・AOT・Robot構成
 
-- **Firmware構成**: R2P2-ESP32とpicorubyは本家のcommitを無改造で使い、fork・patch・build中の書き換えをしない。gem一覧は`build_config/esp32-stackchan.rb`にあり、`lib/idf_components.rb`が、本家の`picoruby-esp32` componentへのsymlinkの中に本家のbuild configの名前で置き、`COMPONENT_DIRS`でESP-IDFに渡す。LCD/PY32/servoのgemは`conf.gem github:`でfetchし、AOT kernel・`picoruby-multicore`はgem dirで入れる。R2P2-ESP32は並ぶgemの`ports/esp32/*.c`と`ports/common/*.c`をIDF componentでcompileする。
+- **Firmware構成**: R2P2-ESP32とpicorubyは、`check/lock.yml`の指す本家のcommitを無改造で使い、fork・patch・build中の書き換えをしない。picorubyは`vendor/picoruby`で、R2P2-ESP32の中のsubmoduleは使わない。gem一覧は`build_config/esp32-stackchan.rb`にあり、`lib/idf_components.rb`が、本家の`picoruby-esp32` componentへのsymlinkの中に本家のbuild configの名前で置き、`COMPONENT_DIRS`でESP-IDFに渡す。LCD/PY32/servoのgemは`conf.gem github:`でfetchし、AOT kernel・`picoruby-multicore`はgem dirで入れる。R2P2-ESP32は並ぶgemの`ports/esp32/*.c`と`ports/common/*.c`をIDF componentでcompileする。
 - **数値表現の一致**: firmwareは`MRB_INT32`+`MRB_WORD_BOXING`+`mruby-bigint`。R2P2-ESP32の`CMakeLists.txt`が同じdefineでCをcompileするため、この3つはconfigと揃える。31bit超のIntegerはheap objectになる。本家に足りない物は、先に要るかをQEMUかhostで測り、要る物だけをこのrepoのmrbgemで受ける。
 - **切断の知らせ**: 本家の`picoruby-ble`のesp32 portは、peripheralの切断を同じ中身で続けて2回届ける。`LinkLoop`が2回目を捨てる。
-- **Marshalと小数**: picoruby 09dbb9dの`Marshal.load`は、1つの値の中で日本語や2進dataの後ろにある小数を読み違える（後の本家で直っている）。DRbで返すHashやArrayにその形を作らない。
 - **task watchdogとidle task**: R2P2-ESP32の`main_task.rb`は最初に`Watchdog.disable`（`esp_task_wdt_deinit`）を呼ぶ。ESP-IDF v5.5.4の`esp_task_wdt_reset`は、`p_twdt_obj`がNULLかをlockの外で見てから使うため、もう1つのcoreのidle taskが同時にこれを呼ぶと、起動中に`LoadProhibited`（`EXCVADDR 0x00000004`）で再起動する（QEMUで600回に1回ほど）。`build_config/cores3.sdkconfig`でidle taskを登録しない。
 - **32 bitを超えるInteger**: `mruby-bigint`は既定で、演算1回ごとに2 KBの作業場を`picoruby_task`の8 KBのstackに取る。GCと重なるとstackが溢れて再起動するため、`MRB_BIGINT_POOL_SIZE=0`でheapに置く。`Machine.uptime_us`は起動から36分で32 bitを超えるので、loopの時計には`Machine.board_millis`（25日）を使う。`r2p2:qemu_check`が、32 bitを超えた計算のstackを測って見張る。stackが溢れると`CONFIG_FREERTOS_WATCHPOINT_END_OF_STACK`がその場で止め、呼び出し列をserialに出す。
 - **Pure Ruby driver gems**: `stackchan-led`・`si12t`・`ft6336`・`es7210`・`aw88298`・`drb-ble`・`stackchan-robot`は`tools/device.rb`が`app.mrb` compile時にappの前へ連結する（先頭にappのtop-level `require`を置く）。

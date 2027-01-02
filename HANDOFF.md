@@ -18,14 +18,14 @@ once made what is missing only once, the mutation tests covered every gem and pi
 these, all of `bin/picorake test`, `test:inputs` and the check under QEMU pass on Linux. The robot, an iPhone and a Watch have run none of it. What the Simulator cannot show is
 the iPhone's speech recogniser, which it does not have.
 
-It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby at `09dbb9d`,
+It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), upstream picoruby at the commit of `check/lock.yml`,
 matz/spinel at spinel-mrbgem's `spinel.pin`, prism 2.1.0 (the one picoruby vendors) and rigor
 at a commit after 0.5.1 (`docs/rigor.md`). Everything runs on the CRuby 4.1.0 of `.ruby-version`, and the
 PicoRuby builds on its ZJIT (`tools/picoruby_build.sh`).
 
 The libraries (R2P2-darwin, spinel-mrbgem, c-mrbgem, picoruby-multicore, ili9342, py32-io-expander,
 scservo, msgpack, foundation-model, vision) are at their `main`. R2P2-ESP32 and picoruby are
-upstream's own commits (`bdb575a` and `09dbb9d`), unchanged; what they lack for the robot is in this
+upstream's own commits, unchanged; what they lack for the robot is in this
 repo (README, "R2P2-ESP32 and picoruby"). The robot has not run a firmware built this way, and the
 Mac, iPhone and Watch VMs have not been built from this picoruby. Nothing goes to upstream without
 the owner's word.

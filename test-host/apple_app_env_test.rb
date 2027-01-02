@@ -11,9 +11,13 @@ class AppleAppEnvTest < Test::Unit::TestCase
     { APPLE_VERSION: '1.2.3', R2P2_DARWIN_ROOT: ROOT, FOUNDATION_MODEL_GEMDIR: ROOT, VISION_GEMDIR: ROOT,
       PICORUBY_BUILD: File.join(ROOT, 'tools/picoruby_build.sh') }.each { |name, value| rakefile.const_set(name, value) }
     rakefile.module_eval(source, RAKEFILE)
-    asked = nil
-    Object.new.extend(rakefile).tap { |it| it.define_singleton_method(:run) { |*argv| asked = argv } }.apple_app_rake(platform, task)
-    asked
+    asked = []
+    rake = Object.new.extend(rakefile)
+    rake.define_singleton_method(:darwin_picoruby) { asked << :picoruby_at_the_lock }
+    rake.define_singleton_method(:run) { |*argv| asked << argv }
+    rake.apple_app_rake(platform, task)
+    assert_equal :picoruby_at_the_lock, asked.shift
+    asked.shift
   end
 
   def test_xcode_gets_no_compiler_of_the_picoruby_build
