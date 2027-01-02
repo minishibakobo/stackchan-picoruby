@@ -38,5 +38,6 @@ paths:
 - buildする命令は`build/prepare.lock`を共有で握ったまま走るので、その間に始まったhookは何もせず終わる。`bin/picorake`を通さずにbuildを始めない。
 - treeの取得と更新、picorake自身のbuildは`build/picorake.lock`で1つずつ行う。`bin/picorake`は、picorakeが出来ていてstampがtreeと合えば、このlockを取らずに起動する。合わない時だけRubyの`File#flock`で取り、取った後にもう一度確かめる。MacにもLinuxにも効く。
 - hookがtreeを進めている間は、待たない命令も順番を待つ。`rigor:`の各taskが、picorubyのtreeの`sig`を読むため。hookは`flock`コマンドのある機械でだけ動くので、`bin/picorake`もそこでだけ、起動の前に`build/picorake.lock`が空いているかを見る。
+- 版は`Rakefile`の`R2P2_ESP32_REF`（本家のcommit）で決まる。`check/lock.yml`と同じ値であることを`test-host/r2p2_ref_test.rb`が見る。
 - treeは`vendor/R2P2-ESP32.part`に取り、submoduleまで揃ってから`vendor/R2P2-ESP32`に移す。途中で落ちたら、次の起動が取り直す。
-- snapshotのtreeは古くなり得るので、手つかずの`vendor/R2P2-ESP32`だけを`Rakefile`の指すbranchの先頭へ進め、古いpicorubyから作ったhost用mrubyを捨てる。
+- snapshotのtreeは古くなり得るので、手つかずの`vendor/R2P2-ESP32`だけを`Rakefile`の指すcommitへ進め（取得先も`Rakefile`に合わせる）、古いpicorubyから作ったhost用mrubyを捨てる。

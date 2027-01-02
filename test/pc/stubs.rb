@@ -62,6 +62,10 @@ class BLE
   def packet_callback(event_packet)
   end
 
+  def heartbeat_callback
+    Shell.get_device(:gpio, 'GPIO_LED_BLE')
+  end
+
   def connect(adv_report)
     @connect_calls << adv_report
     true

@@ -1,13 +1,13 @@
 require "#{__dir__}/lib/build_paths"
 
-R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/bash0C7/R2P2-ESP32.git"
-R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "stackchan-picoruby"
+R2P2_ESP32_REPO = ENV["R2P2_ESP32_REPO"] || "https://github.com/picoruby/R2P2-ESP32.git"
+R2P2_ESP32_REF  = ENV["R2P2_ESP32_REF"]  || "bdb575aeeb61292dfe5a0b007968599a63700b90"
 
 R2P2_DARWIN_REPO = ENV["R2P2_DARWIN_REPO"] || "https://github.com/minishibakobo/R2P2-darwin.git"
 R2P2_DARWIN_REF  = ENV["R2P2_DARWIN_REF"]  || "main"
 R2P2_DARWIN_ROOT = File.expand_path("vendor/R2P2-darwin", __dir__)
-DARWIN_PICORUBY_REPO = ENV["PICORUBY_REPO"] || "https://github.com/bash0C7/picoruby.git"
-DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "stackchan-picoruby"
+DARWIN_PICORUBY_REPO = ENV["PICORUBY_REPO"] || "https://github.com/picoruby/picoruby.git"
+DARWIN_PICORUBY_REF  = ENV["PICORUBY_REF"]  || "09dbb9d040f47916896aae265a44b62241381e14"
 
 FOUNDATION_MODEL_REPO   = ENV["PICORUBY_FOUNDATION_MODEL_REPO"] || "https://github.com/minishibakobo/picoruby-foundation-model.git"
 FOUNDATION_MODEL_REF    = ENV["PICORUBY_FOUNDATION_MODEL_REF"]  || "main"
@@ -41,8 +41,14 @@ namespace :vendor do
     desc "Clone R2P2_DARWIN_REPO@R2P2_DARWIN_REF into vendor/R2P2-darwin and fetch its picoruby"
     task :setup do
       sh "git", "clone", "--branch", R2P2_DARWIN_REF, R2P2_DARWIN_REPO, R2P2_DARWIN_ROOT unless Dir.exist?(R2P2_DARWIN_ROOT)
-      sh "env", "PICORUBY_REPO=#{DARWIN_PICORUBY_REPO}", "PICORUBY_REF=#{DARWIN_PICORUBY_REF}",
-         "rake", "-C", R2P2_DARWIN_ROOT, "setup"
+      picoruby = File.join(R2P2_DARWIN_ROOT, "vendor", "picoruby")
+      unless Dir.exist?(picoruby)
+        sh "git", "clone", "--filter=blob:none", "--no-checkout", DARWIN_PICORUBY_REPO, "#{picoruby}.part"
+        sh "git", "-C", "#{picoruby}.part", "checkout", "-q", DARWIN_PICORUBY_REF
+        sh "git", "-C", "#{picoruby}.part", "submodule", "update", "--init", "--recursive", "--filter=blob:none", "--jobs", "8"
+        sh "mv", "#{picoruby}.part", picoruby
+      end
+      sh "rake", "-C", R2P2_DARWIN_ROOT, "setup"
     end
   end
 end

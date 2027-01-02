@@ -112,6 +112,37 @@ class LinkLoopTest < Picotest::Test
     assert_equal ["\x60\x00\x02"], @packets
   end
 
+  DISCONNECTED = "\x05\x04\x00\x01\x00\x13"
+
+  def hear(*events)
+    events.each do |event|
+      @port.queue_event(event)
+      @link.tick
+    end
+  end
+
+  def test_an_end_of_the_link_told_twice_in_a_row_is_handled_once
+    hear(DISCONNECTED, DISCONNECTED)
+    assert_equal [DISCONNECTED], @packets
+  end
+
+  def test_a_heartbeat_between_the_two_does_not_make_them_two_ends
+    hear(DISCONNECTED, :heartbeat, DISCONNECTED)
+    assert_equal [DISCONNECTED], @packets
+  end
+
+  def test_the_end_of_the_next_link_is_handled_too
+    arrived = "\xB5\x04\x01\x00\x00\x02"
+    hear(DISCONNECTED, DISCONNECTED, arrived, DISCONNECTED, DISCONNECTED)
+    assert_equal [DISCONNECTED, arrived, DISCONNECTED], @packets
+  end
+
+  def test_the_end_of_the_next_link_is_handled_when_each_is_told_once
+    arrived = "\xB5\x04\x01\x00\x00\x02"
+    hear(DISCONNECTED, arrived, DISCONNECTED)
+    assert_equal [DISCONNECTED, arrived, DISCONNECTED], @packets
+  end
+
   def test_ticker_runs_every_tick_with_the_clock
     @link.tick
     @now += 20

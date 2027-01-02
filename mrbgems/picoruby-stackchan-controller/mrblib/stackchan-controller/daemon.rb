@@ -325,10 +325,18 @@ module StackChan
         tasks = []
         while tasks.size < CALLERS
           tasks << Task.new(name: "caller #{tasks.size}") do
-            server.accept while server.alive?
+            serve_one(server) while server.alive?
           end
         end
         tasks[0]
+      end
+
+      def serve_one(server)
+        server.accept
+      rescue => e
+        return unless server.alive?
+        log "caller gone: #{e.class}: #{e.message}"
+        sleep_ms TICK_MS
       end
 
       def start_tick

@@ -45,6 +45,7 @@ class TestInputs
     "host esp_port_test.rb" => %w[lib/esp_port.rb],
     "host feeling_test.rb" => %w[test-host/fixtures/feeling_* mrbgems/picoruby-stackchan-feeling/**/*],
     "host flash_identity_test.rb" => %w[lib/flash_identity.rb test-host/fixtures/cores3_*],
+    "host idf_components_test.rb" => %w[lib/idf_components.rb mrbgems/picoruby-stackchan-*/idf/**/*],
     "host launch_agent_test.rb" => %w[lib/launch_agent.rb test-host/needs_plutil.rb],
     "host mac_boot_test.rb" => MAC,
     "host no_device_regexp_test.rb" => ["tools/device.rb", "build_config/esp32-stackchan.rb", ROBOT_APP, "mrbgems/*/mrblib/**/*.rb"],

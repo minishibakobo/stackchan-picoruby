@@ -201,7 +201,7 @@ desk:
       - aot/{kernels/**/*,*.pin}
       - tools/aot/**/*
       - tools/{device.rb,picoruby_build.sh}
-      - lib/{aot_kernels,external_bss,firmware_inputs,qemu_gate}.rb
+      - lib/{aot_kernels,external_bss,firmware_inputs,idf_components,qemu_gate}.rb
       - mrbgems/picoruby-{stackchan_logic,stackchan-sound,stackchan-camera,stackchan-board,stackchan-robot,stackchan-led,drb-ble,si12t,ft6336,es7210,aw88298}/{mrbgem.rake,{aec,engine,idf,include,kernel,mrblib,ports,src}/**/*}
       - apps/robot/app.rb
       - lock/firmware/**/*
@@ -413,7 +413,7 @@ shared:
       - mrbgems/picoruby-stackchan-robot/{mrbgem.rake,mrblib/stackchan-robot.rb}
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/{builder,remote}.rb
       - build_config/{esp32-stackchan.rb,memory.sdkconfig}
-      - lib/external_bss.rb
+      - lib/{external_bss,idf_components}.rb
       - lock/firmware/{R2P2-ESP32,picoruby,app}
   - features: [link, servo, face, led]
     files:

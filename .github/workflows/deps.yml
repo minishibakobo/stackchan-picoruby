@@ -36,7 +36,8 @@ jobs:
           ref=$(sed -n 's/^R2P2_ESP32_REF *= *ENV\[[^]]*\] *|| *"\([^"]*\)".*/\1/p' Rakefile)
           test -n "$ref" || { echo "could not read R2P2_ESP32_REF from Rakefile"; exit 1; }
           echo "firmware tree ref: $ref"
-          git clone --branch "$ref" https://github.com/bash0C7/R2P2-ESP32.git vendor/R2P2-ESP32
+          git clone https://github.com/picoruby/R2P2-ESP32.git vendor/R2P2-ESP32
+          git -C vendor/R2P2-ESP32 checkout -q "$ref"
 
       - name: Resolve every submodule it pins
         run: |

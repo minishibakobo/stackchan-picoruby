@@ -18,15 +18,22 @@ exec >> "$log" 2>&1
 
 # The setup script's tree can be days old. An untouched one moves to the commit bin/picorake would
 # clone today, and the host VM built from the old picoruby goes.
+default_of() {
+  sed -n "s/^$1 *= *ENV\\[[^]]*\\] *|| *\"\\([^\"]*\\)\".*/\\1/p" "$root/Rakefile"
+}
+
 refresh() {
-  ref=$(sed -n 's/^R2P2_ESP32_REF *=.*|| *"\([^"]*\)".*/\1/p' "$root/Rakefile")
+  ref=$(default_of R2P2_ESP32_REF)
+  repo=$(default_of R2P2_ESP32_REPO)
   was=$(git -C "$r2p2" rev-parse HEAD) || return 0
-  [ "$was" = "$(git -C "$r2p2" rev-parse "origin/$ref")" ] || return 0
+  [ "$was" != "$ref" ] || return 0
+  [ -n "$(git -C "$r2p2" branch -r --contains "$was")" ] || return 0
   [ -z "$(git -C "$r2p2" status --porcelain --untracked-files=no)" ] || return 0
-  git -C "$r2p2" fetch -q --filter=blob:none origin "+refs/heads/$ref:refs/remotes/origin/$ref" || return 0
-  [ "$was" = "$(git -C "$r2p2" rev-parse "origin/$ref")" ] && return 0
+  git -C "$r2p2" remote set-url origin "$repo"
+  git -C "$r2p2" fetch -q --filter=blob:none origin "$ref" || return 0
   rm -rf "$picoruby/build/host" "$picoruby/bin"
-  git -C "$r2p2" checkout -q -B "$ref" "origin/$ref" &&
+  git -C "$r2p2" checkout -q --detach "$ref" &&
+    git -C "$r2p2" submodule --quiet sync --recursive &&
     git -C "$r2p2" submodule --quiet update --init --recursive --filter=blob:none --jobs 8
 }
 

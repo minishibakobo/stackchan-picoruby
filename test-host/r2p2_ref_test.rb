@@ -4,18 +4,19 @@ require 'yaml'
 class R2p2RefTest < Test::Unit::TestCase
   ROOT = File.expand_path('..', __dir__)
 
-  def test_the_rakefile_clones_the_r2p2_esp32_branch_the_check_lock_pins
-    rakefile = File.read(File.join(ROOT, 'Rakefile'))
-    ref = rakefile[/^R2P2_ESP32_REF\s*=\s*ENV\["R2P2_ESP32_REF"\]\s*\|\|\s*"([^"]+)"/, 1]
-    assert_not_nil ref, 'R2P2_ESP32_REF default not found in Rakefile'
+  def default_of(name) = File.read(File.join(ROOT, 'Rakefile'))[/^#{name}\s*=\s*ENV\["[^"]+"\]\s*\|\|\s*"([^"]+)"/, 1]
 
-    lock = File.read(File.join(ROOT, 'check', 'lock.yml'))
-    firmware = lock[/^firmware:\n(.*?)(?=^\S|\z)/m, 1]
-    assert_not_nil firmware, 'firmware not found in check/lock.yml'
-    branch = firmware[/^  R2P2-ESP32:\s*\h{40}\s*#\s*(\S+)/, 1]
-    assert_not_nil branch, 'firmware R2P2-ESP32 pin has no branch comment'
+  def test_the_rakefile_clones_the_commits_the_check_lock_pins
+    lock = YAML.load_file(File.join(ROOT, 'check', 'lock.yml'))
+    assert_equal lock.dig('firmware', 'R2P2-ESP32'), default_of('R2P2_ESP32_REF')
+    assert_equal lock.dig('darwin', 'picoruby'), default_of('DARWIN_PICORUBY_REF')
+  end
 
-    assert_equal branch, ref
+  def test_robot_and_apps_run_upstreams_picoruby_at_one_commit
+    lock = YAML.load_file(File.join(ROOT, 'check', 'lock.yml'))
+    assert_equal lock.dig('firmware', 'picoruby'), lock.dig('darwin', 'picoruby')
+    assert_equal %w[https://github.com/picoruby/R2P2-ESP32.git https://github.com/picoruby/picoruby.git],
+                 [default_of('R2P2_ESP32_REPO'), default_of('DARWIN_PICORUBY_REPO')]
   end
 
   def test_bin_picorake_reads_the_ref_from_the_rakefile_instead_of_holding_its_own

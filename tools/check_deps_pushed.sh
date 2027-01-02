@@ -161,6 +161,13 @@ remote_sha() { # url ref
     git ls-remote "$1" HEAD 2>/dev/null | cut -f1
     return 0
   fi
+  # A commit has no ref to list, so it is asked for by name.
+  if printf '%s\n' "$2" | grep -qxE '[0-9a-f]{40}'; then
+    rm -rf "$WORK/commit"
+    git init --quiet --bare "$WORK/commit"
+    git -C "$WORK/commit" fetch --quiet --depth 1 --filter=tree:0 "$1" "$2" 2>/dev/null && echo "$2"
+    return 0
+  fi
   git ls-remote "$1" "refs/heads/$2" "refs/tags/$2" "refs/tags/$2^{}" 2>/dev/null > "$WORK/lsr" || : > "$WORK/lsr"
   awk '$2 ~ /\^\{\}$/ { d = $1 }
        $2 ~ /^refs\/tags\// && $2 !~ /\^/ { t = $1 }
@@ -178,7 +185,7 @@ resolves() { # slug-or-url ref label
   if [ -n "$RESOLVED" ]; then
     note "$3 ok"
   else
-    bad "$3 has no branch or tag '$2' — deleted when its pull request merged?"
+    bad "$3 has no branch, tag or commit '$2' — deleted when its pull request merged?"
   fi
 }
 

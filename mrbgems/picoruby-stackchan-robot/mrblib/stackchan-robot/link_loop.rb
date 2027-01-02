@@ -3,6 +3,7 @@ module StackChan
     class LinkLoop
       TICK_MS = 20
       CCCD_NOTIFY = "\x01\x00"
+      DISCONNECTION_COMPLETE = 0x05
 
       def initialize(port:, ticker:, on_packet:, clock:, drb:, remote:, release_after: nil)
         @port        = port
@@ -13,12 +14,13 @@ module StackChan
         @remote      = remote
         @release_after = release_after
         @active_at = nil
+        @end_of_link = nil
       end
 
       def tick
         event = @port.pop_event(timeout_ms: TICK_MS)
         @port.event_popped
-        @on_packet.call(event) if event.is_a?(String)
+        hand_on(event) if event.is_a?(String)
         @active_at = @clock.call if @drb.service(@port)
         release_if_idle
         @ticker.tick(@clock.call)
@@ -36,6 +38,12 @@ module StackChan
       end
 
       private
+
+      def hand_on(event)
+        told_already = event == @end_of_link
+        @end_of_link = !told_already && event.getbyte(0) == DISCONNECTION_COMPLETE ? event : nil
+        @on_packet.call(event) unless told_already
+      end
 
       def release_if_idle
         return unless @release_after && @active_at

@@ -66,7 +66,7 @@ hears and sees goes the other way in parts the controller asks for:
 into `vendor/` (gitignored, never hand-placed):
 
 ```
-vendor/R2P2-ESP32/    bash0C7/R2P2-ESP32. Device firmware build tree; its own
+vendor/R2P2-ESP32/    picoruby/R2P2-ESP32. Device firmware build tree; its own
                       picoruby submodule carries picoruby-ble.
 vendor/R2P2-darwin/   minishibakobo/R2P2-darwin. Apple platform: builds the Mac
                       PicoRuby VM and the iOS / watchOS apps from this repo's
@@ -75,8 +75,8 @@ vendor/R2P2-darwin/   minishibakobo/R2P2-darwin. Apple platform: builds the Mac
 ```
 
 The firmware's gem list is `build_config/esp32-stackchan.rb`; the `r2p2:*`
-tasks hand it to R2P2-ESP32 as `R2P2_BUILD_CONFIG`, and R2P2-ESP32's own
-default config names no StackChan gem. Three hardware-driver mrbgems (LCD,
+tasks put it in the place of R2P2-ESP32's own config without touching that tree
+(`lib/idf_components.rb`). Three hardware-driver mrbgems (LCD,
 PY32 I/O expander, servo) are separate `minishibakobo/picoruby-*` repos that config
 fetches straight from GitHub (`conf.gem github:`) — no local clone or
 vendoring needed for those. The AOT kernels and
@@ -84,7 +84,7 @@ picoruby-multicore go in as gem dirs; R2P2-ESP32 compiles every listed gem's
 `ports/esp32` sources, multicore's among them. The board's settings are here too:
 `build_config/partitions.csv`, `build_config/*.sdkconfig`, and the ESP-IDF
 components in `mrbgems/picoruby-stackchan-{board,sound,camera}/idf`, which
-R2P2-ESP32 takes from `R2P2_EXTRA_COMPONENT_DIRS`.
+ESP-IDF takes from `COMPONENT_DIRS`.
 
 The robot's behaviour is one DSL file; the engine gem does everything else:
 
@@ -739,10 +739,10 @@ and build_configs each time.
 
 | Repo | Role | Ref and sha live in |
 |---|---|---|
-| [bash0C7/R2P2-ESP32](https://github.com/bash0C7/R2P2-ESP32) | ESP32 device firmware build tree | `Rakefile` (`R2P2_ESP32_REPO`/`R2P2_ESP32_REF`), sha in `check/lock.yml` |
+| [picoruby/R2P2-ESP32](https://github.com/picoruby/R2P2-ESP32) | ESP32 device firmware build tree | `Rakefile` (`R2P2_ESP32_REPO`/`R2P2_ESP32_REF`), sha in `check/lock.yml` |
 | [minishibakobo/R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin) | Apple platform: Mac PicoRuby VM, iOS / watchOS app builds, and the darwin ports as `hal-*-darwin` gems (CoreBluetooth BLE, sockets, the Mac's task tick) | `Rakefile` (`R2P2_DARWIN_REPO`/`R2P2_DARWIN_REF`), sha in `check/lock.yml` |
-| [bash0C7/picoruby](https://github.com/bash0C7/picoruby) | PicoRuby itself, device side | R2P2-ESP32's `components/picoruby-esp32/picoruby` submodule pin |
-| [bash0C7/picoruby](https://github.com/bash0C7/picoruby) | PicoRuby itself, Apple side | `Rakefile` (`DARWIN_PICORUBY_REPO`/`DARWIN_PICORUBY_REF`, handed to R2P2-darwin's `rake setup`), sha in `check/lock.yml` |
+| [picoruby/picoruby](https://github.com/picoruby/picoruby) | PicoRuby itself, device side | R2P2-ESP32's `components/picoruby-esp32/picoruby` submodule pin |
+| [picoruby/picoruby](https://github.com/picoruby/picoruby) | PicoRuby itself, Apple side | `Rakefile` (`DARWIN_PICORUBY_REPO`/`DARWIN_PICORUBY_REF`, cloned into R2P2-darwin's `vendor/picoruby`), sha in `check/lock.yml` |
 | [minishibakobo/picoruby-ili9342](https://github.com/minishibakobo/picoruby-ili9342) | LCD driver, drawing primitives in C | `build_config/esp32-stackchan.rb` |
 | [minishibakobo/picoruby-py32-io-expander](https://github.com/minishibakobo/picoruby-py32-io-expander) | PY32 I/O expander driver | same build_config |
 | [minishibakobo/picoruby-scservo](https://github.com/minishibakobo/picoruby-scservo) | Servo driver | same build_config |
@@ -812,30 +812,22 @@ those ways and asserts the guard says so.
 
 ## Related repositories
 
-### The forks of R2P2-ESP32 and picoruby
+### R2P2-ESP32 and picoruby
 
-[bash0C7/R2P2-ESP32](https://github.com/bash0C7/R2P2-ESP32) and
-[bash0C7/picoruby](https://github.com/bash0C7/picoruby) each have one branch for
-this repo, `stackchan-picoruby`: a straight line on upstream's master, rebased as
-upstream moves. It holds only what any user of upstream could want. What is about
-StackChan or its board is in this repo.
+The firmware is built from upstream as it is:
+[picoruby/R2P2-ESP32](https://github.com/picoruby/R2P2-ESP32) at the commit `Rakefile`
+names, with the picoruby that commit names. The apps run the same picoruby commit.
+Nothing in either tree is changed. What the robot needs beyond them is here:
 
-R2P2-ESP32:
-
-- `R2P2_BUILD_CONFIG` names an external picoruby build config,
-  `R2P2_EXTRA_COMPONENT_DIRS` external ESP-IDF component directories, and
-  `PICORB_VM` the VM of a fresh build directory.
-- `rake flash_storage` writes `storage.bin` where the partition table puts it.
-- The last commit points the `components/picoruby-esp32/picoruby` submodule at
-  the picoruby branch.
-
-picoruby:
-
-- A BLE peripheral on ESP32 reports a disconnection once.
-- Optional gems load through `extern(name, true)`, and the wasm build is told by
-  `const_defined?`, so `mrb_open` raises nothing on ESP32.
-- A DRb TCP server keeps accepting after a client hangs up.
-- `blink_led` is guarded for builds without `picoruby-shell`.
+- `lib/idf_components.rb` hands ESP-IDF the component directories (`COMPONENT_DIRS`):
+  the board's own, and upstream's `picoruby-esp32` as links in `build/idf/`, where only
+  `build_config/xtensa-esp-picoruby.rb` is this repo's `build_config/esp32-stackchan.rb`.
+- A BLE peripheral on ESP32 reports a disconnection twice;
+  `picoruby-stackchan-robot`'s `LinkLoop` handles it once.
+- A caller that hangs up before its answer raises out of DRb's server;
+  `picoruby-stackchan-controller`'s `Daemon` goes on answering the others.
+- `BLE#heartbeat_callback` blinks a LED through `Shell`, which the iPhone and Watch apps
+  do not have; the controller's `Radio` does nothing there.
 
 ### [R2P2-darwin](https://github.com/minishibakobo/R2P2-darwin)
 

@@ -20,6 +20,9 @@ module StackChan
         event
       end
 
+      def heartbeat_callback
+      end
+
       def advertising_report_callback(report)
         return if @target
         return unless report.name_include?(@name_prefix)
