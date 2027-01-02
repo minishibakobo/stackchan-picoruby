@@ -23,7 +23,7 @@ The firmware is upstream `picoruby/R2P2-ESP32` at one commit, with the `picoruby
 
 ## 3. The stack
 
-Upstream's `uart.rb`, `ble.rb` and `drb_websocket.rb` raise four times while the gems load in `mrb_open`. At 09dbb9d that is harmless: 5,876 B of the 8 KB are left at the deepest raise, and the least of a whole boot comes later, when the app loads. Measure it again with `StackchanBoard.stack_free` in a probe under QEMU. If it gets short, upstream's `PICORB_TASK_STACK_SIZE` in `r2p2_build_env` widens the task; each byte comes out of internal RAM.
+Upstream's `uart.rb`, `ble.rb` and `drb_websocket.rb` raise four times while the gems load in `mrb_open`. At 09dbb9d that is harmless: 5,876 B of the 8 KB are left at the deepest raise, and the least of a whole boot comes later, when the app loads. Measure it again with `StackchanBoard.stack_free` in a probe under QEMU. If it gets short, upstream's `PICORB_TASK_STACK_SIZE`, read from the environment, widens the task; each byte comes out of internal RAM.
 
 ## 4. Before a merge
 

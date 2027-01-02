@@ -14,7 +14,7 @@ class CameraTest < Test::Unit::TestCase
     def startup
       @dir = Dir.mktmpdir
       @bin = File.join(@dir, 'camera')
-      out, status = Open3.capture2e('cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-o', @bin,
+      out, status = Open3.capture2e('cc', '-std=gnu11', '-Wall', '-Wextra', '-Werror', '-fsanitize=address,undefined', '-fno-sanitize-recover=all', '-o', @bin,
                                     File.join(ROOT, 'test-host/fixtures/camera_player.c'), File.join(GEM, 'src/stackchan_camera.c'), *LogicLibrary.cc_args)
       raise out unless status.success?
     end
@@ -25,7 +25,7 @@ class CameraTest < Test::Unit::TestCase
   end
 
   def play(scene)
-    out, err, status = Open3.capture3(self.class.bin, scene, binmode: true)
+    out, err, status = Open3.capture3({ 'ASAN_OPTIONS' => 'detect_leaks=0' }, self.class.bin, scene, binmode: true)
     assert status.success?, "#{status}\n#{out}"
     [out.lines(chomp: true), err.bytes]
   end
@@ -50,6 +50,7 @@ class CameraTest < Test::Unit::TestCase
 
   def test_the_photo_read_in_parts_is_the_photo_that_was_encoded
     lines, read = play('photo')
+    assert_equal 'least 0 5000', line(lines, 'least')
     assert_equal 'shoot 1 again 0', line(lines, 'shoot')
     assert_match(/\Aasked state=shooting thumb=1 jpeg=0 /, line(lines, 'asked'))
     assert_match(/\Ataken state=on thumb=1 jpeg=5000 /, line(lines, 'taken'))
@@ -119,5 +120,58 @@ class CameraTest < Test::Unit::TestCase
     assert_match(/\Afound state=on thumb=1 jpeg=5000 /, line(lines, 'found'))
     assert_match(/\Areport on,error:none,.*frames:2,dropped:2,/, lines.last)
     assert_match(/takes=3 returns=3/, line(lines, 'counts'))
+  end
+
+  TASK = 'task camera core=1 priority=1 stack=16384 psram=1'.freeze
+
+  def reports(lines) = lines.grep(/\Areport /).map { |l| l[/\Areport ([^,]*,error:[^,]*),/, 1] }
+
+  def test_no_memory_for_the_photo_is_a_refusal_and_the_next_start_asks_for_what_is_missing
+    lines, = play('memory')
+    assert_equal ['start 0 kept 1'] * 2, lines.grep(/\Astart /)
+    assert_equal ['refused state=off thumb=0 jpeg=0 left=0'] * 2, lines.grep(/\Arefused /)
+    assert_equal ['off,error:memory', 'off,error:memory', 'on,error:none'], reports(lines)
+    assert_equal 'sizes 2400 65536 of 2', line(lines, 'sizes')
+    assert_equal [TASK], lines.grep(/\Atask /)
+    assert_match(/\Aon state=on thumb=1 /, line(lines, 'on'))
+  end
+
+  def test_no_memory_for_the_thumbnails_is_a_refusal
+    lines, = play('thumbs')
+    assert_equal 'start 0 kept 1', line(lines, 'start')
+    assert_equal ['off,error:memory', 'on,error:none'], reports(lines)
+  end
+
+  def test_a_task_that_does_not_start_is_a_refusal
+    lines, = play('task')
+    assert_equal 'start 0', line(lines, 'start')
+    assert_equal 'refused state=off thumb=0 jpeg=0 left=0', line(lines, 'refused')
+    assert_equal ['off,error:task', 'on,error:none'], reports(lines)
+    assert_equal [TASK] * 2, lines.grep(/\Atask /)
+  end
+
+  def test_a_frame_one_byte_short_is_dropped
+    lines, = play('short')
+    assert_match(/,frames:1,dropped:1,/, line(lines, 'report'))
+    assert_match(/,frames:2,dropped:1,/, lines.last)
+    assert_match(/takes=3 returns=3/, line(lines, 'counts'))
+  end
+
+  def test_a_camera_that_never_came_up_is_not_taken_down
+    lines, = play('shut')
+    assert_equal 'off state=off thumb=0 jpeg=0 left=0', line(lines, 'off')
+    assert_match(/inits=1 deinits=0 takes=0 /, line(lines, 'counts'))
+    assert_equal 'interval 50', line(lines, 'interval')
+  end
+
+  def test_each_thumbnail_is_the_newest_picture
+    _, read = play('turns')
+    pictures = read.each_slice(1200).to_a
+    assert_equal [3, [100], [101]], [pictures.size, pictures[1].uniq, pictures[2].uniq]
+  end
+
+  def test_what_the_logic_raises_is_counted
+    lines, = play('raised')
+    assert_equal ['raised 1', 'raised 1'], lines.grep(/\Araised /)
   end
 end

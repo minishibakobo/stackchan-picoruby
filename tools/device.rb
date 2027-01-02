@@ -5,6 +5,7 @@ require "open3"
 require "rbconfig"
 require "tmpdir"
 require_relative "tasks"
+require_relative "one_at_a_time"
 require_relative "../lib/build_paths"
 require_relative "../lib/deploy/picomodem"
 require_relative "../lib/qemu_gate"
@@ -151,8 +152,7 @@ end
 
 def r2p2_build_env
   require_relative "../lib/aot_kernels"
-  aot = AotKernels.env(ROOT).map { |k, v| %Q{#{k}="#{v}"} }.join(" ")
-  %Q{#{"PICORB_TASK_STACK_SIZE=#{ENV['PICORB_TASK_STACK_SIZE']} " if ENV['PICORB_TASK_STACK_SIZE']}#{aot}}
+  AotKernels.env(ROOT).map { |k, v| %Q{#{k}="#{v}"} }.join(" ")
 end
 
 task "aot:setup" do
@@ -174,6 +174,17 @@ task "aot:host" do
        "MRUBY_CONFIG"    => File.expand_path("build_config/picoruby-aot-host.rb", ROOT),
        "MRUBY_BUILD_DIR" => File.expand_path("build", ROOT)),
      PICORUBY_BUILD, "rake", "-C", PICORUBY_ROOT, "-j8")
+end
+
+PICOTEST_VM = File.join(PICORUBY_ROOT, 'build', 'host-picotest', 'bin', 'picoruby')
+
+task "picotest:build" do
+  abort "picoruby tree not found: #{PICORUBY_ROOT}\n  set PICORUBY_ROOT, or run `bin/picorake vendor:setup`." unless File.directory?(PICORUBY_ROOT)
+  sh PICORUBY_BUILD, 'env', "MRUBY_CONFIG=#{File.expand_path('build_config/picoruby-test.rb', ROOT)}", 'rake', '-C', PICORUBY_ROOT, 'all'
+end
+
+task "picotest:ensure_vm" do
+  invoke 'picotest:build' unless File.executable?(PICOTEST_VM)
 end
 
 QEMU_ROOT = File.expand_path("build/qemu", ROOT)
@@ -221,14 +232,19 @@ task "qemu:setup" do
     abort "[qemu:setup] #{tarball} exists but sha256 #{actual} does not match pinned #{pin.fetch(:sha256)}" unless actual == pin.fetch(:sha256)
     puts "[qemu:setup] #{tarball} present, sha256 matches — skip download"
   else
-    sh 'curl', '-fsSL', '-o', tarball, pin.fetch(:url)
-    actual = Digest::SHA256.file(tarball).hexdigest
-    abort "[qemu:setup] downloaded #{tarball} sha256 #{actual} does not match pinned #{pin.fetch(:sha256)}" unless actual == pin.fetch(:sha256)
+    part = "#{tarball}.part"
+    sh 'curl', '-fsSL', '-o', part, pin.fetch(:url)
+    actual = Digest::SHA256.file(part).hexdigest
+    abort "[qemu:setup] downloaded #{part} sha256 #{actual} does not match pinned #{pin.fetch(:sha256)}" unless actual == pin.fetch(:sha256)
+    mv part, tarball
   end
 
   unless File.executable?(qemu_binary_path)
-    mkdir_p qemu_version_dir
-    sh 'tar', '-xJf', tarball, '-C', qemu_version_dir
+    part = "#{qemu_version_dir}.part"
+    rm_rf [part, qemu_version_dir]
+    mkdir_p part
+    sh 'tar', '-xJf', tarball, '-C', part
+    mv part, qemu_version_dir
   end
 
   out, err, status = Open3.capture3(qemu_binary_path, '--version')
@@ -571,4 +587,11 @@ task "r2p2:ble_control_smoke" do
   puts "[smoke] PASS — face=#{face} LED=#{color} #{mode} (side=#{side}) — visual check please"
 end
 
-run_named_task(["r2p2:", "qemu:", "aot:"]) if __FILE__ == $0
+MAKES = [/\A(aot|qemu|picotest):/, /\Ar2p2:(setup|clean_picoruby_build|build|flash|qemu_check|build_flash|build_flash_appmrb|full_rebuild)\z/].freeze
+
+def run_device_task
+  run = -> { run_named_task(["r2p2:", "qemu:", "aot:", "picotest:"]) }
+  MAKES.any? { |names| names.match?(ARGV.first.to_s) } ? OneAtATime.hold(&run) : run.call
+end
+
+run_device_task if __FILE__ == $0

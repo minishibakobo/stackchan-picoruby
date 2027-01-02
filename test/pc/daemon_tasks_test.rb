@@ -90,4 +90,37 @@ class DaemonTasksTest < Picotest::Test
     5.times { pass_tasks }
     assert_equal [:here], server.served
   end
+
+  def test_the_robot_is_looked_after_every_250_ms
+    @tasks << @daemon.__send__(:start_tick)
+    pass_tasks
+    assert_equal [250], FakeClock.sleeps.uniq
+  end
+
+  class Crowd
+    attr_reader :waiting
+    attr_accessor :open
+
+    def initialize
+      @waiting = 0
+      @open = true
+    end
+
+    def alive? = @open
+
+    def accept
+      @waiting += 1
+      Task.pass while @open
+    end
+  end
+
+  def test_two_callers_are_answered_at_a_time
+    server = Crowd.new
+    first = @daemon.__send__(:answer, server)
+    pass_tasks
+    assert_equal 2, server.waiting
+    server.open = false
+    first.join
+    assert_equal Task, first.class
+  end
 end

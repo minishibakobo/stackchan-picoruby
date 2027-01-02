@@ -353,7 +353,7 @@ SUITE=pc FILTER=central bin/picorake test   # one PicoRuby suite, test files who
 bin/picorake test:host                 # only the CRuby tests (test-host/)
 bin/picorake theorems:check            # only the theorems
 bin/picorake r2p2:qemu_check           # the firmware, booted in QEMU
-bin/picorake mutation:build            # the VM that mutation:run uses, beside the test VM
+bin/picorake mutation:build            # the two VMs that mutation:run uses, beside the test VM
 GEM=si12t bin/picorake mutation:run    # changes one place of a gem's source at a time and lists the changes its tests miss
 ```
 
@@ -386,22 +386,35 @@ does not treat MRUBY_CONFIG as a dependency of objects it has already built:
 with one build directory, whichever config ran last keeps what the other
 left, and every suite fails with `uninitialized constant Picotest`.
 
-`bin/picorake mutation:run` tells whether the tests of a device gem notice a wrong source
-([picoruby-picotest-mutation](https://github.com/minishibakobo/picoruby-picotest-mutation)).
-`GEM` is `stackchan-led`, `si12t`, `ft6336`, `es7210` or `aw88298`; `JOBS` (4) is how many VMs run at once
-and `TIMEOUT` (10) how many seconds one may take. The tests run in the test VM as it is. What changes the
-source is a VM of its own (`build_config/picoruby-mutation.rb`), so the test VM gets no gem that the
-firmware lacks. It exits with 1 while a change survives, and some that survive mean nothing, such as
-`@x = nil` changed to `nil`. So it is no part of `bin/picorake test`; read the list. It looks at the gem's
-own tests only, not at `test/device/`.
+`bin/picorake mutation:run` tells whether the tests of a gem notice a wrong source. `GEM` is one of:
 
-A changed source is wrong code that runs, so run it in a container. This one has no network and cannot
-write to the checkout. It needs the VMs built on Linux, on the system of the image (here Ubuntu 24.04), whose
-`/usr` it takes; the VMs that a Mac builds do not run in it:
+| `GEM` | What is changed | Which tests judge |
+|---|---|---|
+| `stackchan-led` `si12t` `ft6336` `es7210` `aw88298` `drb-ble` | the gem's `mrblib/` | the gem's own `test/` |
+| `stackchan-controller` | its `mrblib/` | `test/pc/` |
+| `stackchan-robot` | its `mrblib/` without `peripheral.rb`, which no test loads | `test/device/` |
+| `stackchan-camera` `stackchan-feeling` | its C (but not `src/mruby/`) and, for the second, `mrbgems/picoruby-stackchan-feeling/lib/bytes_header.rb` | the gem's test in `test-host/` |
+| `stackchan_logic` | the kernels and `src/stackchan_desk.c` | `kernel_*` of `test-host/` in CRuby first, then `barge`, `camera`, `ear` and `stream` of the compiled kernel |
+
+`SOURCE` narrows it to the files whose path contains it, `JOBS` is how many run at once and `TIMEOUT` how many seconds
+one test may take. The first three rows run in a VM with the gems of the test VM but without its checks of the
+memory (`PICOTEST_VM_FAST=1`), which make `test/pc/` 30 times as slow; `PICOTEST_VM=` names another. What changes the source is a VM of its own
+(`build_config/picoruby-mutation.rb`, [picoruby-picotest-mutation](https://github.com/minishibakobo/picoruby-picotest-mutation)),
+so the test VM gets no gem that the firmware lacks. The last two rows are for CRuby and the C compiler
+(`tools/mutation_host.rb`; `lib/c_mutants.rb` finds the places in C). A change that does not
+compile is left out of the count. They build through [ccache](https://ccache.dev), or each changed kernel takes a minute.
+
+It exits with 1 while a change survives, and some that survive mean nothing, such as `@x = nil` changed to `nil`. So it
+is no part of `bin/picorake test`; read the list. `docs/mutation.md` has the survivors that were looked at, and why each
+of them stays.
+
+A changed source is wrong code that runs, so run it in a container. `tools/mutation_box.sh` does: no network, and the
+checkout cannot be written to. It needs the VMs built on Linux, on the system of the image (here Ubuntu 24.04), whose `/usr`
+it takes; the VMs that a Mac builds do not run in it. For the last two rows, run their tests in `test-host/` once before:
 
 ```bash
-prism=$(bundle show prism)
-docker run --rm --network none --read-only --tmpfs /tmp -v /usr:/usr:ro -v "$PWD:$PWD:ro" -v "$prism:$prism:ro"   -e LC_ALL=C.UTF-8 -e REPO="$PWD" -e PRISM_LIB="$prism/lib" -e GEM=si12t ubuntu:24.04   "$PWD/build/mutation/host-mutation/bin/picorake" -f "$PWD/tools/mutation.rake" run
+GEM=si12t tools/mutation_box.sh
+GEM=stackchan-controller SOURCE=session tools/mutation_box.sh
 ```
 
 Every build of PicoRuby goes through `tools/picoruby_build.sh`. It runs the build on the CRuby

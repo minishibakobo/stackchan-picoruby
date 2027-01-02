@@ -16,6 +16,14 @@ class AW88298Test < Picotest::Test
     assert_equal [0x14C1, 0x14C4, 0x14C5], [11025, 22050, 24000].map { |rate| AW88298.aw88298_reg06(rate) }
   end
 
+  def test_aw88298_reg06_gives_every_entry_of_the_table_to_its_rates
+    [4, 5, 6, 8, 10, 11, 15, 20, 22, 44].each_with_index do |rate, index|
+      assert_equal 0x14C0 | index, AW88298.aw88298_reg06(rate * 2205)
+      assert_equal 0x14C0 | index, AW88298.aw88298_reg06(rate * 2205 + 1102)
+      assert_equal 0x14C0 | [index + 1, 9].min, AW88298.aw88298_reg06(rate * 2205 + 1103)
+    end
+  end
+
   def test_aw88298_reg06_clamps_a_rate_above_the_table_to_the_last_entry
     assert_equal 0x14C9, AW88298.aw88298_reg06(192000)
   end

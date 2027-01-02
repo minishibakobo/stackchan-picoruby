@@ -219,4 +219,98 @@ class DrbChannelTest < Picotest::Test
     front = StackChan::Robot::Remote.new(@dispatcher, head: nil)
     assert_equal ["?\n"], front.servo_health
   end
+
+  class CountingResponder
+    attr_reader :resets
+
+    def initialize(answer)
+      @answer = answer
+      @resets = 0
+    end
+
+    def reset = @resets += 1
+    def feed(_data) = @answer
+  end
+
+  def test_an_answer_goes_out_chunk_by_chunk_and_nothing_after_it
+    answer = (0...400).map { |i| (i % 251).chr }.join
+    channel = StackChan::Robot::DrbChannel.new(rx_handle: DRX, tx_handle: DTX, cccd_handle: DCCCD,
+                                               responder: CountingResponder.new(answer))
+    @port.queue_write(DCCCD, "\x01\x00")
+    @port.queue_write(DRX, "?")
+    channel.service(@port)
+    assert_equal DRbBle.chunks(answer).map { |chunk| [DTX, chunk] }, @port.notifies
+    assert_true @port.notifies.size > 1
+  end
+
+  def test_only_an_unsubscribe_forgets_a_partial_request
+    responder = CountingResponder.new("")
+    channel = StackChan::Robot::DrbChannel.new(rx_handle: DRX, tx_handle: DTX, cccd_handle: DCCCD, responder: responder)
+    resets = ["\x01\x00", "\x01\x00", "\x00\x00"].map do |value|
+      @port.queue_write(DCCCD, value)
+      channel.service(@port)
+      responder.resets
+    end
+    assert_equal [0, 0, 1], resets
+  end
+
+  def test_memory_names_every_count_and_every_statistic
+    PicoRubyVM.define_singleton_method(:memory_statistics) { { allocator: :LIBC, used: 1, free: 2 } }
+    names = @front.memory[0].delete_prefix("<memory:").delete_suffix(">\n").split(",").map { |pair| pair.split(":") }
+    counts = ObjectSpace.count_objects
+    counted = [:TOTAL, :FREE, :T_STRING, :T_ARRAY, :T_HASH, :T_OBJECT, :T_DATA, :T_PROC, :T_ENV].select { |name| counts.key?(name) }
+    assert_equal (counted + [:allocator, :used, :free]).map(&:to_s), names.map(&:first)
+    assert_true names.all? { |pair| pair.size == 2 }
+  end
+
+  def test_memory_collects_only_when_it_is_asked_to
+    starts = 0
+    GC.define_singleton_method(:start) { starts += 1 }
+    @front.memory
+    assert_equal 0, starts
+    @front.memory("gc")
+    assert_equal 1, starts
+  end
+
+  def test_every_remote_handler_is_a_method
+    front = StackChan::Robot::Remote.new(@dispatcher, remote_handlers: { one: ->(_r) { 1 }, two: ->(_r) { 2 }, three: ->(_r) { 3 } })
+    assert_equal [1, 2, 3], [front.one, front.two, front.three]
+  end
+
+  def test_a_handler_never_replaces_a_method_of_the_front
+    front = StackChan::Robot::Remote.new(@dispatcher, remote_handlers: { about: ->(_r) { :mine }, puts: ->(_r, _s) { :mine } })
+    assert_equal ["<about:version:1.2.3,commit:abc1234>\n"], front.about
+    assert_false front.respond_to?(:puts)
+  end
+
+  def test_only_the_last_sixteen_touches_are_kept
+    16.times { |i| @front.push_touch(i, 0) }
+    assert_equal (0..15).to_a, @front.touches
+    18.times { |i| @front.push_touch(i, 0) }
+    assert_equal (2..17).to_a, @front.touches
+  end
+
+  def test_a_lone_touch_is_forgotten_after_three_seconds
+    @front.push_touch(1, 1000)
+    @front.forget_touches(3999)
+    assert_equal 1, @front.touches.size
+    @front.push_touch(1, 1000)
+    @front.forget_touches(4000)
+    assert_equal [], @front.touches
+  end
+
+  def test_fetched_touches_take_their_times_with_them
+    @front.push_touch(1, 0)
+    @front.touches
+    @front.push_touch(2, 2900)
+    @front.forget_touches(3000)
+    assert_equal [2], @front.touches
+  end
+
+  def test_the_first_round_of_the_vm_took_no_time
+    @front.paced(1000)
+    assert_equal ["<pace:rounds:1,slowest_ms:0,over_100_ms:0>\n"], @front.pace
+    @front.paced(1000)
+    assert_equal ["<pace:rounds:1,slowest_ms:0,over_100_ms:0>\n"], @front.pace
+  end
 end

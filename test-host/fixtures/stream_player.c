@@ -12,7 +12,7 @@ static void (*job)(void);
 
 static bool locked;
 void MULTICORE_lock(multicore_lock_t *lock) { (void)lock; if (locked) exit(9); locked = true; }
-void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; locked = false; }
+void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; if (!locked) exit(9); locked = false; }
 void stackchan_ear_port_duck(int on) { (void)on; }
 void stackchan_ear_port_cut(void) {}
 

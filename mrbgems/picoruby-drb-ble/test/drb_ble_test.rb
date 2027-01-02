@@ -50,8 +50,18 @@ class DRbBleTest < Picotest::Test
   end
 
   class SilentLink
+    attr_reader :polls
+
+    def initialize
+      @polls = 0
+    end
+
     def send_chunk(_bytes); end
-    def poll = nil
+
+    def poll
+      @polls += 1
+      nil
+    end
   end
 
   def setup
@@ -59,6 +69,20 @@ class DRbBleTest < Picotest::Test
     @link = LoopbackLink.new(@responder, 20)
     DRbBle.register("drbble://stackchan", @link)
     @remote = DRb::DRbObject.new_with_uri("drbble://stackchan")
+  end
+
+  def waits_of_a_silent_call(**timeout)
+    waits = []
+    DRbBle::Socket.define_method(:sleep_ms) { |ms| waits << ms }
+    link = SilentLink.new
+    DRbBle.register("drbble://silent", link, **timeout)
+    err = nil
+    begin
+      DRb::DRbObject.new_with_uri("drbble://silent").face("joy")
+    rescue DRb::DRbConnError => e
+      err = e
+    end
+    [waits, link.polls, err.message]
   end
 
   class ReplyReader
@@ -102,9 +126,11 @@ class DRbBleTest < Picotest::Test
     assert_true @link.sent.length >= 3
     i = 0
     while i < @link.sent.length
-      assert_true @link.sent[i].bytesize <= DRbBle::CHUNK
+      assert_true @link.sent[i].bytesize <= 180
       i += 1
     end
+    assert_equal 180, @link.sent[0].bytesize
+    assert_equal request_bytes(:echo, ["x" * 400]), @link.sent.join
   end
 
   def test_large_payload_survives_both_directions
@@ -145,13 +171,13 @@ class DRbBleTest < Picotest::Test
   end
 
   def test_exception_in_front_becomes_remote_error
-    err = nil
+    said = nil
     begin
       @remote.boom
     rescue => e
-      err = e
+      said = e.message
     end
-    assert_equal "ArgumentError: bad", err.message
+    assert_equal "ArgumentError: bad", said
   end
 
   def test_reset_drops_partial_request
@@ -162,14 +188,13 @@ class DRbBleTest < Picotest::Test
   end
 
   def test_silent_peer_times_out
-    DRbBle.register("drbble://silent", SilentLink.new, timeout_ms: 40)
-    err = nil
-    begin
-      DRb::DRbObject.new_with_uri("drbble://silent").face("joy")
-    rescue DRb::DRbConnError => e
-      err = e
-    end
-    assert_equal "drbble: no reply in 40 ms", err.message
+    assert_equal [[20, 20], 3, "drbble: no reply in 40 ms"], waits_of_a_silent_call(timeout_ms: 40)
+    assert_equal [[20, 20, 20], 4, "drbble: no reply in 41 ms"], waits_of_a_silent_call(timeout_ms: 41)
+  end
+
+  def test_a_link_registered_without_a_limit_waits_3_s
+    waits, polls, message = waits_of_a_silent_call
+    assert_equal [3_000, 151, "drbble: no reply in 3000 ms"], [waits.sum, polls, message]
   end
 
   def test_unregistered_uri_is_bad_uri
@@ -185,6 +210,41 @@ class DRbBleTest < Picotest::Test
   def test_garbage_is_dropped_and_the_next_request_still_answers
     assert_equal "", @responder.feed("\x00\x00\x00\x03xyz")
     assert_equal [true, "face:ok"], decode_reply(@responder.feed(request_bytes(:face, ["ok"])))
+  end
+
+  def packed(*fields)
+    fields.map { |field| (data = Marshal.dump(field)) && [data.bytesize].pack("N") + data }.join
+  end
+
+  def assert_dropped(bytes)
+    assert_equal "", @responder.feed(bytes)
+    assert_equal [true, "face:ok"], decode_reply(@responder.feed(request_bytes(:face, ["ok"])))
+  end
+
+  def test_an_empty_message_is_dropped_at_once
+    assert_dropped("\x00\x00\x00\x00")
+  end
+
+  def test_a_request_whose_name_or_count_is_something_else_is_dropped
+    assert_dropped(packed(nil, 5))
+    assert_dropped(packed(nil, "face", "1"))
+    assert_dropped(packed(nil, "face", -1))
+  end
+
+  def request_of(size)
+    request = request_bytes(:echo, ["x" * 3000])
+    request = request_bytes(:echo, ["x" * (3000 + size - request.bytesize)])
+    assert_equal size, request.bytesize
+    request
+  end
+
+  def test_a_request_may_be_4096_bytes_short_of_its_end_and_no_more
+    2.times do
+      request = request_of(4097)
+      assert_equal "", @responder.feed(request.byteslice(0, 4096))
+      assert_equal 3000 + 4097 - request_bytes(:echo, ["x" * 3000]).bytesize, decode_reply(@responder.feed(request.byteslice(4096, 1)))[1].bytesize
+      assert_dropped(request_of(4098).byteslice(0, 4097))
+    end
   end
 
   def test_a_request_that_never_completes_is_dropped_past_the_limit

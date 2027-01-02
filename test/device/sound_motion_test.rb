@@ -92,4 +92,20 @@ class SoundMotionTest < Picotest::Test
     assert_true call[1] >= face::MOUTH_BAND_Y
     assert_true call[1] + call[3] <= face::MOUTH_BAND_Y + face::MOUTH_BAND_H
   end
+
+  def test_the_colours_follow_each_other_every_600_ms
+    @sound.sounding = true
+    @sound.sound_level = 100
+    [0, 599, 600, 1200, 1800, 2400, 3000, 3600].each { |now| @motion.tick(now) }
+    assert_equal [[60, 0, 0], [60, 60, 0], [0, 60, 0], [0, 60, 60], [0, 0, 60], [60, 0, 60], [60, 0, 0]], lights
+  end
+
+  def test_the_loudness_has_five_steps
+    @sound.sounding = true
+    [9, 10, 29, 30, 50, 70, 90].each do |level|
+      @sound.sound_level = level
+      @motion.tick(0)
+    end
+    assert_equal [0, 12, 24, 36, 48, 60], lights.map(&:first)
+  end
 end
