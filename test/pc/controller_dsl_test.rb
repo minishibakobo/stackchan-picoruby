@@ -350,6 +350,15 @@ class ControllerDslTest < Picotest::Test
     end
   end
 
+  def wait_for_the_clip_to_begin
+    passes = 0
+    until @radio.order.include?(:begin) || passes == 1000
+      Task.pass
+      passes += 1
+    end
+    assert_false @radio.order.include?(:play)
+  end
+
   def test_a_clip_from_later_answers_after_the_clip_has_played
     @app.later("1 clip 7f 1")
     wait_audio
@@ -370,8 +379,9 @@ class ControllerDslTest < Picotest::Test
     @app.__send__(:connect, "")
     session = @daemon.session
     @app.later("1 clip 7f 3")
+    wait_for_the_clip_to_begin
     Task.new { session.face(:joy) }
-    settle
+    wait_audio
     order = @radio.order
     assert_true order.index(:begin) < order.index(:command)
     assert_true order.index(:command) < order.index(:play)
@@ -381,6 +391,7 @@ class ControllerDslTest < Picotest::Test
     @app = wire(app, radio: OrderRadio.new)
     @app.__send__(:connect, "")
     @app.later("1 clip 7f 2")
+    wait_for_the_clip_to_begin
     @app.later("2 clip 01 2")
     wait_audio
     order = @radio.order.select { |o| o == :begin || o == :play }

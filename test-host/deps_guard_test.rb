@@ -86,7 +86,7 @@ class DepsGuardTest < Test::Unit::TestCase
     root = File.join(DIR, name)
     FileUtils.mkdir_p(File.join(root, "tools"))
     FileUtils.cp(GUARD, File.join(root, "tools"))
-    new_repo(File.join(root, "vendor", "R2P2-ESP32"))
+    new_repo(File.join(root, "vendor", "picoruby"))
     root
   end
 
@@ -101,7 +101,7 @@ class DepsGuardTest < Test::Unit::TestCase
 
   def test_a_pin_reachable_from_github_passes
     root = new_tree("clean")
-    sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
+    sub = add_submodule(File.join(root, "vendor", "picoruby"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
     publish(sub)
 
     out, code = run_guard(root, "--pins-only")
@@ -111,7 +111,7 @@ class DepsGuardTest < Test::Unit::TestCase
 
   def test_a_remote_on_this_disk_is_not_evidence_of_publication
     root = new_tree("localonly")
-    sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
+    sub = add_submodule(File.join(root, "vendor", "picoruby"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
     publish_to_a_local_path_only(sub)
 
     out, code = run_guard(root, "--pins-only")
@@ -124,7 +124,7 @@ class DepsGuardTest < Test::Unit::TestCase
     source = new_repo(File.join(DIR, "src", "picoruby"))
     published = git(source, "rev-parse", "HEAD").strip
     commit(source, "two")
-    sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), source, "picoruby")
+    sub = add_submodule(File.join(root, "vendor", "picoruby"), source, "picoruby")
     publish(sub, published)
 
     out, code = run_guard(root, "--pins-only")
@@ -139,7 +139,7 @@ class DepsGuardTest < Test::Unit::TestCase
     publish_to_a_local_path_only(inner)
 
     root = new_tree("nested")
-    sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), outer_source, "picoruby")
+    sub = add_submodule(File.join(root, "vendor", "picoruby"), outer_source, "picoruby")
     publish(sub)
     publish(File.join(sub, "mrbgems/picoruby-mruby/lib/mruby"), git(inner, "rev-parse", "HEAD").strip)
     git(File.join(sub, "mrbgems/picoruby-mruby/lib/mruby"), "remote", "set-url", "origin",
@@ -153,7 +153,7 @@ class DepsGuardTest < Test::Unit::TestCase
 
   def test_a_pin_whose_submodule_is_not_checked_out_fails_rather_than_being_skipped
     root = new_tree("uninit")
-    sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
+    sub = add_submodule(File.join(root, "vendor", "picoruby"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
     publish(sub)
     FileUtils.rm_rf(sub)
     FileUtils.mkdir_p(sub)
@@ -165,7 +165,7 @@ class DepsGuardTest < Test::Unit::TestCase
 
   def test_a_submodule_sitting_off_its_pin_fails
     root = new_tree("offpin")
-    sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
+    sub = add_submodule(File.join(root, "vendor", "picoruby"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
     publish(sub)
     pinned = git(sub, "rev-parse", "HEAD").strip
     moved = commit(sub, "somewhere else")
@@ -184,8 +184,7 @@ class DepsGuardTest < Test::Unit::TestCase
   end
 
   def stage_gem_clone(root, source, at)
-    clone = File.join(root, "vendor", "R2P2-ESP32", "components", "picoruby-esp32",
-                      "picoruby", "build", "repos", "esp32-picoruby", File.basename(source))
+    clone = File.join(root, "vendor", "picoruby", "build", "repos", "esp32-picoruby", File.basename(source))
     FileUtils.mkdir_p(File.dirname(clone))
     Open3.capture3(OFFLINE, "git", "clone", "-q", source, clone)
     git(clone, "checkout", "-q", at)
@@ -263,7 +262,7 @@ class DepsGuardTest < Test::Unit::TestCase
     git(root, "add", "build_config")
     git(root, "commit", "-q", "-m", "build_config")
     publish(root)
-    firmware = File.join(root, "vendor", "R2P2-ESP32")
+    firmware = File.join(root, "vendor", "picoruby")
     config = File.join(firmware, "components", "picoruby-esp32", "build_config")
     FileUtils.mkdir_p(config)
     File.write(File.join(config, "xtensa-esp-picoruby.rb"), "# no gems\n")
@@ -292,10 +291,10 @@ class DepsGuardTest < Test::Unit::TestCase
     git(sub, "add", "-A")
     git(sub, "commit", "-q", "-m", "carry the patch")
     publish(sub)
-    publish(File.join(root, "vendor", "R2P2-ESP32"), nil)
-    git(File.join(root, "vendor", "R2P2-ESP32"), "add", "-A")
-    git(File.join(root, "vendor", "R2P2-ESP32"), "commit", "-q", "-m", "move the pin")
-    publish(File.join(root, "vendor", "R2P2-ESP32"))
+    publish(File.join(root, "vendor", "picoruby"), nil)
+    git(File.join(root, "vendor", "picoruby"), "add", "-A")
+    git(File.join(root, "vendor", "picoruby"), "commit", "-q", "-m", "move the pin")
+    publish(File.join(root, "vendor", "picoruby"))
     File.write(File.join(sub, "file.txt"), "one\ntwo\n")
 
     out, code = run_guard(root)
@@ -316,7 +315,7 @@ class DepsGuardTest < Test::Unit::TestCase
   def test_from_a_worktree_it_checks_the_trees_the_main_checkout_holds
     root = new_tree("worktree-host")
     new_repo(root)
-    sub = add_submodule(File.join(root, "vendor", "R2P2-ESP32"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
+    sub = add_submodule(File.join(root, "vendor", "picoruby"), new_repo(File.join(DIR, "src", "picoruby")), "picoruby")
     publish_to_a_local_path_only(sub)
 
     tree = File.join(DIR, "worktrees", "branch")
@@ -324,7 +323,7 @@ class DepsGuardTest < Test::Unit::TestCase
     FileUtils.mkdir_p(File.join(tree, "tools"))
     FileUtils.cp(GUARD, File.join(tree, "tools"))
 
-    assert_false Dir.exist?(File.join(tree, "vendor", "R2P2-ESP32"))
+    assert_false Dir.exist?(File.join(tree, "vendor", "picoruby"))
     out, code = run_guard(tree, "--pins-only")
     assert_equal 2, code, out
     assert_match(/no GitHub remote/, out)

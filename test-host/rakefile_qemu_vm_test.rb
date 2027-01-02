@@ -5,29 +5,12 @@ class RakefileQemuVmTest < Test::Unit::TestCase
   ROOT = File.expand_path('..', __dir__)
   DEVICE = File.join(ROOT, 'tools', 'device.rb')
 
-  def test_qemu_build_passes_the_picorb_vm_constant_not_a_literal
+  def test_every_build_names_the_vm_and_the_components_in_one_place
     device = File.read(DEVICE)
-    assert_match(/idf\.py -B build-qemu \S+ -DPICORB_VM=#\{PICORB_VM\} build\}/, device)
-  end
-
-  def test_real_build_target_is_derived_from_the_same_r2p2_vm_task_constant
-    device = File.read(DEVICE)
-    assert_match(/r2p2_build_cmd\("native:#\{R2P2_VM_TASK\}:build"\)/, device)
-  end
-
-  def test_picorb_vm_matches_what_r2p2_esp32_s_own_rakefile_maps_for_that_task
-    device = File.read(DEVICE)
-    task = device[/^R2P2_VM_TASK\s*=\s*'([^']+)'/, 1]
-    assert task, 'expected R2P2_VM_TASK = \'...\' in tools/device.rb'
-    vm_table = device[/^R2P2_VM_BY_TASK\s*=\s*(\{[^}]*\})/, 1]
-    assert vm_table, 'expected R2P2_VM_BY_TASK = { ... } in tools/device.rb'
-    vm = eval(vm_table)[task]
-    assert vm, "R2P2_VM_BY_TASK has no entry for R2P2_VM_TASK=#{task}"
-
-    vendor_rakefile = File.read(File.join(ROOT, 'vendor', 'R2P2-ESP32', 'Rakefile'))
-    assert_match(/#{Regexp.escape(task)}:\s*:#{Regexp.escape(vm)}\b/, vendor_rakefile,
-                 "vendor/R2P2-ESP32/Rakefile no longer maps #{task.inspect} to #{vm.inspect} — " \
-                 "the QEMU build's -DPICORB_VM would then disagree with the real build")
+    assert_match(/-DPICORB_VM=#\{PICORB_VM\}/, device[/^def idf\(.*?^end\n/m])
+    assert_equal 1, device.scan('-DPICORB_VM=').size
+    assert_equal 1, device.scan('-DCOMPONENT_DIRS=').size
+    assert_equal 2, device.scan(/#\{idf\("-B build-qemu /).size
   end
 
   def test_every_task_that_flashes_firmware_passes_the_qemu_gate_first
@@ -71,16 +54,14 @@ class RakefileQemuVmTest < Test::Unit::TestCase
 
   def test_qemu_build_keeps_its_sdkconfig_in_build_qemu_not_the_project
     device = File.read(DEVICE)
-    idf_lines = device.lines.grep(/idf\.py -B build-qemu/)
+    idf_lines = device.lines.grep(/-B build-qemu/)
     assert_equal 2, idf_lines.size
     idf_lines.each { |l| assert_includes l, '-DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig' }
     refute_match(/\bSDKCONFIG=build-qemu/, device)
   end
 
-  def test_the_camera_component_and_its_settings_reach_every_firmware_build
-    device = File.read(DEVICE)
-    assert_match(/^BOARD_SDKCONFIGS = %w\[[^\]]*\bcamera\b/, device)
-    assert_match(/R2P2_EXTRA_COMPONENT_DIRS=/, device[/^def r2p2_build_env\n.*?^end\n/m])
+  def test_the_camera_settings_reach_every_firmware_build
+    assert_match(/^BOARD_SDKCONFIGS = %w\[[^\]]*\bcamera\b/, File.read(DEVICE))
   end
 
   def test_no_other_task_file_flashes_firmware

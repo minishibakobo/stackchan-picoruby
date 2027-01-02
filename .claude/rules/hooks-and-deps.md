@@ -33,11 +33,11 @@ paths:
 
 ## `tools/hooks/cloud_prepare.sh`
 
-- cloud環境「stackchan-picoruby」のsetup scriptは、道具（Ruby、ESP-IDF、QEMU、ccache、Lean）、`vendor/R2P2-ESP32`、host用mruby、picorakeまでを約5分で用意し、そのsnapshotを次のsessionが使う（記録は`/var/log/stackchan-setup.log`）。Leanは`~/.elan/bin`に`lean`と`lake`だけを置く。同梱の`clang`をPATHに入れると、firmwareのbuildが`stdbool.h`を見つけられず落ちる。`theorems/lean-toolchain`の版を上げたら、setup scriptの`LEAN_SHA`も替える。入りきらないfirmwareのbuildと起動検査を、このhookがsession開始時に裏で行う（記録は`/tmp/stackchan-picoruby-debug/prepare.log`）。
-- 裏のbuildは`build/prepare.lock`を握る。`bin/picorake`は、その間、同じtreeに触る命令だけを待たせる。待たないのは`-T`、`-n`と、`rigor:`、`theorems:`、`face:`、`vendor:`の各task、`r2p2:boards`（`bin/picorake`の`builds_nothing`）で、名前の無い命令は待つ。hookの作る物を読み書きしない命令を足した時だけ、ここへ足す。
+- cloud環境「stackchan-picoruby」のsetup scriptは、道具（Ruby、ESP-IDF、QEMU、ccache、Lean）、`vendor/R2P2-ESP32`（forkのbranch）、その中のpicorubyのhost用mruby、picorakeまでを約5分で用意し、そのsnapshotを次のsessionが使う（記録は`/var/log/stackchan-setup.log`）。Leanは`~/.elan/bin`に`lean`と`lake`だけを置く。同梱の`clang`をPATHに入れると、firmwareのbuildが`stdbool.h`を見つけられず落ちる。`theorems/lean-toolchain`の版を上げたら、setup scriptの`LEAN_SHA`も替える。入りきらないfirmwareのbuildと起動検査を、このhookがsession開始時に裏で行う（記録は`/tmp/stackchan-picoruby-debug/prepare.log`）。
+- 裏のbuildは`build/prepare.lock`を握る。`bin/picorake`は、その間、同じtreeに触る命令だけを待たせる。待たないのは`-T`、`-n`と、`rigor:`、`theorems:`、`face:`、`vendor:`の各task、`picoruby:latest`、`r2p2:boards`（`bin/picorake`の`builds_nothing`）で、名前の無い命令は待つ。hookの作る物を読み書きしない命令を足した時だけ、ここへ足す。
 - buildする命令は`build/prepare.lock`を共有で握ったまま走るので、その間に始まったhookは何もせず終わる。`bin/picorake`を通さずにbuildを始めない。
 - treeの取得と更新、picorake自身のbuildは`build/picorake.lock`で1つずつ行う。`bin/picorake`は、picorakeが出来ていてstampがtreeと合えば、このlockを取らずに起動する。合わない時だけRubyの`File#flock`で取り、取った後にもう一度確かめる。MacにもLinuxにも効く。
-- hookがtreeを進めている間は、待たない命令も順番を待つ。`rigor:`の各taskが、picorubyのtreeの`sig`を読むため。hookは`flock`コマンドのある機械でだけ動くので、`bin/picorake`もそこでだけ、起動の前に`build/picorake.lock`が空いているかを見る。
 - `build/prepare.lock`の共有の持ち方は、`bin/picorake`どうしを止めない。足りない物を作るtask（`rigor:setup`、`picotest:`、`aot:`、`qemu:`、`r2p2:`のうちbuildする物。`tools/device.rb`の`MAKES`）は、`tools/one_at_a_time.rb`で`build/making.lock`を取り、取った後に足りないかを確かめて、1つずつ作る。testを流す所では取らないので、2つの`bin/picorake test`は並んで走る。作るtaskを足したら、ここを通す。`mutation:build`と、Macだけで動く`pc:vm_build`、`ios:`、`watchos:`は通していない。
-- treeは`vendor/R2P2-ESP32.part`に取り、submoduleまで揃ってから`vendor/R2P2-ESP32`に移す。途中で落ちたら、次の起動が取り直す。
-- snapshotのtreeは古くなり得るので、手つかずの`vendor/R2P2-ESP32`だけを`Rakefile`の指すbranchの先頭へ進め、古いpicorubyから作ったhost用mrubyを捨てる。
+- R2P2-ESP32とpicorubyの版は`check/lock.yml`だけで決まる。`tools/pinned_tree.sh`が`vendor/R2P2-ESP32`と`vendor/picoruby`をそのcommitに合わせ、終わった印を`.git/stackchan-pin`に残す。`bin/picorake`は起動のたびに印とHEADを見て、違えば取り直すか進める。進めた時は、古いpicorubyから作った`bin`と`build`（`build/repos`以外）を捨てる。未commitの変更か、どのbranchにも無いcommitがあるtreeは動かさず、止まる。hookもこれに任せる。
+- 別のpicorubyで試す時は`PICORUBY_ROOT=`で渡す。そのtreeには触らない。
+- treeは`vendor/<名前>.part`に取り、submoduleまで揃ってから移す。途中で落ちたら、次の起動が取り直す。

@@ -3,7 +3,7 @@ set -eu
 [ -n "${LC_ALL:-}${LC_CTYPE:-}${LANG:-}" ] || export LC_ALL=C.UTF-8
 root=$(cd "$(dirname "$0")/.." && pwd)
 r2p2="$root/vendor/R2P2-ESP32"
-picoruby="$r2p2/components/picoruby-esp32/picoruby"
+picoruby=${PICORUBY_ROOT:-"$root/vendor/picoruby"}
 config="$root/build_config/picorake.rb"
 build="$root/build/picorake"
 bin="$build/picorake/bin/picorake"
@@ -17,7 +17,7 @@ builds_nothing() {
   [ $# -gt 0 ] || return 1
   for arg; do
     case "$arg" in
-      rigor:*|theorems:*|face:*|vendor:*|r2p2:boards|[A-Z]*=*) ;;
+      rigor:*|theorems:*|face:*|vendor:*|picoruby:latest|r2p2:boards|[A-Z]*=*) ;;
       *) return 1 ;;
     esac
   done
@@ -33,33 +33,22 @@ if [ -n "$flock" ] && [ -z "${STACKCHAN_PREPARING:-}" ] && ! builds_nothing "$@"
   fi
 fi
 
-default_of() {
-  sed -n "s/^$1 *= *ENV\\[[^]]*\\] *|| *\"\\([^\"]*\\)\".*/\\1/p" "$root/Rakefile"
+trees() {
+  "$root/tools/pinned_tree.sh" "$@" R2P2-ESP32 "$r2p2" >&2 || return 1
+  [ -n "${PICORUBY_ROOT:-}" ] || "$root/tools/pinned_tree.sh" "$@" picoruby "$picoruby" >&2
 }
 
 ready() {
-  [ -d "$r2p2" ] && want="$(git hash-object "$config") $(git -C "$picoruby" rev-parse HEAD)" &&
+  trees --check && want="$(git hash-object "$config") $(git -C "$picoruby" rev-parse HEAD)" &&
     [ -x "$bin" ] && [ "$(cat "$build/stamp" 2>/dev/null)" = "$want" ]
 }
 
-hook_moves_the_tree() {
-  [ -n "$flock" ] && ! flock -sn "$root/build/picorake.lock" true
-}
-
-if hook_moves_the_tree || ! ready; then
+if ! ready; then
   mkdir -p "$root/build"
   exec 9> "$root/build/picorake.lock"
   (cd "$root" && ruby --disable=gems,rubyopt -e 'File.for_fd(9, autoclose: false).flock(File::LOCK_EX)')
 
-  if [ ! -d "$r2p2" ]; then
-    repo=${R2P2_ESP32_REPO:-$(default_of R2P2_ESP32_REPO)}
-    ref=${R2P2_ESP32_REF:-$(default_of R2P2_ESP32_REF)}
-    rm -rf "$r2p2.part"
-    git clone --filter=blob:none --branch "$ref" "$repo" "$r2p2.part" >&2
-    git -C "$r2p2.part" submodule update --init --recursive --filter=blob:none --jobs 8 >&2
-    mv "$r2p2.part" "$r2p2"
-  fi
-
+  trees
   if ! ready; then
     rm -f "$build/stamp"
     rm -rf "$build"

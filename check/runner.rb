@@ -68,7 +68,7 @@ module DeviceCheck
 
     def firmware = @lock.fetch("firmware")
     def r2p2    = File.join(@root, "vendor", "R2P2-ESP32")
-    def picoruby = File.join(r2p2, "components", "picoruby-esp32", "picoruby")
+    def picoruby = File.join(@root, "vendor", "picoruby")
     def repos_dir = File.join(picoruby, "build", "repos", "esp32-picoruby")
     def boot_log = File.join(@root, "build", "check", "boot.log")
     def darwin_dir = File.join(@root, "vendor", "R2P2-darwin")
@@ -421,16 +421,15 @@ module DeviceCheck
     def pin_darwin
       lock = @lock.fetch("darwin")
       checkout(darwin_dir, lock.fetch("R2P2-darwin"))
-      checkout(darwin_picoruby, lock.fetch("picoruby"))
-      git!(darwin_picoruby, "submodule", "update", "--init", "--recursive")
+      pinned_tree("picoruby", darwin_picoruby, File.join(darwin_dir, "build"))
       lock.fetch("repos", {}).each { |name, want| pin_cache(name, want, darwin_repos_dir) }
-      "R2P2-darwin #{lock['R2P2-darwin'][0, 7]}, picoruby #{lock['picoruby'][0, 7]}"
+      "R2P2-darwin #{lock['R2P2-darwin'][0, 7]}"
     end
 
     def darwin_pins_hold!
       lock = @lock.fetch("darwin")
       head_is!(darwin_dir, lock.fetch("R2P2-darwin"))
-      head_is!(darwin_picoruby, lock.fetch("picoruby"))
+      head_is!(darwin_picoruby, @lock.fetch("picoruby"))
       lock.fetch("repos", {}).each { |name, want| head_is!(File.join(darwin_repos_dir, name), want) }
     end
 
@@ -513,12 +512,12 @@ module DeviceCheck
       raise Stop, "#{@root} has no HEAD" unless root
       @report["root"] = root
       clean!(@root)
-      checkout(r2p2, firmware.fetch("R2P2-ESP32"))
-      git!(r2p2, "submodule", "update", "--init", "--recursive")
+      pinned_tree("R2P2-ESP32", r2p2)
+      pinned_tree("picoruby", picoruby)
       firmware.fetch("repos").each { |name, want| pin_cache(name, want) }
       darwin = pin_darwin
       "stackchan-picoruby #{root[0, 7]}, R2P2-ESP32 #{firmware['R2P2-ESP32'][0, 7]}, " \
-        "#{firmware['repos'].size} cached gems, #{darwin}"
+        "picoruby #{@lock.fetch('picoruby')[0, 7]}, #{firmware['repos'].size} cached gems, #{darwin}"
     end
 
     def pin_cache(name, want, under = repos_dir)
@@ -542,7 +541,7 @@ module DeviceCheck
       end
       head_is!(r2p2, firmware.fetch("R2P2-ESP32"))
       clean!(r2p2)
-      head_is!(picoruby, firmware.fetch("picoruby"))
+      head_is!(picoruby, @lock.fetch("picoruby"))
       firmware.fetch("repos").each { |name, want| head_is!(File.join(repos_dir, name), want) }
       firmware.fetch("aot", {}).each { |name, want| head_is!(File.join(@root, "build", "aot", name), want) } if aot
       components_are_locked! if components
@@ -555,6 +554,11 @@ module DeviceCheck
         have = taken.dig("dependencies", name).to_h.slice("version", "component_hash")
         raise Stop, "the build took #{name} #{have.inspect}, lock says #{want.inspect}" unless have == want
       end
+    end
+
+    def pinned_tree(name, dir, *stale)
+      ok, out, = @ops.pinned_tree(@root, name, dir, *stale)
+      raise Stop, "#{name}: #{out}" unless ok
     end
 
     def checkout(dir, sha)

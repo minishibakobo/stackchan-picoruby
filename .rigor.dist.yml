@@ -33,15 +33,15 @@ signature_paths:
   - mrbgems/picoruby-stackchan-feeling/sig
   - mrbgems/picoruby-stackchan_logic/sig
 
-  - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-ble/sig
-  - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-gpio/sig
-  - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-i2c/sig
+  - vendor/picoruby/mrbgems/picoruby-ble/sig
+  - vendor/picoruby/mrbgems/picoruby-gpio/sig
+  - vendor/picoruby/mrbgems/picoruby-i2c/sig
   # picoruby's per-gem sig files are not self-contained: uart.rbs does
   # `include IRQ`, which picoruby-irq declares.
-  - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-irq/sig
-  - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-spi/sig
-  - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-uart/sig
-  - vendor/R2P2-ESP32/components/picoruby-esp32/picoruby/mrbgems/picoruby-machine/sig
+  - vendor/picoruby/mrbgems/picoruby-irq/sig
+  - vendor/picoruby/mrbgems/picoruby-spi/sig
+  - vendor/picoruby/mrbgems/picoruby-uart/sig
+  - vendor/picoruby/mrbgems/picoruby-machine/sig
 
 cache:
   path: .rigor/cache

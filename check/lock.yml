@@ -5,9 +5,13 @@
 # re-sends only the app, and `check:auto` writes no flash. Every sha is checked
 # out before it is used and checked again after the build; a mismatch stops the
 # run. What a changed line has to be checked for is in check/definition.yml.
+
+# The one PicoRuby of the robot, the Mac, the iPhone and the Watch: a commit of picoruby/picoruby's
+# master. `bin/picorake picoruby:latest` writes the newest one here.
+picoruby: 20172dca8d5edc2f95e35effa313200d29900150
+
 firmware:
-  R2P2-ESP32: 9426091f199be159ff3a00c039b4af31a95d2a63           # stackchan-picoruby
-  picoruby: bfec6a5d31270affe686abc2bfb436bec7cad793             # stackchan-picoruby
+  R2P2-ESP32: bdb575aeeb61292dfe5a0b007968599a63700b90           # picoruby/R2P2-ESP32 master
   repos:                                                         # build/repos/esp32-picoruby/<name>
     picoruby-ili9342: 265131509dfd268b11b69c916bd6eb3078dbf6b4    # main
     picoruby-py32-io-expander: f0c22bc9e4f7fa175b27bc990e054fefb775abd7   # main
@@ -35,7 +39,6 @@ firmware:
 # builds apps/ios and apps/watchos for the device from this checkout with it.
 darwin:
   R2P2-darwin: ebf976e844dee7bac3135e20e0c1678b3937bb3b             # main
-  picoruby: bfec6a5d31270affe686abc2bfb436bec7cad793                # stackchan-picoruby, vendor/R2P2-darwin/vendor/picoruby
   repos:                                                            # vendor/<name>, for the iPhone app
     picoruby-foundation-model: ea415100f84dfc926b13b054bcbf4b827c93fd7d   # main
     picoruby-vision: 44d478d94d0005bdce71a34835bebd67a93ee0dd             # main

@@ -38,7 +38,7 @@ bin/picorake r2p2:qemu_check                 # 実機に触れずQEMUでboot・g
 | firmware setup / build-flash / full-rebuild / qemu-check | `/stackchan-device-firmware` | 手動のみ |
 | 検査票に沿った、机上から受け入れ検査までの全部 | `/stackchan-check` | 手動のみ |
 | 版を打つ前の同期の検査（番号は人間が渡す） | `/stackchan-release` | 手動のみ |
-| `picoruby-ble` lineage切替・firmware `picoruby`のupstream rebase | `/stackchan-picoruby-ble-upgrade` | 手動のみ |
+| 本家R2P2-ESP32・picorubyのcommitの切替 | `/stackchan-picoruby-ble-upgrade` | 手動のみ |
 
 ## ドキュメント・知識の配置
 

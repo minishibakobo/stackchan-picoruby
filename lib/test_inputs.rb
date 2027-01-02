@@ -18,7 +18,7 @@ class TestInputs
   LOGIC = %w[test-host/logic_library.rb lib/aot_kernels.rb tools/aot/setup.sh tools/one_at_a_time.rb aot/*.pin mrbgems/picoruby-stackchan_logic/**/*].freeze
   KERNELS = "mrbgems/picoruby-stackchan_logic/kernel/*.rb"
   DEVICE_GEMS = "mrbgems/picoruby-{stackchan-led,si12t,ft6336,es7210,aw88298,drb-ble,stackchan-robot}/mrblib/**/*.rb"
-  DEVICE_TOOLS = %w[tools/device.rb tools/one_at_a_time.rb VERSION lib/{qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
+  DEVICE_TOOLS = %w[tools/device.rb tools/one_at_a_time.rb VERSION lib/{idf_components,qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
   ROBOT_APP = "apps/robot/app.rb"
   SOUND = "mrbgems/picoruby-stackchan-sound/**/*"
   CONTROLLER = "mrbgems/picoruby-stackchan-controller/mrblib/**/*.rb"
@@ -36,7 +36,8 @@ class TestInputs
     "host barge_test.rb" => %w[mrbgems/picoruby-stackchan_logic/kernel/*.rb],
     "host board_settings_test.rb" => %w[build_config/partitions.csv build_config/cores3.sdkconfig mrbgems/picoruby-stackchan-board/**/*],
     "host camera_test.rb" => [*LOGIC, "test-host/fixtures/camera_player.c", "mrbgems/picoruby-stackchan-camera/**/*"],
-    "host cloud_prepare_test.rb" => [],
+    "host cloud_prepare_test.rb" => %w[tools/pinned_tree.sh],
+    "host pinned_tree_test.rb" => %w[tools/pinned_tree.sh tools/picoruby_latest.sh],
     "host daemon_exit_test.rb" => MAC,
     "host deps_guard_test.rb" => %w[tools/check_deps_pushed.sh tools/hooks/pre_push_guard.sh],
     "host device_guard_test.rb" => %w[tools/hooks/device_guard.sh test-host/needs_plutil.rb],
@@ -47,6 +48,7 @@ class TestInputs
     "host esp_port_test.rb" => %w[lib/esp_port.rb],
     "host feeling_test.rb" => %w[test-host/fixtures/feeling_* mrbgems/picoruby-stackchan-feeling/**/*],
     "host flash_identity_test.rb" => %w[lib/flash_identity.rb test-host/fixtures/cores3_*],
+    "host idf_components_test.rb" => %w[lib/idf_components.rb mrbgems/picoruby-stackchan-*/idf/**/*],
     "host kernel_adpcm_test.rb" => [KERNELS, CONTROLLER],
     "host kernel_barge_test.rb" => [KERNELS],
     "host kernel_camera_test.rb" => [KERNELS, "test-host/desk.rb"],
@@ -60,7 +62,7 @@ class TestInputs
     "host picoruby_build_test.rb" => %w[tools/picoruby_build.sh],
     "host pinned_file_test.rb" => [SOUND],
     "host qemu_gate_test.rb" => ["lib/qemu_gate.rb", "build_config/qemu_console.sdkconfig", ROBOT_APP, "mrbgems/**/mrbgem.rake", DEVICE_GEMS],
-    "host r2p2_ref_test.rb" => %w[check/lock.yml],
+    "host r2p2_ref_test.rb" => %w[check/lock.yml tools/device.rb tools/pinned_tree.sh tools/picoruby_latest.sh tools/hooks/cloud_prepare.sh .github/workflows/deps.yml],
     "host rakefile_qemu_vm_test.rb" => ["tools/*.rb", "check/{sheet.rb,definition.yml}", *DEVICE_TOOLS, DEVICE_GEMS],
     "host robot_mcp_test.rb" => ["lib/robot_mcp.rb", "lib/version.rb", "VERSION", "tools/pc.rb", *MAC],
     "host version_test.rb" => %w[VERSION lib/version.rb pc/stackchan-pico/StackchanPico-Info.plist apps/{ios,watchos}/project.yml],

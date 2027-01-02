@@ -12,12 +12,16 @@ class DRbBleTest < Picotest::Test
       s
     end
 
+    def measure(text, bytes)
+      [text, bytes.bytesize, bytes.getbyte(200), 300]
+    end
+
     def boom
       raise ArgumentError, "bad"
     end
   end
 
-  ALLOW = [:servo, :face, :echo, :boom]
+  ALLOW = [:servo, :face, :echo, :measure, :boom]
 
   class LoopbackLink
     attr_reader :sent
@@ -132,6 +136,11 @@ class DRbBleTest < Picotest::Test
   def test_large_payload_survives_both_directions
     s = "0123456789" * 50
     assert_equal s, @remote.echo(s)
+  end
+
+  def test_japanese_text_and_raw_bytes_arrive_as_they_were_sent
+    bytes = (0..255).to_a.pack("C*")
+    assert_equal ["ぼくスタックチャン", 256, 200, 300], @remote.measure("ぼくスタックチャン", bytes)
   end
 
   def test_responder_waits_for_the_whole_request_and_keeps_no_leftover

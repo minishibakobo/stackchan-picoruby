@@ -5,18 +5,25 @@ require 'tmpdir'
 
 module PicorakeEntry
   ROOT = File.expand_path('..', __dir__)
-  TREE = 'vendor/R2P2-ESP32/components/picoruby-esp32/picoruby'
+  TREE = 'vendor/picoruby'
+  R2P2 = 'vendor/R2P2-ESP32'
 
   def setup
     @root = Dir.mktmpdir
-    %W[bin build_config build/picorake/picorake/bin #{TREE}].each { |dir| FileUtils.mkdir_p(File.join(@root, dir)) }
+    %w[bin tools check build_config build/picorake/picorake/bin].each { |dir| FileUtils.mkdir_p(File.join(@root, dir)) }
     FileUtils.cp(File.join(ROOT, 'bin/picorake'), File.join(@root, 'bin'))
+    FileUtils.cp(File.join(ROOT, 'tools/pinned_tree.sh'), File.join(@root, 'tools'))
     config = File.join(@root, 'build_config/picorake.rb')
     File.write(config, '')
-    tree = File.join(@root, TREE)
-    git('init', '-q', tree)
-    git('-C', tree, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'tree')
-    File.write(File.join(@root, 'build/picorake/stamp'), "#{git('hash-object', config)} #{git('-C', tree, 'rev-parse', 'HEAD')}\n")
+    [R2P2, TREE].each do |tree|
+      tree = File.join(@root, tree)
+      FileUtils.mkdir_p(tree)
+      git('init', '-q', '-b', 'master', tree)
+      commit(tree)
+    end
+    lock
+    [R2P2, TREE].each { |tree| File.write(File.join(@root, tree, '.git/stackchan-pin'), head(tree)) }
+    File.write(File.join(@root, 'build/picorake/stamp'), "#{git('hash-object', config)} #{head(TREE)}\n")
     ran = File.join(@root, 'build/picorake/picorake/bin/picorake')
     File.write(ran, "#!/bin/sh\necho ran\n")
     File.chmod(0o755, ran)
@@ -24,6 +31,16 @@ module PicorakeEntry
 
   def teardown
     FileUtils.rm_rf(@root) if @root
+  end
+
+  def head(tree) = git('-C', File.join(@root, tree), 'rev-parse', 'HEAD')
+
+  def lock
+    File.write(File.join(@root, 'check/lock.yml'), "picoruby: #{head(TREE)}\n\nfirmware:\n  R2P2-ESP32: #{head(R2P2)}\n")
+  end
+
+  def commit(tree)
+    git('-C', tree, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'next')
   end
 
   def git(*args)
@@ -85,7 +102,6 @@ class PicorakeBuildTest < Test::Unit::TestCase
   def setup
     super
     @log = File.join(@root, 'log')
-    Dir.mkdir(File.join(@root, 'tools'))
     File.write(File.join(@root, 'tools/picoruby_build.sh'), BUILD)
     File.chmod(0o755, File.join(@root, 'tools/picoruby_build.sh'))
   end
@@ -94,8 +110,10 @@ class PicorakeBuildTest < Test::Unit::TestCase
     File.exist?(@log) ? File.read(@log).split : []
   end
 
-  def commit(tree)
-    git('-C', tree, '-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'commit.gpgsign=false', 'commit', '-q', '--allow-empty', '-m', 'next')
+  def move_the_tree
+    commit(File.join(@root, TREE))
+    lock
+    File.write(File.join(@root, TREE, '.git/stackchan-pin'), head(TREE))
   end
 
   def assert_builds_once(env = {})
@@ -109,12 +127,11 @@ class PicorakeBuildTest < Test::Unit::TestCase
   end
 
   def test_runs_at_once_after_the_tree_moved_build_once
-    commit(File.join(@root, TREE))
+    move_the_tree
     assert_builds_once
   end
 
   def test_a_run_with_nothing_to_build_takes_no_lock
-    omit 'with the flock command a run looks whether the hook of a cloud session moves the trees' if flock?
     File.open(File.join(@root, 'build/picorake.lock'), 'w') do |lock|
       lock.flock(File::LOCK_EX)
       assert_equal "ran\n", finish(start(%w[test]))
@@ -122,7 +139,7 @@ class PicorakeBuildTest < Test::Unit::TestCase
   end
 
   def test_a_build_waits_for_the_one_before_it
-    commit(File.join(@root, TREE))
+    move_the_tree
     File.open(File.join(@root, 'build/picorake.lock'), 'w') do |lock|
       lock.flock(File::LOCK_EX)
       one = start(%w[test])
@@ -143,27 +160,30 @@ class PicorakeBuildTest < Test::Unit::TestCase
     assert_equal %w[start start end], log
   end
 
-  def test_a_fetch_cut_short_starts_again
-    source = File.join(@root, 'source')
-    git('init', '-q', '-b', 'main', source)
-    FileUtils.mv(File.join(@root, TREE), File.join(@root, 'picoruby'))
-    FileUtils.rm_rf([File.join(@root, 'vendor'), File.join(@root, 'build')])
-    FileUtils.mkdir_p(File.join(@root, 'vendor'))
-    allowed = { 'GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'protocol.file.allow', 'GIT_CONFIG_VALUE_0' => 'always' }
-    assert system(allowed, 'git', '-C', source, 'submodule', '--quiet', 'add', File.join(@root, 'picoruby'), TREE.delete_prefix('vendor/R2P2-ESP32/'))
-    commit(source)
-    env = { 'R2P2_ESP32_REPO' => source, 'R2P2_ESP32_REF' => 'main' }
-    assert_equal '', finish(start(%w[test], env.merge('GIT_CONFIG_COUNT' => '1', 'GIT_CONFIG_KEY_0' => 'protocol.file.allow', 'GIT_CONFIG_VALUE_0' => 'never')))
+  def test_trees_that_are_missing_are_fetched_once_and_a_fetch_cut_short_starts_again
+    wanted = [R2P2, TREE].to_h { |tree| [tree, head(tree)] }
+    FileUtils.mkdir_p(File.join(@root, 'upstream'))
+    wanted.each_key { |tree| FileUtils.mv(File.join(@root, tree), File.join(@root, 'upstream', "#{File.basename(tree)}.git")) }
+    FileUtils.rm_rf(File.join(@root, 'build'))
+    env = { 'GIT_CONFIG_GLOBAL' => File::NULL, 'GIT_CONFIG_COUNT' => '2', 'GIT_CONFIG_KEY_0' => "url.file://#{@root}/upstream/.insteadOf", 'GIT_CONFIG_VALUE_0' => 'https://github.com/picoruby/',
+            'GIT_CONFIG_KEY_1' => 'protocol.file.allow' }
+    assert_equal '', finish(start(%w[test], env.merge('GIT_CONFIG_VALUE_1' => 'never')))
     assert_empty log
-    assert_builds_once env.merge(allowed)
-    assert_equal git('-C', File.join(@root, 'picoruby'), 'rev-parse', 'HEAD'), git('-C', File.join(@root, TREE), 'rev-parse', 'HEAD')
+    assert_builds_once env.merge('GIT_CONFIG_VALUE_1' => 'always')
+    wanted.each { |tree, sha| assert_equal sha, head(tree) }
+  end
+
+  def test_a_picoruby_named_from_outside_is_taken_as_it_is
+    other = File.join(@root, 'other')
+    FileUtils.mv(File.join(@root, TREE), other)
+    assert_equal "ran\n", finish(start(%w[test], 'PICORUBY_ROOT' => other))
   end
 end
 
 class CloudPrepareTest < Test::Unit::TestCase
   include PicorakeEntry
 
-  FREE = [%w[-T], %w[-n test], %w[rigor:check], %w[FOO=1 rigor:mcp], %w[theorems:check], %w[face:register_all_goldens], %w[vendor:setup], %w[r2p2:boards]]
+  FREE = [%w[-T], %w[-n test], %w[rigor:check], %w[FOO=1 rigor:mcp], %w[theorems:check], %w[face:register_all_goldens], %w[vendor:setup], %w[picoruby:latest], %w[r2p2:boards]]
   BUILDS = [%w[test], %w[SUITE=pc picotest:run], %w[picotest:build], %w[r2p2:qemu_check], %w[aot:esp32], %w[qemu:setup], %w[rigor:check test], %w[a_new_task], []]
 
   def setup
@@ -207,17 +227,5 @@ class CloudPrepareTest < Test::Unit::TestCase
     typist.puts
     Process.wait(pid)
     assert_equal 0, @lock.flock(File::LOCK_EX | File::LOCK_NB)
-  end
-
-  def test_every_command_waits_while_the_hook_moves_the_trees
-    FREE.each do |args|
-      File.open(File.join(@root, 'build/picorake.lock'), 'w') do |trees|
-        trees.flock(File::LOCK_EX)
-        one = start(args)
-        assert_nil IO.select([one.last], nil, nil, 0.3), args.inspect
-        trees.flock(File::LOCK_UN)
-        assert_equal "ran\n", finish(one)
-      end
-    end
   end
 end

@@ -200,17 +200,17 @@ desk:
       - .ruby-version
       - aot/{kernels/**/*,*.pin}
       - tools/aot/**/*
-      - tools/{device.rb,picoruby_build.sh}
-      - lib/{aot_kernels,external_bss,firmware_inputs,qemu_gate}.rb
+      - tools/{device.rb,picoruby_build.sh,pinned_tree.sh}
+      - lib/{aot_kernels,external_bss,firmware_inputs,idf_components,qemu_gate}.rb
       - mrbgems/picoruby-{stackchan_logic,stackchan-sound,stackchan-camera,stackchan-board,stackchan-robot,stackchan-led,drb-ble,si12t,ft6336,es7210,aw88298}/{mrbgem.rake,{aec,engine,idf,include,kernel,mrblib,ports,src}/**/*}
       - apps/robot/app.rb
-      - lock/firmware/**/*
+      - lock/{picoruby,firmware/**/*}
   "Skill stackchan-apple-simulator（Macが要る）":
     files:
       - apps/{ios,watchos}/**/*
       - mrbgems/picoruby-{stackchan-controller,drb-ble,stackchan-feeling}/{mrbgem.rake,{include,lib,model,mrblib,src}/**/*}
       - build_config/darwin-stackchan-{ios,watchos}-*.rb
-      - lock/darwin/**/*
+      - lock/{picoruby,darwin/**/*}
 
 # 機能とfileの対応。`lock/…`はcheck/lock.ymlの1つのpinを指す。1つのfileが何個の機能に入っても良い。
 # near: 同じ部品やtaskを使うので、一緒に壊れ得る機能。自動検査の項目だけを回帰として流す。
@@ -413,8 +413,8 @@ shared:
       - mrbgems/picoruby-stackchan-robot/{mrbgem.rake,mrblib/stackchan-robot.rb}
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/{builder,remote}.rb
       - build_config/{esp32-stackchan.rb,memory.sdkconfig}
-      - lib/external_bss.rb
-      - lock/firmware/{R2P2-ESP32,picoruby,app}
+      - lib/{external_bss,idf_components}.rb
+      - lock/{picoruby,firmware/R2P2-ESP32,firmware/app}
   - features: [link, servo, face, led]
     files:
       - mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/dispatcher.rb
@@ -439,7 +439,7 @@ shared:
       - mrbgems/picoruby-stackchan-controller/sig/session.rbs
   - features: [link, mac, iphone, watch_app]
     files:
-      - lock/darwin/{R2P2-darwin,picoruby}
+      - lock/{picoruby,darwin/R2P2-darwin}
   - features: [voice, stream, ear, camera]
     files:
       - aot/multicore.pin
@@ -457,7 +457,7 @@ shared:
 everything:
   - VERSION
   - .ruby-version
-  - tools/picoruby_build.sh
+  - tools/{picoruby_build,pinned_tree}.sh
 
 # robotにもappにも載らないfile。これだけが変わった時は机上検査だけで良い。
 no_robot:
@@ -478,5 +478,5 @@ no_robot:
   - build_config/qemu_console.sdkconfig
   - lib/{version,release_sync,build_paths,c_mutants,device_lock,esp_port,firmware_inputs,flash_identity,job_pool,qemu_gate,test_inputs}.rb
   - tools/{check,release,face_golden,mutation_host,one_at_a_time,rigor,tasks,test,theorems}.rb
-  - tools/{mutation.rake,mutation_box.sh,check_deps_pushed.sh}
+  - tools/{mutation.rake,mutation_box.sh,check_deps_pushed.sh,picoruby_latest.sh}
   - tools/hooks/**/*

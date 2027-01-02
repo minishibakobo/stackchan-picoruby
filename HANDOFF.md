@@ -18,22 +18,17 @@ once made what is missing only once, the mutation tests covered every gem and pi
 these, all of `bin/picorake test`, `test:inputs` and the check under QEMU pass on Linux. The robot, an iPhone and a Watch have run none of it. What the Simulator cannot show is
 the iPhone's speech recogniser, which it does not have.
 
-It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), picoruby master after 4.1.0,
+It builds on ESP-IDF v5.5.4 (the version R2P2-ESP32 pins), upstream picoruby at the commit of `check/lock.yml`,
 matz/spinel at spinel-mrbgem's `spinel.pin`, prism 2.1.0 (the one picoruby vendors) and rigor
 at a commit after 0.5.1 (`docs/rigor.md`). Everything runs on the CRuby 4.1.0 of `.ruby-version`, and the
 PicoRuby builds on its ZJIT (`tools/picoruby_build.sh`).
 
 The libraries (R2P2-darwin, spinel-mrbgem, c-mrbgem, picoruby-multicore, ili9342, py32-io-expander,
-scservo, msgpack, foundation-model, vision) are at their `main`. Two forks have one branch for
-this repo each, `stackchan-picoruby`, a straight line on upstream's master:
-
-| Fork | What the branch adds |
-|---|---|
-| bash0C7/R2P2-ESP32 | the external build config and component directories, `flash_storage` at the partition table's offset, and on top the submodule pointer to the picoruby branch |
-| bash0C7/picoruby | a BLE peripheral reports a disconnection once, `extern(name, true)` and `const_defined?` so `mrb_open` raises nothing on ESP32, the DRb accept-loop fix, the `blink_led` guard |
-
-What is about StackChan or its board is in this repo. Nothing goes to upstream without the
-owner's word.
+scservo, msgpack, foundation-model, vision) are at their `main`. R2P2-ESP32 and picoruby are
+upstream's own commits, unchanged; what they lack for the robot is in this
+repo (README, "R2P2-ESP32 and picoruby"). The robot has not run a firmware built this way, and the
+Mac, iPhone and Watch VMs have not been built from this picoruby. Nothing goes to upstream without
+the owner's word.
 
 esp-sr is the 3.0.0 release and dl_fft 0.6.0, the version that release names; a newer
 dl_fft would be the first thing to suspect in a canceller that QEMU cannot run.

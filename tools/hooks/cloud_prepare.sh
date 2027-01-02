@@ -6,8 +6,6 @@
 command -v flock >/dev/null || exit 0
 
 root=$(cd "$(dirname "$0")/../.." && pwd)
-r2p2="$root/vendor/R2P2-ESP32"
-picoruby="$r2p2/components/picoruby-esp32/picoruby"
 log=/tmp/stackchan-picoruby-debug/prepare.log
 export LC_ALL=C.UTF-8 STACKCHAN_PREPARING=1
 
@@ -16,25 +14,7 @@ exec 9> "$root/build/prepare.lock"
 flock -n 9 || exit 0
 exec >> "$log" 2>&1
 
-# The setup script's tree can be days old. An untouched one moves to the commit bin/picorake would
-# clone today, and the host VM built from the old picoruby goes.
-refresh() {
-  ref=$(sed -n 's/^R2P2_ESP32_REF *=.*|| *"\([^"]*\)".*/\1/p' "$root/Rakefile")
-  was=$(git -C "$r2p2" rev-parse HEAD) || return 0
-  [ "$was" = "$(git -C "$r2p2" rev-parse "origin/$ref")" ] || return 0
-  [ -z "$(git -C "$r2p2" status --porcelain --untracked-files=no)" ] || return 0
-  git -C "$r2p2" fetch -q --filter=blob:none origin "+refs/heads/$ref:refs/remotes/origin/$ref" || return 0
-  [ "$was" = "$(git -C "$r2p2" rev-parse "origin/$ref")" ] && return 0
-  rm -rf "$picoruby/build/host" "$picoruby/bin"
-  git -C "$r2p2" checkout -q -B "$ref" "origin/$ref" &&
-    git -C "$r2p2" submodule --quiet update --init --recursive --filter=blob:none --jobs 8
-}
-
 date -u +"[prepare] start %FT%TZ"
-{
-  flock 7
-  [ ! -d "$r2p2" ] || refresh
-} 7> "$root/build/picorake.lock"
 rc=0
 "$root/bin/picorake" r2p2:qemu_check || rc=$?
 date -u +"[prepare] end %FT%TZ rc=$rc"

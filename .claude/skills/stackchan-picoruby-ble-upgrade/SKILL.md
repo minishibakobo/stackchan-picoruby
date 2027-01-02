@@ -1,39 +1,36 @@
 ---
 name: stackchan-picoruby-ble-upgrade
-description: Upgrade or switch the picoruby-ble lineage or rebase the firmware picoruby branch onto upstream master without reintroducing mrb_open stack overflow. Manual invocation only.
+description: Move the robot and the apps to another commit of upstream picoruby or R2P2-ESP32 without changing either tree. Manual invocation only.
 disable-model-invocation: true
 effort: high
 ---
 
-# `picoruby-ble` Lineage Switch & Firmware `picoruby` Rebase
+# Moving to another upstream commit
 
-Use this procedure whenever moving `picoruby-ble` to a new lineage or rebasing the forks' `stackchan-picoruby` branches (`bash0C7/picoruby`, then `bash0C7/R2P2-ESP32`) onto upstream master. Each branch stays one straight line on upstream's master and holds only what could be sent upstream; what is about StackChan goes into this repo. The pins that work live in `check/lock.yml`.
+The firmware is upstream `picoruby/R2P2-ESP32` and `picoruby/picoruby`, each at the commit `check/lock.yml` names, both unchanged: no fork, no patch, no edit of a checkout. What upstream lacks is solved in this repo (`README.md`, "R2P2-ESP32 and picoruby").
 
-## 1. Whole-Gem Migration (No Cherry-Picks)
+## 1. Name the commit
 
-- Bring over the entire `picoruby-ble` gem (`mrblib/`, `src/`, `include/`, `sig/`, `mrbgem.rake`, plus `ports/esp32/{ble,ble_central,ble_peripheral,nimble_owner}.[ch]`) rather than cherry-picking individual fixes.
-- Align the `mruby/mruby` submodule sha because `mruby-task`'s `mrb_task_queue_push` is required.
-- Grep the migrated tree to verify names and visibility of `_event_popped`, `_event_queue_cleared`, `@event_queue`, and `hci_power_control`.
+- picoruby: `bin/picorake picoruby:latest` writes the newest commit of master into `check/lock.yml` and prints the comparison to read. Another commit is written by hand in the same line.
+- R2P2-ESP32: its line under `firmware:`, by hand.
+- The next `bin/picorake` moves `vendor/` and drops what was built from the old commit.
 
-## 2. Preserve Zero-Raise `mrb_open` on Firmware Line
+## 2. What may no longer fit
 
-Upstream `picoruby-uart` (`require "irq"` / `include IRQ` inside `rescue`) and `picoruby-ble` (`require 'cyw43'` inside `rescue LoadError`) raise during `mrb_open` on ESP32 targets that lack those gems.
-- Raising inside `mrb_open` nests an extra VM frame (~2,896 B), shrinking the 8 KB `picoruby_task` boot headroom from ~2,072 B to ~248 B and triggering `stack overflow in task picoruby_task` boot loops even with no app loaded.
-- Keep the firmware `picoruby` line using `Kernel#extern` (returns `nil` for absent gems without raising).
-- Run `bin/picorake r2p2:qemu_check` immediately after rebasing — startup stack overflow reproduces reliably under QEMU.
+- `lib/idf_components.rb` links every entry of R2P2-ESP32's `components/picoruby-esp32` but `picoruby`, `build_config` and `mrb`. Check that its `CMakeLists.txt` still reads `build_config/${IDF_TARGET_ARCH}-esp-picoruby.rb`.
+- Compare `build_config/esp32-stackchan.rb` with the file of that name there: the defines fix `sizeof(mrb_value)` and the layout of `mrb_state`.
+- R2P2-ESP32 names a picoruby of its own. A much newer one may want another `picoruby-esp32.c`.
+- `_event_popped`, `_event_queue_cleared`, `@event_queue` and `hci_power_control` of `picoruby-ble` are used by `peripheral.rb` and `radio.rb`.
+- A workaround that upstream has made needless goes: `LinkLoop#hand_on`, `Daemon#serve_one`, `Radio#heartbeat_callback`.
 
-## 3. `PICORB_TASK_STACK_SIZE` Boundary
+When the newest commit does not work, find out why and write it down. Do not go back to an older one without saying so.
 
-- `PICORB_TASK_STACK_SIZE` (default 8 KB) is read from the environment by `vendor/R2P2-ESP32/components/picoruby-esp32/CMakeLists.txt`.
-- `tools/device.rb`'s `r2p2_build_env` intentionally does not pass it, and it is not part of the firmware digest of `check:deploy`. Changing it invalidates the 8 KB drawing/BLE stack invariants and requires a full firmware reflash plus a fresh report. (Task stack lives in internal RAM; mruby heap lives in PSRAM.)
+## 3. The stack
 
-## 4. Verification Gate (Required Before Completion)
+Upstream's `uart.rb`, `ble.rb` and `drb_websocket.rb` raise four times while the gems load in `mrb_open`; the least stack of a whole boot comes later, when the app loads. Measure it with `StackchanBoard.stack_free` in a probe under QEMU. If it gets short, R2P2-ESP32's `PICORB_TASK_STACK_SIZE`, read from the environment, widens the task; each byte comes out of internal RAM.
 
-A build that compiles can still overflow the stack at boot or lose the radio, so verify in order:
-1. `bin/picorake picotest:build`, then `bin/picorake test`
-2. `bin/picorake r2p2:qemu_check` (boot + gem load + app eval without stack overflow)
-3. Flash via `/stackchan-device-firmware` (`build-flash` or `full-rebuild`), then pass on physical hardware:
-   - `r2p2:ble_control_smoke`
-   - `r2p2:ble_servo_smoke`
-   - `r2p2:ble_torque_smoke`
-4. Complete `/stackchan-check` with `verdict: pass` before merge.
+## 4. Before a merge
+
+1. `bin/picorake picotest:build`, then `bin/picorake test` and `bin/picorake test:inputs`
+2. `bin/picorake r2p2:qemu_check`
+3. `/stackchan-check` until `verdict: pass`

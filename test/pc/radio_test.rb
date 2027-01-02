@@ -59,6 +59,11 @@ class RadioTest < Picotest::Test
     assert_equal first, @radio.connect_calls[0]
     assert_equal first, @radio.target
   end
+
+  def test_a_heartbeat_needs_no_shell_and_no_led
+    assert_nil @radio.heartbeat_callback
+  end
+
   def test_the_darwin_disconnect_packet_invalidates_the_handle_and_reports_once
     lost = []
     @radio.on_disconnect = -> { lost << @radio.conn_handle }

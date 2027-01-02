@@ -1,7 +1,7 @@
 #!/bin/sh
 # Fails when something this build depends on exists only on this machine.
 #
-# The firmware pins its picoruby by sha, and picoruby pins more repositories
+# check/lock.yml names picoruby by sha, and picoruby pins more repositories
 # the same way. A pointer is committed the moment a submodule moves, but the sha
 # only becomes fetchable when someone pushes a branch containing it — and
 # committing the pointer says nothing about whether that happened. A pin to an
@@ -36,6 +36,7 @@ else
 fi
 
 R2P2="$ROOT/vendor/R2P2-ESP32"
+PICORUBY="$ROOT/vendor/picoruby"
 DARWIN="$ROOT/vendor/R2P2-darwin"
 BUILD_CONFIG="$ROOT/build_config/esp32-stackchan.rb"
 PINS_ONLY=0
@@ -137,11 +138,13 @@ check_pins() { # dir commit label
 }
 
 echo "== submodule pins are fetchable from GitHub =="
-if [ -d "$R2P2" ]; then
-  echo "$R2P2" >> "$WORK/repos"
-  check_pins "$R2P2" HEAD "R2P2-ESP32"
+# R2P2-ESP32's own picoruby submodule is not walked: the build takes vendor/picoruby.
+[ ! -e "$R2P2/.git" ] || echo "$R2P2" >> "$WORK/repos"
+if [ -e "$PICORUBY/.git" ]; then
+  echo "$PICORUBY" >> "$WORK/repos"
+  check_pins "$PICORUBY" HEAD "picoruby"
 else
-  note "vendor/R2P2-ESP32 is not on this disk, so it pins nothing here to publish"
+  note "vendor/picoruby is not on this disk, so it pins nothing here to publish"
 fi
 
 if [ "$PINS_ONLY" = "1" ]; then
@@ -161,6 +164,13 @@ remote_sha() { # url ref
     git ls-remote "$1" HEAD 2>/dev/null | cut -f1
     return 0
   fi
+  # A commit has no ref to list, so it is asked for by name.
+  if printf '%s\n' "$2" | grep -qxE '[0-9a-f]{40}'; then
+    rm -rf "$WORK/commit"
+    git init --quiet --bare "$WORK/commit"
+    git -C "$WORK/commit" fetch --quiet --depth 1 --filter=tree:0 "$1" "$2" 2>/dev/null && echo "$2"
+    return 0
+  fi
   git ls-remote "$1" "refs/heads/$2" "refs/tags/$2" "refs/tags/$2^{}" 2>/dev/null > "$WORK/lsr" || : > "$WORK/lsr"
   awk '$2 ~ /\^\{\}$/ { d = $1 }
        $2 ~ /^refs\/tags\// && $2 !~ /\^/ { t = $1 }
@@ -178,7 +188,7 @@ resolves() { # slug-or-url ref label
   if [ -n "$RESOLVED" ]; then
     note "$3 ok"
   else
-    bad "$3 has no branch or tag '$2' — deleted when its pull request merged?"
+    bad "$3 has no branch, tag or commit '$2' — deleted when its pull request merged?"
   fi
 }
 
@@ -244,7 +254,7 @@ if [ -f "$BUILD_CONFIG" ]; then
     # firmware here can be built from a commit the build_config stopped naming
     # long ago.
     [ -n "$RESOLVED" ] || continue
-    for cache in "$R2P2/components/picoruby-esp32/picoruby/build/repos"/*/"$clone"; do
+    for cache in "$PICORUBY/build/repos"/*/"$clone"; do
       [ -e "$cache/.git" ] || continue
       cached=$(git -C "$cache" rev-parse HEAD 2>/dev/null || echo '')
       # A `path:` gem takes one subdirectory, so an older clone only matters when
@@ -288,16 +298,14 @@ while read -r line; do
   resolves "$slug" "${ref:-HEAD}" "Mac VM $slug ${ref:-default branch}"
 done < "$WORK/macgemlines"
 
-if [ -f "$ROOT/Rakefile" ]; then
-  d_repo=$(sed -n 's/^DARWIN_PICORUBY_REPO *= *ENV\[[^]]*\] *|| *"\([^"]*\)".*/\1/p' "$ROOT/Rakefile")
-  d_ref=$(sed -n 's/^DARWIN_PICORUBY_REF *= *ENV\[[^]]*\] *|| *"\([^"]*\)".*/\1/p' "$ROOT/Rakefile")
-  if [ -n "$d_repo" ] && [ -n "$d_ref" ]; then
-    resolves "$d_repo" "$d_ref" "R2P2-darwin's picoruby $d_ref"
-  else
-    bad "could not read DARWIN_PICORUBY_REPO/DARWIN_PICORUBY_REF out of $ROOT/Rakefile"
-  fi
+LOCK="$ROOT/check/lock.yml"
+if [ -f "$LOCK" ]; then
+  for name in R2P2-ESP32 picoruby; do
+    sha=$(sed -n "s/^ *$name: *\([0-9a-f]\{40\}\).*/\1/p" "$LOCK")
+    resolves "picoruby/$name" "${sha:-no commit in check/lock.yml}" "picoruby/$name $sha"
+  done
 else
-  note "no Rakefile here, so the Mac-side picoruby ref was not read"
+  note "no check/lock.yml here, so the commits of R2P2-ESP32 and picoruby were not read"
 fi
 
 echo "== every local commit is on GitHub =="

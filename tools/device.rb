@@ -11,6 +11,7 @@ require_relative "../lib/deploy/picomodem"
 require_relative "../lib/qemu_gate"
 require_relative '../lib/version'
 require_relative "../lib/firmware_inputs"
+require_relative "../lib/idf_components"
 require_relative "../lib/esp_port"
 require_relative "../lib/device_lock"
 
@@ -31,10 +32,8 @@ ESP_PYTHON = ENV['ESP_PYTHON'] || newest_esp_python ||
 
 BOARD_SDKCONFIGS = %w[cores3 nimble camera memory].map { |name| File.expand_path("build_config/#{name}.sdkconfig", ROOT) }
 SDKCONFIG_DEFAULTS_CORES3 = ["sdkconfig.defaults", "sdkconfigs/usb_console", *BOARD_SDKCONFIGS].join(";")
-PICORUBY_BUILD_DIR = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/build/esp32-picoruby"
-R2P2_VM_BY_TASK = { 'picoruby' => 'mruby' }.freeze
-R2P2_VM_TASK = 'picoruby'
-PICORB_VM = R2P2_VM_BY_TASK.fetch(R2P2_VM_TASK)
+PICORUBY_BUILD_DIR = "#{PICORUBY_ROOT}/build/esp32-picoruby"
+PICORB_VM = 'mruby'
 SERIAL_LOG_DEFAULT = '/tmp/stackchan-picoruby-debug/serial.log'
 def resolve_espport
   EspPort.resolve(ioreg_out: EspPort.ioreg, serial: EspPort.serial_from(ENV, ROOT), espport: ENV['ESPPORT'])
@@ -55,10 +54,16 @@ def in_r2p2(cmd)
   sh %Q{#{PICORUBY_BUILD} bash -c '. #{ESP_IDF_EXPORT} && export #{r2p2_build_env} && cd #{R2P2_ROOT} && #{cmd}'}
 end
 
-def r2p2_build_cmd(*targets, port: nil)
-  env = %Q{SDKCONFIG_DEFAULTS="#{SDKCONFIG_DEFAULTS_CORES3}"}
-  env += " ESPPORT=#{port}" if port
-  "#{env} rake #{targets.join(' ')}"
+def with_board_settings(cmd)
+  %Q{SDKCONFIG_DEFAULTS="#{SDKCONFIG_DEFAULTS_CORES3}" #{cmd}}
+end
+
+def build_firmware
+  in_r2p2 with_board_settings(idf('build'))
+end
+
+def build_host_vm
+  sh PICORUBY_BUILD, 'rake', '-C', PICORUBY_ROOT
 end
 
 def src_from_env(task)
@@ -83,7 +88,7 @@ def bundle_app_source(src)
   out
 end
 
-HOST_MRBC = "#{R2P2_ROOT}/components/picoruby-esp32/picoruby/bin/mrbc"
+HOST_MRBC = "#{PICORUBY_ROOT}/bin/mrbc"
 
 def compile_mrb(src, out)
   picorbc = HOST_MRBC
@@ -141,12 +146,15 @@ def deploy_application_and_wait(label)
 end
 
 ESP32_BUILD_CONFIG = File.expand_path("build_config/esp32-stackchan.rb", ROOT)
-ESP32_COMPONENT_DIRS = %w[board camera sound].map { |part| File.expand_path("mrbgems/picoruby-stackchan-#{part}/idf", ROOT) }.join(";")
+
+def idf(*args)
+  dirs = IdfComponents.list(ROOT, R2P2_ROOT, PICORUBY_ROOT, ESP32_BUILD_CONFIG).join(";")
+  %Q{idf.py -DCOMPONENT_DIRS="$IDF_PATH/components;#{dirs}" -DPICORB_VM=#{PICORB_VM} #{args.join(' ')}}
+end
 
 def r2p2_build_env
   require_relative "../lib/aot_kernels"
-  aot = AotKernels.env(ROOT).map { |k, v| %Q{#{k}="#{v}"} }.join(" ")
-  %Q{R2P2_BUILD_CONFIG="#{ESP32_BUILD_CONFIG}" R2P2_EXTRA_COMPONENT_DIRS="#{ESP32_COMPONENT_DIRS}" PICORB_VM="#{PICORB_VM}" #{aot}}
+  AotKernels.env(ROOT).map { |k, v| %Q{#{k}="#{v}"} }.join(" ")
 end
 
 task "aot:setup" do
@@ -324,7 +332,9 @@ rescue Errno::ESRCH, Errno::ECHILD
 end
 
 task "r2p2:setup", ["aot:esp32"] do
-  in_r2p2 "rm -rf build sdkconfig && #{r2p2_build_cmd('native:setup_esp32s3')}"
+  clean_picoruby_build!
+  build_host_vm
+  in_r2p2 "rm -rf build sdkconfig && #{with_board_settings(idf('set-target esp32s3'))}"
 end
 
 def clean_picoruby_build!
@@ -338,7 +348,7 @@ def qemu_gate_then_clean!(app: 'apps/robot/app.rb')
 end
 
 def build_then_flash!(port)
-  in_r2p2 r2p2_build_cmd("native:#{R2P2_VM_TASK}:build")
+  build_firmware
   header = "#{R2P2_ROOT}/build/config/sdkconfig.h"
   unless File.exist?(header) && QemuGate.flash_console_ok?(File.read(header))
     abort "[r2p2] #{header} lacks `#{QemuGate::FLASH_CONSOLE_DEFINE}` — refusing to flash a build without the USB console"
@@ -352,7 +362,7 @@ end
 
 task "r2p2:build", ["r2p2:clean_picoruby_build", "aot:esp32"] do
   ensure_sdkconfig_fresh
-  in_r2p2 r2p2_build_cmd("native:#{R2P2_VM_TASK}:build")
+  build_firmware
 end
 
 task "r2p2:flash" do
@@ -364,7 +374,7 @@ end
 
 def firmware_digest
   trees = [R2P2_ROOT, PICORUBY_ROOT, *Dir[File.join(PICORUBY_ROOT, 'build', 'repos', 'esp32-picoruby', '*')]]
-  FirmwareInputs.digest(ROOT, trees: trees, extra: [File.realpath(ESP_IDF_EXPORT), File.read(QEMU_CONSOLE_FRAGMENT), ENV['USE_WIFI'], ENV['PICORB_DEBUG']])
+  FirmwareInputs.digest(ROOT, trees: trees, extra: [File.realpath(ESP_IDF_EXPORT), File.read(QEMU_CONSOLE_FRAGMENT), ENV['USE_WIFI'], ENV['PICORB_DEBUG'], ENV['PICORB_TASK_STACK_SIZE']])
 end
 
 def qemu_build_firmware
@@ -376,16 +386,17 @@ def qemu_build_firmware
   rm_rf QEMU_BUILD_DIR if Dir.exist?(QEMU_BUILD_DIR)
   project_sdkconfig = "#{R2P2_ROOT}/sdkconfig"
   before = File.exist?(project_sdkconfig) ? Digest::SHA256.file(project_sdkconfig).hexdigest : nil
-  in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{QEMU_SDKCONFIG_DEFAULTS}" idf.py -B build-qemu -DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig set-target esp32s3}
-  in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{QEMU_SDKCONFIG_DEFAULTS}" idf.py -B build-qemu -DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig -DPICORB_VM=#{PICORB_VM} build}
+  in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{QEMU_SDKCONFIG_DEFAULTS}" #{idf("-B build-qemu -DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig", "set-target esp32s3")}}
+  in_r2p2 %Q{SDKCONFIG_DEFAULTS="#{QEMU_SDKCONFIG_DEFAULTS}" #{idf("-B build-qemu -DSDKCONFIG=#{QEMU_BUILD_DIR}/sdkconfig", "build")}}
   after = File.exist?(project_sdkconfig) ? Digest::SHA256.file(project_sdkconfig).hexdigest : nil
   abort "[r2p2:qemu_check] the QEMU build changed #{project_sdkconfig}" unless before == after
+  abort "[r2p2:qemu_check] the firmware was not built from #{PICORUBY_ROOT}" unless File.exist?("#{PICORUBY_BUILD_DIR}/lib/libmruby.a")
   abort "[r2p2:qemu_check] #{QEMU_BUILD_DIR}/sdkconfig missing" unless File.exist?("#{QEMU_BUILD_DIR}/sdkconfig")
   File.write(stamp, firmware_digest)
 end
 
 task "r2p2:qemu_check", ["qemu:setup", "aot:esp32"] do
-  in_r2p2 "rake native:setup" unless File.executable?(HOST_MRBC)
+  build_host_vm unless File.executable?(HOST_MRBC)
   qemu_build_firmware
 
   mkdir_p QEMU_RUN_DIR

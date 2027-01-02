@@ -13,6 +13,7 @@ module StackChan
 
       def initialize: (name_prefix: String) -> void
       def pop_and_dispatch: () -> untyped
+      def heartbeat_callback: () -> void
       def advertising_report_callback: (BLE::AdvertisingReport report) -> void
       def packet_callback: (String event_packet) -> void
       def connect_and_discover: (Integer timeout_ms) -> void

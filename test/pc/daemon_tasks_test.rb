@@ -20,6 +20,25 @@ class DaemonTasksTest < Picotest::Test
     end
   end
 
+  class CallersHangUp
+    attr_reader :served
+
+    def initialize(gone)
+      @callers = [:gone] * gone + [:here]
+      @served  = []
+    end
+
+    def alive?
+      !@callers.empty?
+    end
+
+    def accept
+      caller = @callers.shift
+      raise IOError, "the peer is gone" if caller == :gone
+      @served << caller
+    end
+  end
+
   PASSES = 10
 
   def setup
@@ -63,6 +82,13 @@ class DaemonTasksTest < Picotest::Test
       i += 1
     end
     assert_equal [:short, :short, :long], server.served
+  end
+
+  def test_callers_that_hang_up_before_the_answer_leave_the_others_answered
+    server = CallersHangUp.new(StackChan::Controller::Daemon::CALLERS * 2)
+    @daemon.__send__(:answer, server)
+    5.times { pass_tasks }
+    assert_equal [:here], server.served
   end
 
   def test_the_robot_is_looked_after_every_250_ms

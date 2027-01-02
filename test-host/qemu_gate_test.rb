@@ -462,8 +462,7 @@ class QemuGateTest < Test::Unit::TestCase
   end
 
   def mrbc_path
-    path = File.join(ROOT, "vendor", "R2P2-ESP32", "components", "picoruby-esp32", "picoruby",
-                      "build", "host-picotest", "bin", "mrbc")
+    path = File.join(ROOT, "vendor", "picoruby", "build", "host-picotest", "bin", "mrbc")
     File.executable?(path) ? path : nil
   end
 

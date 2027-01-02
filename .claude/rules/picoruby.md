@@ -16,13 +16,13 @@ paths:
 - `mrblib`内でsiblingを`require`しない（buildが全部bundleする）。cross-gemの`require 'ble'`等だけ書く。
 - on-deviceの`require`名はgem名から`picoruby-`を落としたhyphen形（例: `require 'py32-io-expander'`）。
 - テストはpicotest（`Picotest::Test`サブクラス、`test/*_test.rb`）。CRubyのtest-unitは`test-host/`のみ。
-- 仕様不明時は`chiebukuro_query_ruby_knowledge`→無ければ`vendor/R2P2-ESP32/components/picoruby-esp32/picoruby`を読む。「禁止メソッド」を推測で決めない。
+- 仕様不明時は`chiebukuro_query_ruby_knowledge`→無ければ`vendor/picoruby`を読む。「禁止メソッド」を推測で決めない。
 - 複数portを持つgem（`picoruby-ble`のrp2040とesp32等）の従portは`include/*.h`の契約にconformすることだけを行う。主portに無いログ・説明コメント・観測性の上乗せを置かない（既存分も消す）。契約自体の是非や主port・共有層への論評は範囲外。従portが既存契約を自分の中で守れていない箇所の是正は行う。
 
 ## 実測で確認済みのCRubyとの差
 
 - **FreeRTOS 8KB task stackとC-yieldネスト**: mruby VMを回すFreeRTOS taskのstackは8KB。Cからblockをyieldする構文（`Array.new(n) { }`、`String#dup`等）はVMを1段ネストして約3.1KB積む。描画・BLEの深い経路は`while`とC実装メソッドで書く。症状は`stack overflow in task picoruby_task`のboot loopで、hostでは再現しない。
-- **例外によるstack消費**: 1回の`raise`+`rescue`でC stackを約1.8KB積む（起動後の空きは約2KB）。tickとBLEの経路で`raise`を流れの制御に使わない（`DRbBle::Responder#feed`は長さ付きメッセージを切り出し揃ってから読む）。
+- **例外によるstack消費**: 1回の`raise`+`rescue`はVMを1段重ねる（`mrb_vm_exec`のframeは約1 KB。空きは`StackchanBoard.stack_free`で測る）。tickとBLEの経路で`raise`を流れの制御に使わない（`DRbBle::Responder#feed`は長さ付きメッセージを切り出し揃ってから読む）。
 - **`String#[]=`の計算量**: 差し込み先の全長に比例する。大きなbufferに行ごとに差し込まない（hostでは見えにくい）。
 - **C関数境界の内側ではtaskが切り替わらない**: Cが`mrb_funcall`で呼んだmethodの中の`Task.pass`は`can't pass across C function boundary`をraiseし、`sleep_ms`は他のtaskを進めない。MacのBLE通知はscheduler入口でしかevent queueに移らないため、その中で返事を待つと3sでtimeoutする。Rubyの`__send__`から`method_missing`に入る経路は切り替わる。
   - DRbのfrontを名前で呼ぶ時は`DRb.send_message`を使う（`Central#call_front`）。

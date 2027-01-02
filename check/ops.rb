@@ -27,6 +27,11 @@ module DeviceCheck
       [status.success?, out, 0]
     end
 
+    def pinned_tree(root, name, dir, *stale)
+      out, status = Open3.capture2e(File.join(root, "tools", "pinned_tree.sh"), name, dir, *stale)
+      [status.success?, out, 0]
+    end
+
     def rake(dir, *tasks, env: {}, limit: nil)
       return run_rake(dir, *tasks, env: env, limit: limit) unless DEVICE_TASKS.include?(tasks.first)
       DeviceLock.synchronize("esp32") do
