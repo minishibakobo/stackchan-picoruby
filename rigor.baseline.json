@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "success": false,
-  "error_count": 31,
+  "error_count": 30,
   "diagnostics": [
     {
       "path": ".rigor.dist.yml",
@@ -45,18 +45,6 @@
       "source_family": "builtin",
       "message": "possible nil receiver: `byteslice' is undefined on NilClass",
       "method_name": "byteslice",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
-    },
-    {
-      "path": "mrbgems/picoruby-drb-ble/test/drb_ble_test.rb",
-      "line": 145,
-      "column": 44,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `message' is undefined on NilClass",
-      "method_name": "message",
       "evidence_tier": "high",
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
     },
@@ -431,5 +419,16 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
     }
   ],
+  "stats": {
+    "target_files": 201,
+    "rbs_classes_total": 1484,
+    "rbs_classes_project_sig": 52,
+    "rbs_classes_bundled": 1432,
+    "rbs_attribution_available": true,
+    "gem_walk_classes": 0,
+    "gem_walk_gems": 0,
+    "wall_seconds": 23.489072786998804,
+    "peak_rss_bytes": 405241856
+  },
   "fail_on": "error"
 }

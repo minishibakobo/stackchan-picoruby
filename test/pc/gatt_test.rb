@@ -23,4 +23,19 @@ class GattTest < Picotest::Test
     assert_nil StackChan::Controller::Gatt.cccd_handle(rx)
     assert_nil StackChan::Controller::Gatt.cccd_handle(nil)
   end
+
+  def hex(bytes) = bytes.unpack("H*")[0]
+
+  def test_the_robot_and_the_mac_know_the_same_uuids
+    gatt = StackChan::Controller::Gatt
+    assert_equal "6e400004b5a3f393e0a9e50e24dcca9e", hex(gatt.drb_rx_uuid)
+    assert_equal "6e400005b5a3f393e0a9e50e24dcca9e", hex(gatt.drb_tx_uuid)
+    assert_equal "0000290200001000800000805f9b34fb", hex(gatt.cccd_uuid)
+  end
+
+  def test_a_standard_uuid_is_told_by_four_digits_and_another_by_eight
+    gatt = StackChan::Controller::Gatt
+    assert_equal ["2902", "6e400004"], [gatt.cccd_uuid, gatt.drb_rx_uuid].map { |uuid| gatt.short_uuid(uuid) }
+    assert_equal ["?", "?", "?"], [nil, "", "\0" * 15].map { |uuid| gatt.short_uuid(uuid) }
+  end
 end

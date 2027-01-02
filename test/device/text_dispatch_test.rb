@@ -52,4 +52,15 @@ class TextDispatchTest < Picotest::Test
     assert_equal true, opts[:fill]
     assert(h <= StackChan::Robot::Dispatcher::SUBTITLE_BAND_Y)
   end
+
+  def test_the_subtitle_is_white_on_a_black_band_below_the_face
+    assert_equal true, @dispatcher.robot_handle.text("あ" * 20)
+    assert_equal [[:draw_rect, [0, 200, 320, 40, 0x0000, { fill: true }]],
+                  [:draw_text, [4, 212, "あ" * 19, { font: "go16", scale: 1, fg: 0xFFFF, bg: 0x0000 }]]], @display.calls
+  end
+
+  def test_no_text_is_false_and_draws_nothing
+    assert_equal false, @dispatcher.robot_handle.text(nil)
+    assert_equal [], @display.calls
+  end
 end

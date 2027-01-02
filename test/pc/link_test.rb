@@ -308,4 +308,24 @@ class LinkTest < Picotest::Test
     assert_equal StackChan::Controller::Central::SUBSCRIBE_SETTLE_MS, status[:last_connect_ms]
     assert_equal 10_000, status[:hold_ms]
   end
+
+  def test_the_hold_counts_from_the_end_of_an_action
+    @link.act { sleep_ms 9_000 }
+    ended = FakeClock.now
+    tick_until(ended + 9_750)
+    assert_equal :held, @link.state
+    tick_until(ended + 10_000)
+    assert_equal :quiet, @link.state
+  end
+
+  def test_a_quiet_link_stays_quiet_and_says_so_once
+    tick_until(act_face(:joy) + 15_000)
+    assert_equal ["hold over"], @logs
+  end
+
+  def test_a_link_that_is_given_up_is_reset
+    act_face(:joy)
+    assert_raise(StackChan::Controller::ConnectionError) { @link.act { raise StackChan::Controller::ConnectionError, "gone" } }
+    assert_equal [:released, false], [@link.state, @central.connected?]
+  end
 end

@@ -414,4 +414,46 @@ class TickerTest < Picotest::Test
     t.tick(5150)
     assert_equal [:draw_rect, :draw_rect, :draw_ellipse, :draw_ellipse], @display.calls.map(&:first)
   end
+
+  class BrokenSense
+    def tick(_now)
+      raise IOError, "camera"
+    end
+  end
+
+  def said_by(ticker)
+    said = []
+    ticker.define_singleton_method(:puts) { |line| said << line }
+    yield ticker
+    said
+  end
+
+  def test_what_went_wrong_is_printed
+    panel = FakePanel.new
+    panel.next_tap = [1, 2]
+    @touch.raise_next = true
+    broken = StackChan::Robot::Ticker.new(
+      display: @display, led: @led, touch: @touch, dispatcher: @dispatcher, remote: @remote, camera: BrokenSense.new,
+      screen: screen(panel, [[nil, nil, ->(_r, _x, _y) { raise IOError, "tap" }]]),
+      periodic: [[100, ->(_r) { raise IOError, "every" }]]
+    )
+    said = said_by(broken) { |t| t.tick(0); @touch.raise_next = false; t.tick(100) }
+    assert_equal ["[application] touch poll error: RuntimeError: i2c fail",
+                  "[application] tap error: IOError: tap",
+                  "[application] senses error: IOError: camera",
+                  "[application] senses error: IOError: camera",
+                  "[application] periodic error: IOError: every"], said
+  end
+
+  def test_a_robot_without_sensors_has_nothing_to_complain_about
+    assert_equal [], said_by(ticker(touch: nil)) { |t| t.tick(0) }
+  end
+
+  def test_a_screen_nobody_touched_reports_no_place
+    assert_equal "reads:0,fails:0,taps:0,x:-1,y:-1,slowest_us:0", screen(FakePanel.new).report
+  end
+
+  def test_a_tap_outside_every_area_has_no_handler
+    assert_nil screen(FakePanel.new, [[0..5, 0..5, :corner]]).handler_for([6, 0])
+  end
 end

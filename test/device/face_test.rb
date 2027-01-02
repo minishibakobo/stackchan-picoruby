@@ -127,3 +127,31 @@ class FaceArgumentValidationTest < Picotest::Test
     assert_raise(ArgumentError) { StackChan::Robot::Face.new(brows: :sad) }
   end
 end
+
+class FaceOnTheScreenTest < Picotest::Test
+  EYE_BAND   = [:draw_rect, [92, 80, 136, 26, 0x0000, { fill: true }]]
+  MOUTH_BAND = [:draw_rect, [133, 120, 54, 34, 0x0000, { fill: true }]]
+  EYE_BOXES  = [[:draw_rect, [104, 94, 12, 12, 0x0000, { fill: true }]], [:draw_rect, [204, 94, 12, 12, 0x0000, { fill: true }]]]
+
+  def drawn
+    display = FakeDisplay.new
+    yield StackChan::Robot::Face.new, display
+    display.calls
+  end
+
+  def test_redraw_clears_the_eyes_and_the_mouth
+    assert_equal [EYE_BAND, MOUTH_BAND], drawn { |face, display| face.redraw(display) }[0, 2]
+  end
+
+  def test_the_mouth_opens_with_the_loudness
+    mouths = [0, 1, 5].map { |loudness| drawn { |face, display| face.redraw_mouth_open(display, loudness, 5) } }
+    assert_equal [[MOUTH_BAND, [:draw_rect, [148, 139, 24, 2, 0xFFFF, { fill: true }]]],
+                  [MOUTH_BAND, [:draw_rect, [148, 137, 24, 6, 0xFFFF, { fill: true }]]],
+                  [MOUTH_BAND, [:draw_rect, [148, 128, 24, 24, 0xFFFF, { fill: true }]]]], mouths
+  end
+
+  def test_a_blink_clears_each_eye_before_it_draws
+    assert_equal EYE_BOXES, drawn { |face, display| face.redraw_eyes_closed(display) }[0, 2]
+    assert_equal EYE_BOXES, drawn { |face, display| face.redraw_eyes_open(display) }[0, 2]
+  end
+end

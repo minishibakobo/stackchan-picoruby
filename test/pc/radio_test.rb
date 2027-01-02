@@ -86,4 +86,28 @@ class RadioTest < Picotest::Test
     @radio.pop_and_dispatch
     assert_equal [], lost
   end
+
+  def test_a_scan_forgets_the_last_robot_and_ends_when_the_discovery_is_idle
+    asked = []
+    @radio.define_singleton_method(:scan) { |**given| asked << given }
+    @radio.advertising_report_callback(FakeReport.new("StackChan"))
+    @radio.connect_and_discover(15_000)
+    assert_nil @radio.target
+    assert_equal [{ timeout_ms: 15_000, stop_state: :TC_IDLE }], asked
+  end
+
+  def test_the_queue_is_looked_at_without_waiting
+    asked = []
+    queue = @radio.instance_variable_get(:@event_queue)
+    queue.define_singleton_method(:pop) { |timeout_ms: nil| asked << timeout_ms; super(timeout_ms: timeout_ms) }
+    @radio.pop_and_dispatch
+    assert_equal [0], asked
+  end
+
+  def test_every_packet_reaches_the_ble_gem_too
+    passed = []
+    BLE.define_method(:packet_callback) { |packet| passed << packet }
+    @radio.packet_callback("\x60\x00")
+    assert_equal ["\x60\x00"], passed
+  end
 end
