@@ -125,6 +125,14 @@ module StackChan
         end
       end
 
+      def serve_one(server)
+        server.accept
+      rescue => e
+        return unless server.alive?
+        log "caller gone: #{e.class}: #{e.message}"
+        sleep_ms TICK_MS
+      end
+
       def tick
         hold do
           begin
@@ -322,21 +330,14 @@ module StackChan
       end
 
       def answer(server)
+        daemon = self
         tasks = []
         while tasks.size < CALLERS
           tasks << Task.new(name: "caller #{tasks.size}") do
-            serve_one(server) while server.alive?
+            daemon.serve_one(server) while server.alive?
           end
         end
         tasks[0]
-      end
-
-      def serve_one(server)
-        server.accept
-      rescue => e
-        return unless server.alive?
-        log "caller gone: #{e.class}: #{e.message}"
-        sleep_ms TICK_MS
       end
 
       def start_tick

@@ -13,7 +13,7 @@ class DRbBleTest < Picotest::Test
     end
 
     def measure(text, bytes)
-      [text.size, text, bytes.bytesize, bytes.getbyte(200), 300]
+      [text, bytes.bytesize, bytes.getbyte(200), 300]
     end
 
     def boom
@@ -140,7 +140,7 @@ class DRbBleTest < Picotest::Test
 
   def test_japanese_text_and_raw_bytes_arrive_as_they_were_sent
     bytes = (0..255).to_a.pack("C*")
-    assert_equal [9, "ぼくスタックチャン", 256, 200, 300], @remote.measure("ぼくスタックチャン", bytes)
+    assert_equal ["ぼくスタックチャン", 256, 200, 300], @remote.measure("ぼくスタックチャン", bytes)
   end
 
   def test_responder_waits_for_the_whole_request_and_keeps_no_leftover

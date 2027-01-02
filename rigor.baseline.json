@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "success": false,
-  "error_count": 30,
+  "error_count": 29,
   "diagnostics": [
     {
       "path": ".rigor.dist.yml",
@@ -370,20 +370,8 @@
       "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-undefined-method"
     },
     {
-      "path": "test-host/r2p2_ref_test.rb",
-      "line": 15,
-      "column": 22,
-      "severity": "error",
-      "rule": "call.possible-nil-receiver",
-      "source_family": "builtin",
-      "message": "possible nil receiver: `[]' is undefined on NilClass",
-      "method_name": "[]",
-      "evidence_tier": "high",
-      "documentation_url": "https://rigor.typedduck.fail/manual/04-diagnostics/#rule-call-possible-nil-receiver"
-    },
-    {
       "path": "test-host/rakefile_qemu_vm_test.rb",
-      "line": 69,
+      "line": 72,
       "column": 26,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -395,7 +383,7 @@
     },
     {
       "path": "test-host/rakefile_qemu_vm_test.rb",
-      "line": 69,
+      "line": 72,
       "column": 63,
       "severity": "error",
       "rule": "call.possible-nil-receiver",
@@ -420,15 +408,15 @@
     }
   ],
   "stats": {
-    "target_files": 201,
+    "target_files": 204,
     "rbs_classes_total": 1484,
     "rbs_classes_project_sig": 52,
     "rbs_classes_bundled": 1432,
     "rbs_attribution_available": true,
     "gem_walk_classes": 0,
     "gem_walk_gems": 0,
-    "wall_seconds": 23.489072786998804,
-    "peak_rss_bytes": 405241856
+    "wall_seconds": 18.662726734999524,
+    "peak_rss_bytes": 422494208
   },
   "fail_on": "error"
 }

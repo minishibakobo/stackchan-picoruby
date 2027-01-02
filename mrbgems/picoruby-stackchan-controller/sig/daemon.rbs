@@ -76,6 +76,7 @@ module StackChan
       def status: () -> Hash[Symbol, untyped]
       def actions: () -> Controller::listing
       def act: (Symbol | String name, ?untyped arg) -> act_result
+      def serve_one: (untyped server) -> void
       def tick: () -> void
       def remote: (Symbol | String msg, ?Array[untyped] args) -> act_result
       def poll_touch: () -> (touch_event | { released: true } | nil)
@@ -97,7 +98,6 @@ module StackChan
       def run_every: () -> void
       def handler: (String what) { () -> void } -> void
       def guarded: (String what) { () -> void } -> void
-      def serve_one: (untyped server) -> void
       def start_tick: () -> _Job
       def answer: (untyped server) -> _Job
       def log: (String msg) -> void
