@@ -6,7 +6,7 @@ require_relative "firmware_inputs"
 
 class TestInputs
   RUNNER = %w[Gemfile Gemfile.lock .ruby-version Rakefile bin/picorake lib/build_paths.rb lib/firmware_inputs.rb lib/job_pool.rb lib/test_inputs.rb
-              tools/tasks.rb tools/test.rb test/picotest/harness.rb].freeze
+              tools/tasks.rb tools/test.rb test/picotest/harness.rb test/picotest/suites.rb].freeze
   BROAD = {
     "rigor" => %w[{check,apps,lib,mrbgems,pc,test,test-host}/**/*.rb mrbgems/*/sig/*.rbs .rigor.dist.yml rigor.baseline.json tools/rigor.rb tools/one_at_a_time.rb],
     "host source_rules_test.rb" => %w[**/*],
@@ -16,6 +16,7 @@ class TestInputs
                   test-host/source_rules_test.rb apps/{ios,watchos}/Sources/*.swift apps/{ios,watchos}/project.yml pc/transcribe/*.swift].freeze
   FIRMWARE = FirmwareInputs::PATHS.flat_map { |path| [path, "#{path}/**/*"] }.freeze
   LOGIC = %w[test-host/logic_library.rb lib/aot_kernels.rb tools/aot/setup.sh tools/one_at_a_time.rb aot/*.pin mrbgems/picoruby-stackchan_logic/**/*].freeze
+  KERNELS = "mrbgems/picoruby-stackchan_logic/kernel/*.rb"
   DEVICE_GEMS = "mrbgems/picoruby-{stackchan-led,si12t,ft6336,es7210,aw88298,drb-ble,stackchan-robot}/mrblib/**/*.rb"
   DEVICE_TOOLS = %w[tools/device.rb tools/one_at_a_time.rb VERSION lib/{qemu_gate,esp_port,device_lock,version}.rb lib/deploy/*.rb].freeze
   ROBOT_APP = "apps/robot/app.rb"
@@ -26,6 +27,7 @@ class TestInputs
     "qemu_check" => [*FIRMWARE, *DEVICE_TOOLS, ROBOT_APP, DEVICE_GEMS, "mrbgems/*/mrbgem.rake", "build_config/qemu_console.sdkconfig", "tools/picoruby_build.sh"],
     "theorems" => ["theorems/**/*", "tools/theorems.rb", "mrbgems/picoruby-stackchan_logic/kernel/*.rb", CONTROLLER,
                    "mrbgems/picoruby-stackchan-robot/mrblib/stackchan-robot/*.rb", "apps/*/app.rb"],
+    "host c_mutants_test.rb" => %w[lib/c_mutants.rb],
     "host check_ops_test.rb" => %w[check/ops.rb check/stop.rb lib/device_lock.rb],
     "host check_runner_test.rb" => [*FIRMWARE, ROBOT_APP, "check/*.rb", "check/definition.yml", "lib/{flash_identity,device_lock}.rb"],
     "host aot_kernels_test.rb" => %w[lib/aot_kernels.rb],
@@ -45,6 +47,11 @@ class TestInputs
     "host esp_port_test.rb" => %w[lib/esp_port.rb],
     "host feeling_test.rb" => %w[test-host/fixtures/feeling_* mrbgems/picoruby-stackchan-feeling/**/*],
     "host flash_identity_test.rb" => %w[lib/flash_identity.rb test-host/fixtures/cores3_*],
+    "host kernel_adpcm_test.rb" => [KERNELS, CONTROLLER],
+    "host kernel_barge_test.rb" => [KERNELS],
+    "host kernel_camera_test.rb" => [KERNELS, "test-host/desk.rb"],
+    "host kernel_ear_test.rb" => [KERNELS, "test-host/desk.rb", CONTROLLER],
+    "host kernel_stream_test.rb" => [KERNELS, "test-host/desk.rb", CONTROLLER],
     "host launch_agent_test.rb" => %w[lib/launch_agent.rb test-host/needs_plutil.rb],
     "host mac_boot_test.rb" => MAC,
     "host no_device_regexp_test.rb" => ["tools/device.rb", "build_config/esp32-stackchan.rb", ROBOT_APP, "mrbgems/*/mrblib/**/*.rb"],

@@ -61,4 +61,26 @@ class HeadTest < Picotest::Test
     head.read_actual
     assert_equal({ yaw: [:no_header, nil], pitch: [nil, 0] }, head.read_health)
   end
+
+  class LooseServo < FakeServo
+    attr_reader :torques
+    def enable_torque(on); (@torques ||= []) << on; end
+  end
+
+  def test_torque_goes_to_both_servos
+    yaw = LooseServo.new
+    pitch = LooseServo.new
+    head = StackChan::Robot::Head.new(yaw, pitch)
+    head.enable_torque(true)
+    head.enable_torque(false)
+    assert_equal [[true, false], [true, false]], [yaw.torques, pitch.torques]
+  end
+
+  def test_the_selftest_shakes_the_head_a_little_and_ends_in_front
+    Machine.delays.clear
+    @head.selftest
+    assert_equal [[492, 50, 0], [472, 50, 0], [482, 50, 0]], @yaw.writes
+    assert_equal [], @pitch.writes
+    assert_equal [80, 80, 80], Machine.delays
+  end
 end

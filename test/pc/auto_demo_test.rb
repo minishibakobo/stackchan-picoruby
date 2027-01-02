@@ -88,14 +88,14 @@ class AutoDemoTest < Picotest::Test
     "auto chat=（カメラに文字が映った）見せてくれた文字は「#{text}」。この内容について、あなたの感想をひとこと話して"
   end
 
-  def build(ai_every: nil, prompts: [], camera: nil, mind: nil, react_ms: 20_000)
+  def build(ai_every: nil, prompts: [], camera: nil, mind: nil)
     FakeClock.reset(0)
     voice = StubVoice.new
     @clock = DemoClock.new
     clock = @clock
     @voice = voice
     @demo = StackChan::Controller::AutoDemo.new(faces: FACES, lights: LIGHTS, poses: POSES, prompts: prompts,
-                                                ai_every: ai_every, camera: camera, mind: mind, react_ms: react_ms,
+                                                ai_every: ai_every, camera: camera, mind: mind,
                                                 clock: -> { clock.now })
     demo = @demo
     @replies = []
@@ -597,5 +597,73 @@ class AutoDemoTest < Picotest::Test
     @clock.now = 120_000
     @camera.faces = [face(0.4).merge({ turn: 0.6 })]
     assert_equal "auto servo=yaw_right=40 pitch_up=10", order(servo_line(step))
+  end
+
+  def test_each_expression_begins_exactly_at_its_limit
+    assert_equal :joy, expression({ mouth_open: 0.25, smile: 0.04 })
+    assert_equal :surprised, expression({ mouth_open: 0.25, smile: 0.039 })
+    assert_equal :smile, expression({ mouth_open: 0.249, smile: 0.04 })
+    assert_equal :sad, expression({ smile: -0.04 })
+    assert_equal :angry, expression({ smile: -0.039, brow: 0.07 })
+    assert_equal :neutral, expression({ brow: 0.071 })
+  end
+
+  def test_the_head_follows_again_as_soon_as_its_move_has_ended
+    build_with_camera
+    @camera.faces = [face(0.4)]
+    step
+    @camera.faces = [face(0.4).merge({ turn: -0.2 })]
+    @clock.now = 599
+    assert_nil servo_line(step)
+    @clock.now = 600
+    assert_equal "auto servo=yaw_left=20 pitch_up=10", order(servo_line(step))
+  end
+
+  def test_the_head_turns_at_most_40_to_either_side
+    build_with_camera
+    @camera.faces = [face(0.4).merge({ turn: -0.6 })]
+    assert_equal "auto servo=yaw_left=40 pitch_up=10", order(servo_line(step))
+    @clock.now = 60_000
+    @camera.faces = [face(0.4).merge({ turn: 0.6 })]
+    assert_equal "auto servo=yaw_right=40 pitch_up=10", order(servo_line(step))
+  end
+
+  def test_other_text_is_read_20_seconds_after_the_last_one
+    build_with_camera
+    @camera.text = "Ruby"
+    4.times { step }
+    @camera.text = "Kaigi"
+    @clock.now = 19_999
+    assert_equal [WATCHING], step
+    @clock.now = 20_000
+    assert_equal [WATCHING, "auto read=Kaigi"], step
+  end
+
+  def test_the_biggest_face_has_the_largest_area_and_the_first_of_two_equals_wins
+    wide = { x: 0.1, y: 0.4, width: 0.5, height: 0.1, turn: -0.2 }
+    square = { x: 0.5, y: 0.4, width: 0.2, height: 0.2, turn: 0.2 }
+    tall = { x: 0.1, y: 0.4, width: 0.1, height: 0.5, turn: -0.2 }
+    same = square.merge({ turn: -0.4 })
+    [[[square, wide], "yaw_left=20"], [[wide, square], "yaw_left=20"], [[square, tall], "yaw_left=20"],
+     [[tall, square], "yaw_left=20"], [[square, same], "yaw_right=20"]].each do |faces, where|
+      build_with_camera
+      @camera.faces = faces
+      assert_equal "auto servo=#{where} pitch_up=10", order(servo_line(step))
+    end
+  end
+
+  def test_a_chat_that_failed_is_told_and_the_demo_goes_on
+    build(ai_every: 1, prompts: PROMPTS)
+    @voice.define_singleton_method(:respond) { |_text, _state| raise IOError, "no model" }
+    out(:auto_start)
+    step
+    assert_equal ["auto chat error=IOError: no model", "auto led=green/yellow/blink face=joy"], step[0, 2]
+    assert_equal "auto chat=ふたつめ", step[0]
+  end
+
+  def test_the_expression_line_is_in_percent
+    build_with_camera
+    @camera.faces = [face(0.4).merge({ mouth_open: 0.5, smile: 1.0, brow: 0.55, turn: -0.5 })]
+    assert_equal "auto expression=joy open:50 smile:100 brow:55 turn:-50", step[0]
   end
 end

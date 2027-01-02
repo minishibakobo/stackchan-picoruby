@@ -14,14 +14,15 @@ static size_t photo_size = 5000;
 static uint8_t *kept[8];
 static size_t kept_size[8];
 static int kept_count, inits, deinits, takes, returns, spawns, slept_ms, last_quality, stop_in_encode;
-static bool take_fails;
+static bool take_fails, task_fails;
+static int no_memory_at = -1, allocs;
 static const char *init_error;
 static multicore_step_fn step;
 static int64_t now_us;
 
 static bool locked;
 void MULTICORE_lock(multicore_lock_t *lock) { (void)lock; if (locked) exit(9); locked = true; }
-void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; locked = false; }
+void MULTICORE_unlock(multicore_lock_t *lock) { (void)lock; if (!locked) exit(9); locked = false; }
 void stackchan_ear_port_duck(int on) { (void)on; }
 void stackchan_ear_port_cut(void) {}
 
@@ -59,6 +60,7 @@ stackchan_camera_port_encode(const stackchan_camera_frame_t *frame, int quality,
 void *
 stackchan_camera_port_alloc(size_t bytes)
 {
+  if (allocs++ == no_memory_at) return NULL;
   kept_size[kept_count] = bytes;
   return kept[kept_count++] = calloc(1, bytes);
 }
@@ -66,6 +68,8 @@ stackchan_camera_port_alloc(size_t bytes)
 int
 MULTICORE_task_start(multicore_task_t *task, const multicore_task_config_t *config)
 {
+  printf("task %s core=%d priority=%d stack=%d psram=%d\n", config->name, config->core, config->priority, (int)config->stack_bytes, config->stack_in_psram);
+  if (task_fails) return -1;
   if (!task->alive) spawns++;
   task->alive = 1;
   step = config->step;
@@ -152,6 +156,9 @@ main(int argc, char **argv)
     printf("interval %d\n", slept_ms);
   } else if (!strcmp(scene, "photo")) {
     on();
+    stackchan_camera_shoot(0);
+    run(1);
+    printf("least %d %zu\n", last_quality, stackchan_camera_jpeg_size());
     const bool first = stackchan_camera_shoot(60), again = stackchan_camera_shoot(70);
     printf("shoot %d again %d\n", first, again);
     say("asked");
@@ -243,6 +250,61 @@ main(int argc, char **argv)
     stackchan_camera_shoot(60);
     run(1);
     say("found");
+  } else if (!strcmp(scene, "memory")) {
+    for (int k = 0; k < 2; k++) {
+      no_memory_at = allocs + (k ? 0 : 1);
+      const bool started = stackchan_camera_start(200);
+      printf("start %d kept %d\n", started, kept_count);
+      say("refused");
+      printf("report %s\n", stackchan_camera_report());
+    }
+    no_memory_at = -1;
+    on();
+    printf("sizes %zu %zu of %d\n", kept_size[0], kept_size[1], kept_count);
+    say("on");
+  } else if (!strcmp(scene, "thumbs")) {
+    no_memory_at = 0;
+    const bool started = stackchan_camera_start(200);
+    printf("start %d kept %d\n", started, kept_count);
+    printf("report %s\n", stackchan_camera_report());
+    on();
+    say("on");
+  } else if (!strcmp(scene, "task")) {
+    task_fails = true;
+    printf("start %d\n", stackchan_camera_start(200));
+    say("refused");
+    printf("report %s\n", stackchan_camera_report());
+    task_fails = false;
+    on();
+    say("on");
+  } else if (!strcmp(scene, "short")) {
+    on();
+    picture_size = STACKCHAN_CAMERA_FRAME_BYTES - 1;
+    run(1);
+    printf("report %s\n", stackchan_camera_report());
+    picture_size = STACKCHAN_CAMERA_FRAME_BYTES + 1;
+    run(1);
+  } else if (!strcmp(scene, "shut")) {
+    init_error = "no_sensor";
+    on();
+    stackchan_camera_stop();
+    run(1);
+    say("off");
+    printf("interval %d\n", slept_ms);
+  } else if (!strcmp(scene, "raised")) {
+    for (int raised = 1; raised >= 0; raised--) {
+      stackchan_desk_open(NULL);
+      stackchan_desk_close(raised);
+      printf("raised %d\n", stackchan_desk_raised());
+    }
+  } else if (!strcmp(scene, "turns")) {
+    on();
+    for (int n = 0; n < 2; n++) {
+      fwrite(stackchan_camera_thumbnail(), 1, STACKCHAN_CAMERA_THUMB_BYTES, stderr);
+      for (size_t i = 0; i < sizeof picture; i++) picture[i] = (uint8_t)(100 + n);
+      run(1);
+    }
+    fwrite(stackchan_camera_thumbnail(), 1, STACKCHAN_CAMERA_THUMB_BYTES, stderr);
   } else {
     return 1;
   }

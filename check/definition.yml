@@ -476,7 +476,7 @@ no_robot:
   - bin/{picorake,capture-with-pty}
   - build_config/{picorake,picoruby-aot-host,picoruby-mutation,picoruby-test}.rb
   - build_config/qemu_console.sdkconfig
-  - lib/{version,release_sync,build_paths,device_lock,esp_port,firmware_inputs,flash_identity,job_pool,qemu_gate,test_inputs}.rb
-  - tools/{check,release,face_golden,one_at_a_time,rigor,tasks,test,theorems}.rb
-  - tools/{mutation.rake,check_deps_pushed.sh}
+  - lib/{version,release_sync,build_paths,c_mutants,device_lock,esp_port,firmware_inputs,flash_identity,job_pool,qemu_gate,test_inputs}.rb
+  - tools/{check,release,face_golden,mutation_host,one_at_a_time,rigor,tasks,test,theorems}.rb
+  - tools/{mutation.rake,mutation_box.sh,check_deps_pushed.sh}
   - tools/hooks/**/*
