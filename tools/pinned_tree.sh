@@ -52,5 +52,5 @@ if [ -z "$(git -C "$dir" for-each-ref --contains "$was" --count=1)" ]; then
 fi
 rm -f "$done"
 fill "$dir"
-rm -rf "$dir/bin" "$@"
-[ ! -d "$dir/build" ] || find "$dir/build" -mindepth 1 -maxdepth 1 ! -name repos -exec rm -rf {} +
+git -C "$dir" clean -ffdxq -e /build/repos -- bin build
+rm -rf "$@"

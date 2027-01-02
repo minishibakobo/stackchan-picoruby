@@ -17,6 +17,9 @@ class PinnedTreeTest < Test::Unit::TestCase
     @mruby = upstream('mruby')
     @up = upstream('picoruby')
     git(@up, 'submodule', '--quiet', 'add', 'https://github.com/picoruby/mruby.git', 'mruby')
+    FileUtils.mkdir_p(File.join(@up, 'build'))
+    File.write(File.join(@up, 'build/.gitignore'), "*\n!.gitignore\n")
+    File.write(File.join(@up, '.gitignore'), "/bin/\n")
     @first = commit(@up, 'one')
     @r2p2 = upstream('R2P2-ESP32')
     @tree = File.join(@dir, 'vendor/picoruby')
@@ -86,11 +89,17 @@ class PinnedTreeTest < Test::Unit::TestCase
     lock(second)
     stale = File.join(@dir, 'elsewhere')
     FileUtils.mkdir_p([File.join(@tree, 'bin'), File.join(@tree, 'build/host'), File.join(@tree, 'build/repos/esp32-picoruby/gem'), stale])
+    git(File.join(@tree, 'build/repos/esp32-picoruby/gem'), 'init', '-q')
+    %w[bin/mrbc build/host/mrbc].each { |built| File.write(File.join(@tree, built), '') }
     assert pin('picoruby', @tree, stale).first
     assert_equal second, head
     assert_equal sub, git(File.join(@tree, 'mruby'), 'rev-parse', 'HEAD')
     [File.join(@tree, 'bin'), File.join(@tree, 'build/host'), stale].each { |gone| assert_path_not_exist gone }
-    assert_path_exist File.join(@tree, 'build/repos/esp32-picoruby/gem')
+    assert_path_exist File.join(@tree, 'build/repos/esp32-picoruby/gem/.git')
+    assert_empty git(@tree, 'status', '--porcelain')
+    lock(commit(@up, 'three'))
+    pinned!
+    assert_equal git(@up, 'rev-parse', 'HEAD'), head
   end
 
   def test_a_tree_with_edits_stays
